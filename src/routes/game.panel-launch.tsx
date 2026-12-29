@@ -19,8 +19,8 @@ import {
 import { toast, Toaster } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { getPanelLaunchContext, resetPanelPassword, revealPanelPassword } from "@/lib/portal.functions";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
+import { getPanelLaunchContext, resetPanelPassword, revealPanelPassword } from "@/services/game/lib/portal.functions";
 
 const searchSchema = z.object({
   next: z.string().optional(),
@@ -107,7 +107,7 @@ function formatPanelLaunchError(raw: unknown): string {
   return stripped;
 }
 
-import { buildNoIndexHead } from "@/lib/seo-profiles";
+import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
 
 export const Route = createFileRoute("/game/panel-launch")({
   head: () =>

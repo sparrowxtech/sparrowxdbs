@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { SparrowxInfraDashboard } from "@/components/SparrowxInfraDashboard";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
+import { SparrowxInfraDashboard } from "@/services/infra/components/SparrowxInfraDashboard";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 
 export const Route = createFileRoute("/infra/dashboard")({
   head: () => ({
@@ -29,6 +31,14 @@ function SparrowxInfraDashboardRoute() {
       );
     }
   }, []);
+  if (isServiceTemporarilyDisabled("infra")) {
+    return (
+      <>
+        <ServiceDisabledNotice service="infra" />
+        <BackgroundEngineToaster />
+      </>
+    );
+  }
   return (
     <>
       <SparrowxInfraDashboard />

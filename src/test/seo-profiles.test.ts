@@ -10,8 +10,8 @@ import {
   resolveCanonicalUrlForRequest,
   resolveSeoProfileForHost,
   SEO_PROFILES,
-} from "@/lib/seo-profiles";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+} from "@/services/platform/lib/seo-profiles";
+import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
 describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
   it("maps every production subdomain to its dedicated isolated SEO profile", () => {

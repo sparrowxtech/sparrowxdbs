@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
-import { SparrowXVirusFileScanner } from "@/components/SparrowXVirusFileScanner";
+import { SparrowXVirusFileScanner } from "@/services/security/components/SparrowXVirusFileScanner";
 
 describe("SparrowX Shield Virus & File Malware Scanner", () => {
   it("renders with 'POWERED BY SPARROWX SECURITY' branding and simulated test samples", () => {

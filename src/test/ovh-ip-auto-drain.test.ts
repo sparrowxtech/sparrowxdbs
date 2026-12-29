@@ -7,7 +7,7 @@ import {
   addOvhTunnelIp,
   getOvhIpPoolSummary,
   resetOvhIpPoolForTests,
-} from "@/lib/server/ovh-ip-pool.server";
+} from "@/services/infra/server/ovh-ip-pool.server";
 import {
   clearInfraServerStoreForTests,
   drainAwaitingIpServers,
@@ -16,7 +16,7 @@ import {
   listManagedInfraServers,
   listQueuedAwaitingIpServers,
   provisionServerFromPaidOrder,
-} from "@/lib/server/proxmox.server";
+} from "@/services/infra/server/proxmox.server";
 
 describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   const prevEnv = { ...process.env };

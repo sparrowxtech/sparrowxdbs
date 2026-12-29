@@ -1,12 +1,12 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { redirect302, resolveRequestOrigin, sanitizeRelativePath } from "@/lib/server/http.server";
+import { redirect302, resolveRequestOrigin, sanitizeRelativePath } from "@/services/platform/server/http.server";
 import {
   buildPteroSsoRedirectUrl,
   createPteroSsoToken,
   PTERO_SSO_TOKEN_TTL_SECONDS,
   verifyPteroSsoToken,
-} from "@/lib/server/ptero-sso.server";
+} from "@/services/game/server/ptero-sso.server";
 
 const mockGetPanelSsoIdentity = vi.fn();
 const mockIsEffectiveGameAdmin = vi.fn();
@@ -30,13 +30,13 @@ vi.mock("@tanstack/react-start/server", () => ({
   getRequestHeader: (...args: unknown[]) => mockGetRequestHeader(...args),
 }));
 
-vi.mock("@/lib/server/portal.server", () => ({
+vi.mock("@/services/game/server/portal.server", () => ({
   getPanelSsoIdentity: (...args: unknown[]) => mockGetPanelSsoIdentity(...args),
   isEffectiveGameAdmin: (...args: unknown[]) => mockIsEffectiveGameAdmin(...args),
 }));
 
-vi.mock("@/lib/server/ptero.server", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/server/ptero.server")>();
+vi.mock("@/services/game/server/ptero.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/game/server/ptero.server")>();
   return {
     ...actual,
     listUserServers: (...args: unknown[]) => mockListUserServers(...args),
@@ -50,8 +50,8 @@ vi.mock("@/lib/server/ptero.server", async (importOriginal) => {
   };
 });
 
-vi.mock("@/lib/server/game-autofix.server", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/server/game-autofix.server")>();
+vi.mock("@/services/game/server/game-autofix.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/game/server/game-autofix.server")>();
   return {
     ...actual,
     diagnoseGameServer: (...args: unknown[]) => mockDiagnoseGameServer(...args),
@@ -59,16 +59,16 @@ vi.mock("@/lib/server/game-autofix.server", async (importOriginal) => {
   };
 });
 
-vi.mock("@/lib/server/tenant-security.server", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/server/tenant-security.server")>();
+vi.mock("@/services/security/server/tenant-security.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/security/server/tenant-security.server")>();
   return {
     ...actual,
     checkGameAccountStanding: (...args: unknown[]) => mockCheckGameAccountStanding(...args),
   };
 });
 
-vi.mock("@/lib/server/ptero-sso.server", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/server/ptero-sso.server")>();
+vi.mock("@/services/game/server/ptero-sso.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/game/server/ptero-sso.server")>();
   return {
     ...actual,
     isPteroSsoReady: (...args: unknown[]) => mockIsPteroSsoReady(...args),
@@ -188,7 +188,7 @@ describe("game portal auth redirect & Pterodactyl SSO helpers", () => {
   });
 
   it("buildUnifiedClientSessionCookieHeader issues a valid client-readable spx_unified_session cookie across .sparrowx.net", async () => {
-    const { buildUnifiedClientSessionCookieHeader } = await import("@/lib/server/master-sso.server");
+    const { buildUnifiedClientSessionCookieHeader } = await import("@/services/auth/server/master-sso.server");
     const req = new Request("https://sparrowx.net/api/auth/google/login?next=%2Fgame%2Fdashboard", {
       headers: { "x-forwarded-proto": "https", "x-forwarded-host": "sparrowx.net" },
     });
@@ -353,7 +353,7 @@ describe("hardened portal.server.ts Panel <-> Client Area communication", () => 
   const prevPostgrestUrl = process.env.POSTGREST_URL;
 
   async function signSessionFor(email: string, sub = "USR-PORTAL-1", fullName = "Portal Player") {
-    const { createMasterSsoToken } = await import("@/lib/server/master-sso.server");
+    const { createMasterSsoToken } = await import("@/services/auth/server/master-sso.server");
     const token = await createMasterSsoToken({
       id: sub,
       email,
@@ -468,8 +468,8 @@ describe("hardened portal.server.ts Panel <-> Client Area communication", () => 
       last_name: "Client",
     });
 
-    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
-      "@/lib/server/portal.server",
+    const portal = await vi.importActual<typeof import("@/services/game/server/portal.server")>(
+      "@/services/game/server/portal.server",
     );
     portal.resetPortalCachesForTests();
   });
@@ -491,8 +491,8 @@ describe("hardened portal.server.ts Panel <-> Client Area communication", () => 
 
   it("exposes panelHealth and billingSummary in dashboard() and gracefully degrades when Panel is unreachable", async () => {
     await signSessionFor("portal@example.com");
-    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
-      "@/lib/server/portal.server",
+    const portal = await vi.importActual<typeof import("@/services/game/server/portal.server")>(
+      "@/services/game/server/portal.server",
     );
 
     const dash = await portal.dashboard();
@@ -533,8 +533,8 @@ describe("hardened portal.server.ts Panel <-> Client Area communication", () => 
   });
 
   it("enforces auth, banned standing, IDOR, suspended/installing guards, and sanitized errors on power & reinstall actions", async () => {
-    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
-      "@/lib/server/portal.server",
+    const portal = await vi.importActual<typeof import("@/services/game/server/portal.server")>(
+      "@/services/game/server/portal.server",
     );
 
     // Unauthenticated rejected
@@ -589,8 +589,8 @@ describe("hardened portal.server.ts Panel <-> Client Area communication", () => 
 
   it("supports panel credential reset & reveal while sanitizing panel errors and blocking banned accounts", async () => {
     await signSessionFor("portal@example.com");
-    const portal = await vi.importActual<typeof import("@/lib/server/portal.server")>(
-      "@/lib/server/portal.server",
+    const portal = await vi.importActual<typeof import("@/services/game/server/portal.server")>(
+      "@/services/game/server/portal.server",
     );
 
     const reset = await portal.resetPassword("StrongPass!2026");

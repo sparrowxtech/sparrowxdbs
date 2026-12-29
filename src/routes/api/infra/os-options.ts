@@ -6,13 +6,13 @@ export const Route = createFileRoute("/api/infra/os-options")({
   server: {
     handlers: {
       GET: async () => {
-        const { INFRA_OS_IMAGES } = await import("@/lib/infra-plans");
+        const { INFRA_OS_IMAGES } = await import("@/services/infra/lib/infra-plans");
         try {
           const {
             getProxmoxConfigStatus,
             listProxmoxTemplates,
             resolveRealProxmoxNode,
-          } = await import("@/lib/server/proxmox.server");
+          } = await import("@/services/infra/server/proxmox.server");
           const config = getProxmoxConfigStatus();
           const realNode = resolveRealProxmoxNode(config.node, "spa");
           let probeFailed = false;

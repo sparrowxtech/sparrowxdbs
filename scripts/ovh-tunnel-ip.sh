@@ -94,13 +94,33 @@ sql_escape() {
   printf '%s' "$1" | sed "s/'/''/g"
 }
 
+resolve_region_network() {
+  local raw="${1:-in-mum}"
+  case "$(printf '%s' "$raw" | tr '[:upper:]' '[:lower:]')" in
+    in-mum|in-mum1|in-bom|in-bom1|india|mumbai|in)
+      RESOLVED_REGION="in-mum"
+      RESOLVED_BRIDGE="${PROXMOX_INDIA_BRIDGE:-vmbr2}"
+      RESOLVED_GW="${PROXMOX_INDIA_GATEWAY:-10.10.20.1}"
+      RESOLVED_WG="${PROXMOX_INDIA_WG_IF:-wg-in}"
+      ;;
+    *)
+      RESOLVED_REGION="sg-sin"
+      RESOLVED_BRIDGE="${PROXMOX_BRIDGE:-vmbr1}"
+      RESOLVED_GW="${PROXMOX_GATEWAY:-10.10.10.1}"
+      RESOLVED_WG="${PROXMOX_SG_WG_IF:-wg0}"
+      ;;
+  esac
+}
+
 register_ip_in_pool() {
   local pub_ip="$1"
   local priv_ip="$2"
   local region="$3"
-  local bridge="${PROXMOX_BRIDGE:-vmbr1}"
-  local gw="${PROXMOX_GATEWAY:-10.10.10.1}"
+  resolve_region_network "$region"
+  local bridge="${RESOLVED_BRIDGE}"
+  local gw="${RESOLVED_GW}"
   local prefix="${PROXMOX_TUNNEL_CIDR_PREFIX:-24}"
+  region="${RESOLVED_REGION}"
 
   local esc_pub esc_priv esc_reg esc_br esc_gw
   esc_pub=$(sql_escape "$pub_ip")
@@ -157,8 +177,17 @@ cmd_add() {
   local pub_ip="${1:-}"
   local priv_ip="${2:-}"
   local wan_iface="${3:-$(detect_wan_iface)}"
-  local wg_iface="${4:-$(detect_wg_iface)}"
-  local region="${5:-sg-sin}"
+  local wg_iface="${4:-}"
+  local region="${5:-in-mum}"
+  resolve_region_network "$region"
+  if [[ -z "$wg_iface" ]]; then
+    if command -v ip >/dev/null 2>&1 && ip link show "${RESOLVED_WG}" >/dev/null 2>&1; then
+      wg_iface="${RESOLVED_WG}"
+    else
+      wg_iface="$(detect_wg_iface)"
+    fi
+  fi
+  region="${RESOLVED_REGION}"
 
   if ! is_ipv4 "$pub_ip" || ! is_ipv4 "$priv_ip"; then
     echo -e "${RED}Usage: sparrowx-ovh-ip add <OVH_PUBLIC_IP> <TUNNEL_PRIVATE_IP> [WAN_IFACE] [WG_IFACE] [REGION]${NC}" >&2

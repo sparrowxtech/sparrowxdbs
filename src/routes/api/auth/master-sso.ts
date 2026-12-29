@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
         const claims = await readMasterSsoFromRequest(request);
         if (!claims) {
           return Response.json(
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         }
 
         if (claims.email) {
-          void import("@/lib/server/free-hosting.server")
+          void import("@/services/game/server/free-hosting.server")
             .then(({ touchFreeUserActivityByEmail }) => touchFreeUserActivityByEmail(claims.email))
             .catch(() => {});
         }
@@ -53,9 +53,9 @@ export const Route = createFileRoute("/api/auth/master-sso")({
           buildMasterSsoCookieHeader,
           buildUnifiedClientSessionCookieHeader,
           createMasterSsoToken,
-        } = await import("@/lib/server/master-sso.server");
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
-        const { sendDiscordTelemetry } = await import("@/lib/server/discord-webhook.server");
+        } = await import("@/services/auth/server/master-sso.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
+        const { sendDiscordTelemetry } = await import("@/services/platform/server/discord-webhook.server");
 
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`master-sso:${ip}`, 30, 60_000);
@@ -154,7 +154,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         // Paymenter Member Governance: enforce suspended / banned status before issuing cookies
         try {
           const { isMemberBlocked, recordMemberLogin } = await import(
-            "@/lib/server/paymenter-engine.server"
+            "@/services/billing/server/paymenter-engine.server"
           );
           const blocked = await isMemberBlocked(authResult.user.email);
           if (blocked.blocked) {
@@ -195,7 +195,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         }
 
         // Proactively provision/link Pterodactyl Game Panel user on signup / sign-in
-        await import("@/lib/server/portal.server")
+        await import("@/services/game/server/portal.server")
           .then(({ syncPteroAccountOnSignIn }) =>
             Promise.race([
               syncPteroAccountOnSignIn(authResult.user!),
@@ -219,7 +219,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
             source: authResult.source,
             user: {
               ...authResult.user,
-              uid: authResult.user.uid || (await import("@/lib/user-uid")).deriveFiveDigitUid(authResult.user.email),
+              uid: authResult.user.uid || (await import("@/services/auth/lib/user-uid")).deriveFiveDigitUid(authResult.user.email),
             },
           },
           { headers: postHeaders },
@@ -228,7 +228,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
 
       DELETE: async ({ request }) => {
         const { buildAllAuthClearCookieHeaders } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
         const delHeaders = new Headers(NO_STORE_AUTH_HEADERS);
         delHeaders.set("Clear-Site-Data", '"cache"');

@@ -8,14 +8,14 @@ import {
   deriveFiveDigitUid,
   formatUserUid,
   normalizeFiveDigitUid,
-} from "@/lib/user-uid";
+} from "@/services/auth/lib/user-uid";
 import {
   adminAdjustUserCoinsByUidOrEmail,
   adminListUsersWithCoins,
   creditUnifiedWalletCoins,
   resetDiskWalletForTests,
-} from "@/lib/server/sparrowx-wallet.server";
-import { AdminCoinsManager } from "@/components/portals/AdminCoinsManager";
+} from "@/services/billing/server/sparrowx-wallet.server";
+import { AdminCoinsManager } from "@/services/billing/components/AdminCoinsManager";
 
 describe("5-Digit User UID & Admin Coins Management", () => {
   const prevDataDir = process.env.SPARROWX_DATA_DIR;

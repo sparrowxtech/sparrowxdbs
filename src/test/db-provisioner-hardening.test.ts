@@ -4,16 +4,16 @@ import {
   SPARROWX_DB_PLANS,
   computeStorageUsagePct,
   resolveDbPlan,
-} from "../lib/sparrowx-db-plans";
+} from "@/services/database/lib/sparrowx-db-plans";
 import {
   assertSafePgIdentifier,
   sanitizePgSlug,
   validateTenantSqlSafety,
-} from "../lib/server/pg-provisioner.server";
+} from "@/services/database/server/pg-provisioner.server";
 import {
   checkDbRateLimit,
   hasValidAdminKey,
-} from "../lib/server/db-auth.server";
+} from "@/services/database/server/db-auth.server";
 
 describe("SparrowX DBaaS Business Model & Backend Hardening", () => {
   const prevAdminKey = process.env.SPARROWX_ADMIN_API_KEY;

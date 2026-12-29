@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { hashSecretPassword, verifyPasswordMatch } from "../lib/password-digest";
+import { hashSecretPassword, verifyPasswordMatch } from "@/services/auth/lib/password-digest";
 import {
   MASTER_SSO_COOKIE_NAME,
   buildMasterSsoCookieHeader,
   createMasterSsoToken,
   readMasterSsoFromRequest,
   verifyMasterSsoToken,
-} from "../lib/server/master-sso.server";
-import { authorizeDbRequest } from "../lib/server/db-auth.server";
+} from "@/services/auth/server/master-sso.server";
+import { authorizeDbRequest } from "@/services/database/server/db-auth.server";
 
 describe("SparrowX Master SSO & Developer Database Connection Bridge", () => {
   const prevSecret = process.env.SPARROWX_MASTER_SSO_SECRET;

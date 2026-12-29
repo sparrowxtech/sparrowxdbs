@@ -4,7 +4,7 @@ import type {
   SystemConfigStatusPayload,
   SystemIntegrationCheck,
   SystemIntegrationId,
-} from "@/lib/server/system-config-status.server";
+} from "@/services/platform/server/system-config-status.server";
 
 let cachedStatusPromise: Promise<SystemConfigStatusPayload | null> | null = null;
 

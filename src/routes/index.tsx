@@ -2,8 +2,8 @@ import {
   BackgroundEngineToaster,
   emitEngineActivity,
   emitEngineToast,
-} from "@/components/BackgroundEngineToaster";
-import { generateComplianceReportDocument } from "@/lib/client-sdk-generator";
+} from "@/services/platform/components/BackgroundEngineToaster";
+import { generateComplianceReportDocument } from "@/services/gateway/lib/client-sdk-generator";
 import {
   notifySuccess,
   notifyError,
@@ -11,92 +11,92 @@ import {
   notifyInfo,
   notifyLoading,
   registerGlobalDocsNavigator,
-} from "@/lib/feedback";
-import { SparrowxMasterLanding } from "@/components/SparrowxMasterLanding";
-import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
-import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
+} from "@/services/support/lib/feedback";
+import { SparrowxMasterLanding } from "@/services/platform/components/SparrowxMasterLanding";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { SERVICE_MODULES } from "@/lib/service-modules";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
+import { SERVICE_MODULES } from "@/services/platform/lib/service-modules";
 
 // Lazy-load heavy SOC, Portal, and standalone product engines so sparrowx.net initial load stays lean & fast
 const AiGuardrailSandbox = lazy(() =>
-  import("@/components/AiGuardrailSandbox").then((m) => ({ default: m.AiGuardrailSandbox })),
+  import("@/services/security/components/AiGuardrailSandbox").then((m) => ({ default: m.AiGuardrailSandbox })),
 );
 const ClientIntegrationModal = lazy(() =>
-  import("@/components/ClientIntegrationModal").then((m) => ({ default: m.ClientIntegrationModal })),
+  import("@/services/gateway/components/ClientIntegrationModal").then((m) => ({ default: m.ClientIntegrationModal })),
 );
 const FirewallRuleExporter = lazy(() =>
-  import("@/components/FirewallRuleExporter").then((m) => ({ default: m.FirewallRuleExporter })),
+  import("@/services/security/components/FirewallRuleExporter").then((m) => ({ default: m.FirewallRuleExporter })),
 );
 const IncidentTimelineView = lazy(() =>
-  import("@/components/IncidentTimelineView").then((m) => ({ default: m.IncidentTimelineView })),
+  import("@/services/security/components/IncidentTimelineView").then((m) => ({ default: m.IncidentTimelineView })),
 );
 const NotificationCenterDrawer = lazy(() =>
-  import("@/components/NotificationCenterDrawer").then((m) => ({ default: m.NotificationCenterDrawer })),
+  import("@/services/platform/components/NotificationCenterDrawer").then((m) => ({ default: m.NotificationCenterDrawer })),
 );
 const CheckpointsAndProbesView = lazy(() =>
-  import("@/components/CheckpointsAndProbesView").then((m) => ({ default: m.CheckpointsAndProbesView })),
+  import("@/services/security/components/CheckpointsAndProbesView").then((m) => ({ default: m.CheckpointsAndProbesView })),
 );
 const LiveOperationsView = lazy(() =>
-  import("@/components/LiveOperationsView").then((m) => ({ default: m.LiveOperationsView })),
+  import("@/services/security/components/LiveOperationsView").then((m) => ({ default: m.LiveOperationsView })),
 );
 const IncidentStatisticsView = lazy(() =>
-  import("@/components/IncidentStatisticsView").then((m) => ({ default: m.IncidentStatisticsView })),
+  import("@/services/security/components/IncidentStatisticsView").then((m) => ({ default: m.IncidentStatisticsView })),
 );
 const ThreatHuntingView = lazy(() =>
-  import("@/components/ThreatHuntingView").then((m) => ({ default: m.ThreatHuntingView })),
+  import("@/services/security/components/ThreatHuntingView").then((m) => ({ default: m.ThreatHuntingView })),
 );
 const SiemAndDetectionRulesView = lazy(() =>
-  import("@/components/SiemAndDetectionRulesView").then((m) => ({ default: m.SiemAndDetectionRulesView })),
+  import("@/services/security/components/SiemAndDetectionRulesView").then((m) => ({ default: m.SiemAndDetectionRulesView })),
 );
 const ProtectionVerificationCenter = lazy(() =>
-  import("@/components/ProtectionVerificationCenter").then((m) => ({ default: m.ProtectionVerificationCenter })),
+  import("@/services/security/components/ProtectionVerificationCenter").then((m) => ({ default: m.ProtectionVerificationCenter })),
 );
 const AdminErrorMonitoring = lazy(() =>
-  import("@/components/AdminErrorMonitoring").then((m) => ({ default: m.AdminErrorMonitoring })),
+  import("@/services/support/components/AdminErrorMonitoring").then((m) => ({ default: m.AdminErrorMonitoring })),
 );
 const UserActivityHistory = lazy(() =>
-  import("@/components/UserActivityHistory").then((m) => ({ default: m.UserActivityHistory })),
+  import("@/services/platform/components/UserActivityHistory").then((m) => ({ default: m.UserActivityHistory })),
 );
 const SystemStatusSection = lazy(() =>
-  import("@/components/SystemStatusSection").then((m) => ({ default: m.SystemStatusSection })),
+  import("@/services/platform/components/SystemStatusSection").then((m) => ({ default: m.SystemStatusSection })),
 );
 const GlobalTrafficMeshGlobe = lazy(() =>
-  import("@/components/GlobalTrafficMeshGlobe").then((m) => ({ default: m.GlobalTrafficMeshGlobe })),
+  import("@/services/security/components/GlobalTrafficMeshGlobe").then((m) => ({ default: m.GlobalTrafficMeshGlobe })),
 );
 const AdminPortalView = lazy(() =>
-  import("@/components/portals/ClientAndAdminPortals").then((m) => ({ default: m.AdminPortalView })),
+  import("@/services/game/components/ClientAndAdminPortals").then((m) => ({ default: m.AdminPortalView })),
 );
 const ClientPortalView = lazy(() =>
-  import("@/components/portals/ClientAndAdminPortals").then((m) => ({ default: m.ClientPortalView })),
+  import("@/services/game/components/ClientAndAdminPortals").then((m) => ({ default: m.ClientPortalView })),
 );
 const PortalLoginScreen = lazy(() =>
-  import("@/components/portals/ClientAndAdminPortals").then((m) => ({ default: m.PortalLoginScreen })),
+  import("@/services/game/components/ClientAndAdminPortals").then((m) => ({ default: m.PortalLoginScreen })),
 );
 const DashboardSettingsAndConnector = lazy(() =>
-  import("@/components/DashboardSettingsAndConnector").then((m) => ({ default: m.DashboardSettingsAndConnector })),
+  import("@/services/platform/components/DashboardSettingsAndConnector").then((m) => ({ default: m.DashboardSettingsAndConnector })),
 );
 const ErrorDocumentationCenter = lazy(() =>
-  import("@/components/ErrorDocumentationCenter").then((m) => ({ default: m.ErrorDocumentationCenter })),
+  import("@/services/support/components/ErrorDocumentationCenter").then((m) => ({ default: m.ErrorDocumentationCenter })),
 );
 const SparrowxAiBrainCenter = lazy(() =>
-  import("@/components/SparrowxAiBrainCenter").then((m) => ({ default: m.SparrowxAiBrainCenter })),
+  import("@/services/ai/components/SparrowxAiBrainCenter").then((m) => ({ default: m.SparrowxAiBrainCenter })),
 );
 const SovereignDatabaseStudio = lazy(() =>
-  import("@/components/SovereignDatabaseStudio").then((m) => ({ default: m.SovereignDatabaseStudio })),
+  import("@/services/database/components/SovereignDatabaseStudio").then((m) => ({ default: m.SovereignDatabaseStudio })),
 );
 const SparrowxApiGatewayPortal = lazy(() =>
-  import("@/components/SparrowxApiGatewayPortal").then((m) => ({ default: m.SparrowxApiGatewayPortal })),
+  import("@/services/gateway/components/SparrowxApiGatewayPortal").then((m) => ({ default: m.SparrowxApiGatewayPortal })),
 );
 const SparrowxDropEngine = lazy(() =>
-  import("@/components/SparrowxDropEngine").then((m) => ({ default: m.SparrowxDropEngine })),
+  import("@/services/drop/components/SparrowxDropEngine").then((m) => ({ default: m.SparrowxDropEngine })),
 );
 const SparrowxInfraEngine = lazy(() =>
-  import("@/components/SparrowxInfraEngine").then((m) => ({ default: m.SparrowxInfraEngine })),
+  import("@/services/infra/components/SparrowxInfraEngine").then((m) => ({ default: m.SparrowxInfraEngine })),
 );
 const SparrowxDeployDashboard = lazy(() =>
-  import("@/components/SparrowxDeployDashboard").then((m) => ({ default: m.SparrowxDeployDashboard })),
+  import("@/services/deploy/components/SparrowxDeployDashboard").then((m) => ({ default: m.SparrowxDeployDashboard })),
 );
 
 const lazyEngineFallback = (
@@ -104,11 +104,11 @@ const lazyEngineFallback = (
     Loading SparrowX platform module...
   </div>
 );
-import { hasVerifiedPaidSubscription } from "@/lib/sparrowx-plans";
-import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/lib/user-uid";
+import { hasVerifiedPaidSubscription } from "@/services/billing/lib/sparrowx-plans";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/services/auth/lib/user-uid";
 import { Suspense, lazy, useEffect, useMemo, useState, useRef } from "react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { SparrowxCoinIcon } from "@/services/billing/components/SparrowxCoinVisuals";
 import {
   Activity,
   AlertCircle,
@@ -199,14 +199,14 @@ import {
   type WebhookConfig,
   type AiGuardrailTestResult,
   type FirewallFormat,
-} from "@/lib/advanced-features";
+} from "@/services/platform/lib/advanced-features";
 import {
   checkMasterSsoStatus,
   clearMasterSsoSession,
   ensureDeveloperConnection,
   fetchMasterSsoUser,
   syncMasterSsoSession,
-} from "@/lib/developer-connection";
+} from "@/services/gateway/lib/developer-connection";
 import {
   type AppUser,
   type Asset,
@@ -244,16 +244,16 @@ import {
   type TeamMember,
   type ThreatIndicator,
   type Vulnerability,
-} from "@/lib/supabase";
+} from "@/services/database/lib/supabase";
 
-import { resolveRootRedirectTarget } from "@/lib/routing";
+import { resolveRootRedirectTarget } from "@/services/platform/lib/routing";
 import {
   buildRouteHeadFromProfile,
   resolveSeoProfileKeyForHost,
   SEO_PROFILES,
   type SeoProfileKey,
-} from "@/lib/seo-profiles";
-import { getRequestSeoProfileKey } from "@/lib/seo.functions";
+} from "@/services/platform/lib/seo-profiles";
+import { getRequestSeoProfileKey } from "@/services/platform/lib/seo.functions";
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): Record<string, unknown> => search,
@@ -2168,6 +2168,14 @@ function Dashboard() {
 
     // 3. If visiting file.sparrowx.net or ?file=1 -> Direct to SparrowX Drop Ephemeral File Sharing
     if (isFileDomainOrParam) {
+      if (isServiceTemporarilyDisabled("drop")) {
+        return (
+          <>
+            <ServiceDisabledNotice service="drop" />
+            <BackgroundEngineToaster />
+          </>
+        );
+      }
       return (
         <Suspense fallback={lazyEngineFallback}>
           <SparrowxDropEngine />
@@ -2179,6 +2187,14 @@ function Dashboard() {
 
     // 5b. Dedicated SSR-safe subdomain landings (zero Master Landing flash on SSR)
     if (isInfraDomain) {
+      if (isServiceTemporarilyDisabled("infra")) {
+        return (
+          <>
+            <ServiceDisabledNotice service="infra" />
+            <BackgroundEngineToaster />
+          </>
+        );
+      }
       return (
         <Suspense fallback={lazyEngineFallback}>
           <SparrowxInfraEngine />

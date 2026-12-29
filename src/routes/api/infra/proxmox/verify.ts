@@ -6,9 +6,9 @@ export const Route = createFileRoute("/api/infra/proxmox/verify")({
       POST: async ({ request }) => {
         const headers = { "Cache-Control": "no-store" };
         try {
-          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
           const { hasValidAdminKey, checkDbRateLimit, extractClientIp } =
-            await import("@/lib/server/db-auth.server");
+            await import("@/services/database/server/db-auth.server");
           const isAdminKey = hasValidAdminKey(request);
           const claims = await readMasterSsoFromRequest(request);
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
@@ -44,7 +44,7 @@ export const Route = createFileRoute("/api/infra/proxmox/verify")({
           }
 
           const { saveVerifiedProxmoxCredentials, verifyProxmoxCredentials } = await import(
-            "@/lib/server/proxmox.server"
+            "@/services/infra/server/proxmox.server"
           );
           const tlsFingerprint =
             typeof body.tlsFingerprint === "string" && body.tlsFingerprint.length <= 256

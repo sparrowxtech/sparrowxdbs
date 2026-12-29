@@ -4,7 +4,7 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+        const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
         const auth = await requireDeployActor(request);
         if (!auth.authorized) {
           return Response.json(
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api/deploy/github/repos")({
         }
 
         const { getGithubConnectionForActor, refreshGithubOAuthTokenForUser } = await import(
-          "@/lib/server/deploy-store.server"
+          "@/services/deploy/server/deploy-store.server"
         );
         const gh = await getGithubConnectionForActor(auth.actor);
         const url = new URL(request.url);

@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "services": {
+    "db": {
+      "status": "disabled",
+      "serviceName": "SparrowX Cloud DB",
+      "domain": "db.sparrowx.net",
+      "logoSrc": "/logos/sparrowx-db.png",
+      "logoAlt": "SparrowX Cloud DB",
+      "title": "SparrowX Cloud DB is temporarily disabled",
+      "message": "The Cloud DB web console is currently offline for maintenance and scheduled updates.",
+      "detail": "Existing database infrastructure is unaffected. Need urgent assistance with a cluster? Reach out to our support team below.",
+      "apiPrefixes": ["/api/db"],
+      "pagePrefixes": ["/db"],
+      "buildExcludePrefixes": [
+        "src/services/database/components/",
+        "src/services/database/lib/studio-sql.ts"
+      ],
+      "dockerServices": [],
+      "updateHooks": ["domain-probe-db"]
+    },
+    "deploy": {
+      "status": "disabled",
+      "serviceName": "SparrowX Deploy PaaS",
+      "domain": "deploy.sparrowx.net",
+      "logoSrc": "/logos/sparrowx-network.png",
+      "logoAlt": "SparrowX Deploy PaaS",
+      "title": "SparrowX Deploy PaaS is temporarily disabled",
+      "message": "The Deploy PaaS web dashboard is currently offline for maintenance and scheduled updates.",
+      "detail": "Need help with an existing project or deployment? Contact our support team below.",
+      "apiPrefixes": ["/api/deploy"],
+      "pagePrefixes": ["/deploy", "/deployments", "/domains", "/projects", "/usage"],
+      "buildExcludePrefixes": [
+        "src/services/deploy/components/"
+      ],
+      "dockerServices": ["deploy-worker"],
+      "updateHooks": ["deploy-worker-build", "deploy-worker-start", "domain-probe-deploy"]
+    },
+    "gateway": {
+      "status": "disabled",
+      "serviceName": "SparrowX API Gateway",
+      "domain": "api.sparrowx.net",
+      "logoSrc": "/logos/sparrowx-network.png",
+      "logoAlt": "SparrowX API Gateway",
+      "title": "SparrowX API Gateway is temporarily disabled",
+      "message": "The API Gateway web portal is currently offline for maintenance and scheduled updates.",
+      "detail": "If you need access to gateway configuration or assistance with an existing integration, contact our support team below.",
+      "apiPrefixes": ["/api/gateway"],
+      "pagePrefixes": ["/gateway"],
+      "buildExcludePrefixes": [
+        "src/services/gateway/components/",
+        "src/services/gateway/lib/client-sdk-generator.ts"
+      ],
+      "dockerServices": [],
+      "updateHooks": ["domain-probe-gateway"]
+    },
+    "infra": {
+      "status": "enabled",
+      "serviceName": "SparrowX Cloud Infra",
+      "domain": "infra.sparrowx.net",
+      "logoSrc": "/logos/sparrowx-network.png",
+      "logoAlt": "SparrowX Cloud Infra",
+      "title": "SparrowX Cloud Infra is temporarily disabled",
+      "message": "The Cloud Infra console is currently offline for maintenance.",
+      "detail": "Existing VPS/VDS instances remain unaffected. Reach out to support below if you need assistance.",
+      "apiPrefixes": ["/api/infra"],
+      "pagePrefixes": ["/infra"],
+      "buildExcludePrefixes": [
+        "src/services/infra/components/"
+      ],
+      "dockerServices": [],
+      "updateHooks": ["proxmox-env", "ovh-ip-auto", "domain-probe-infra"]
+    },
+    "game": {
+      "status": "enabled",
+      "serviceName": "SparrowX Game Hosting",
+      "domain": "game.sparrowx.net",
+      "logoSrc": "/logos/sparrowx-game.png",
+      "logoAlt": "SparrowX Game Hosting",
+      "title": "SparrowX Game Hosting is temporarily disabled",
+      "message": "The Game Hosting portal is currently offline for maintenance.",
+      "detail": "Running game servers remain online. Contact support below for urgent server help.",
+      "apiPrefixes": ["/api/game", "/api/free-hosting"],
+      "pagePrefixes": ["/game", "/free-hosting"],
+      "buildExcludePrefixes": [
+        "src/services/game/components/"
+      ],
+      "dockerServices": [],
+      "updateHooks": ["gamesec-landing", "ptero-nginx", "ptero-eggs-sync", "domain-probe-game"]
+    },
+    "security": {
+      "status": "enabled",
+      "serviceName": "SparrowX Shield & NetSec",
+      "domain": "netsec.sparrowx.net",
+      "logoSrc": "/logos/sparrowx-shield.png",
+      "logoAlt": "SparrowX Shield",
+      "title": "SparrowX Shield is temporarily disabled",
+      "message": "The Shield & NetSec security dashboard is currently offline for maintenance.",
+      "detail": "Core edge protection remains active. Contact support below if you need security assistance.",
+      "apiPrefixes": ["/api/client-protect"],
+      "pagePrefixes": ["/security"],
+      "buildExcludePrefixes": [
+        "src/services/security/components/"
+      ],
+      "dockerServices": ["sparrowx-netsec"],
+      "updateHooks": ["ddos-xdp", "netsec-dashboard", "domain-probe-netsec"]
+    },
+    "drop": {
+      "status": "enabled",
+      "serviceName": "SparrowX Drop",
+      "domain": "file.sparrowx.net",
+      "logoSrc": "/sparrowx-logo.png",
+      "logoAlt": "SparrowX Drop",
+      "title": "SparrowX Drop is temporarily disabled",
+      "message": "Encrypted file sharing is currently offline for maintenance.",
+      "detail": "Please try again later or reach out to our support team below.",
+      "apiPrefixes": [],
+      "pagePrefixes": ["/drop", "/f"],
+      "buildExcludePrefixes": [
+        "src/services/drop/components/"
+      ],
+      "dockerServices": [],
+      "updateHooks": ["domain-probe-drop"]
+    },
+    "ai": {
+      "status": "enabled",
+      "serviceName": "SparrowX AI Runtime",
+      "domain": "ai.sparrowx.net",
+      "logoSrc": "/sparrowx-logo.png",
+      "logoAlt": "SparrowX AI",
+      "title": "SparrowX AI is temporarily disabled",
+      "message": "SparrowX AI tools are currently offline.",
+      "detail": "Reach out to our support team below for assistance.",
+      "apiPrefixes": [],
+      "pagePrefixes": [],
+      "buildExcludePrefixes": [
+        "src/services/ai/components/"
+      ],
+      "dockerServices": [],
+      "updateHooks": ["ai-runtime-worker"]
+    },
+    "billing": {
+      "status": "enabled",
+      "serviceName": "SparrowX Billing & Pay",
+      "domain": "sparrowx.net",
+      "logoSrc": "/sparrowx-logo.png",
+      "logoAlt": "SparrowX Billing",
+      "title": "SparrowX Billing is temporarily disabled",
+      "message": "The billing & payments portal is currently undergoing scheduled maintenance.",
+      "detail": "Your active services will not be interrupted. Contact support below for billing help.",
+      "apiPrefixes": ["/api/billing", "/api/pay"],
+      "pagePrefixes": ["/billing"],
+      "buildExcludePrefixes": [
+        "src/services/billing/components/"
+      ],
+      "dockerServices": [],
+      "updateHooks": ["payment-env"]
+    },
+    "phpmyadmin": {
+      "status": "enabled",
+      "serviceName": "phpMyAdmin Console",
+      "domain": "php.sparrowx.net",
+      "logoSrc": "/logos/sparrowx-db.png",
+      "logoAlt": "phpMyAdmin",
+      "title": "phpMyAdmin is temporarily disabled",
+      "message": "Database web admin is currently offline.",
+      "detail": "Contact support if you need temporary phpMyAdmin access.",
+      "apiPrefixes": [],
+      "pagePrefixes": [],
+      "buildExcludePrefixes": [],
+      "dockerServices": ["phpmyadmin"],
+      "updateHooks": ["docker-phpmyadmin"]
+    },
+    "smtp": {
+      "status": "enabled",
+      "serviceName": "SparrowX Mail (SMTP)",
+      "domain": "mail.sparrowx.net",
+      "logoSrc": "/sparrowx-logo.png",
+      "logoAlt": "SparrowX Mail",
+      "title": "SparrowX SMTP is temporarily disabled",
+      "message": "Self-hosted SMTP relay is currently switched off.",
+      "detail": "Outbound mail container is paused.",
+      "apiPrefixes": [],
+      "pagePrefixes": [],
+      "buildExcludePrefixes": [],
+      "dockerServices": ["smtp"],
+      "updateHooks": ["docker-smtp"]
+    }
+  }
+}

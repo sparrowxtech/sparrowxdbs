@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { SparrowxDeployDashboard } from "@/components/SparrowxDeployDashboard";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
-import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
-import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
-import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
+import { SparrowxDeployDashboard } from "@/services/deploy/components/SparrowxDeployDashboard";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import { ServiceDemoGate } from "@/services/support/components/ServiceDemoGate";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
+import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/services/platform/lib/seo-profiles";
 
 export const Route = createFileRoute("/deploy")({
   head: () => buildRouteHeadFromProfile(SEO_PROFILES.deploy),

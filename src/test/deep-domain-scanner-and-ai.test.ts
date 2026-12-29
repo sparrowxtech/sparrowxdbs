@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { runServerDeepDomainScan } from "@/lib/server/deep-domain-scanner.server";
-import { querySparrowxCrossSystemAi } from "@/lib/sparrowx-ai-brain";
+import { runServerDeepDomainScan } from "@/services/security/server/deep-domain-scanner.server";
+import { querySparrowxCrossSystemAi } from "@/services/ai/lib/sparrowx-ai-brain";
 
 describe("8-Tool Server Deep Domain Scanner & Cross-System SparrowX AI Engine", () => {
   it("strictly blocks SSRF private, loopback, and cloud metadata targets on the server scanner", async () => {

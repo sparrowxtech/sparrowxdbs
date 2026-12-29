@@ -6,21 +6,21 @@ import {
   buildGoogleLoginHref,
   GitHubBrandIcon,
   GoogleBrandIcon,
-} from "@/components/GoogleSignInButton";
-import { SparrowxLoginLayout } from "@/components/auth/SparrowxLoginLayout";
+} from "@/services/auth/components/GoogleSignInButton";
+import { SparrowxLoginLayout } from "@/services/auth/components/SparrowxLoginLayout";
 import { useSystemConfigStatus } from "@/components/ui/NotConfiguredNotice";
-import { resolveLoginServiceProfile } from "@/lib/login-service-profiles";
-import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
-import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/lib/user-uid";
+import { resolveLoginServiceProfile } from "@/services/auth/lib/login-service-profiles";
+import { clearSessionToken, issueSignedSessionToken } from "@/services/platform/lib/advanced-features";
+import { deriveFiveDigitUid, formatUserUid, normalizeFiveDigitUid } from "@/services/auth/lib/user-uid";
 import {
   checkMasterSsoStatus,
   clearMasterSsoSession,
   type HydratedMasterSsoUser,
-} from "@/lib/developer-connection";
+} from "@/services/gateway/lib/developer-connection";
 
-import { buildNoIndexHead } from "@/lib/seo-profiles";
-import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
+import { sanitizePublicUiError } from "@/services/platform/lib/sanitize-public-error";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export const Route = createFileRoute("/login")({

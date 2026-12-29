@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api/deploy/deployments/$id/stream")({
       GET: async ({ request, params }) => {
         const noStore = { "Cache-Control": "no-store" };
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/deploy/deployments/$id/stream")({
             );
           }
 
-          const { getDeploymentHistoryLogs } = await import("@/lib/server/deploy-store.server");
+          const { getDeploymentHistoryLogs } = await import("@/services/deploy/server/deploy-store.server");
           const history = await getDeploymentHistoryLogs(params.id, auth.actor);
           if (!history) {
             return Response.json(
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/deploy/deployments/$id/stream")({
             );
           }
 
-          const { subscribeDeployLogs } = await import("@/lib/server/deploy-queue.server");
+          const { subscribeDeployLogs } = await import("@/services/deploy/server/deploy-queue.server");
           const encoder = new TextEncoder();
 
           let cleanupSub: (() => Promise<void>) | null = null;

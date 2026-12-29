@@ -1,8 +1,8 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render } from "@testing-library/react";
-import { ClientPortalView } from "@/components/portals/ClientAndAdminPortals";
-import type { ClientTenant } from "@/lib/supabase";
+import { ClientPortalView } from "@/services/game/components/ClientAndAdminPortals";
+import type { ClientTenant } from "@/services/database/lib/supabase";
 
 describe("ClientPortalView render test", () => {
   const mockTenant: ClientTenant = {

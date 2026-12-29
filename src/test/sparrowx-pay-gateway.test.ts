@@ -14,7 +14,7 @@ import {
   pollBinanceDepositForOrder,
   verifySubmittedUtr,
   verifyUpiBridgeHmac,
-} from "@/lib/server/sparrowx-pay.server";
+} from "@/services/billing/server/sparrowx-pay.server";
 
 describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
   const prevEnv = { ...process.env };
@@ -131,7 +131,7 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
   it("accepts all SparrowX Drop plans with authoritative server-side pricing", async () => {
     const { Route: orderRoute } = await import("@/routes/api/pay/order");
     const { createMasterSsoToken, MASTER_SSO_COOKIE_NAME } = await import(
-      "@/lib/server/master-sso.server"
+      "@/services/auth/server/master-sso.server"
     );
     const token = await createMasterSsoToken({
       id: "usr_dropbuyer",
@@ -307,7 +307,7 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
     try {
       const { Route: orderRoute } = await import("@/routes/api/pay/order");
       const { createMasterSsoToken, MASTER_SSO_COOKIE_NAME } = await import(
-        "@/lib/server/master-sso.server"
+        "@/services/auth/server/master-sso.server"
       );
       const token = await createMasterSsoToken({
         id: "usr_catalogbuyer",
@@ -385,9 +385,9 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
 
   it("trims quotes/whitespace, supports alias env vars, and hot-reloads runtime env files without caching stale false", async () => {
     const { integrations, razorpayCredentials, resetRuntimeEnvCacheForTests } = await import(
-      "@/lib/server/config.server"
+      "@/services/platform/server/config.server"
     );
-    const { isRazorpayConfigured } = await import("@/lib/server/razorpay.server");
+    const { isRazorpayConfigured } = await import("@/services/billing/server/razorpay.server");
     const { Route: orderRoute } = await import("@/routes/api/pay/order");
     const getH = (orderRoute.options.server as any)?.handlers?.GET as (ctx: {
       request: Request;
@@ -503,7 +503,7 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
 
   it("TopUpDialog uses unified /api/pay/order checkout, jet-black surfaces, zero Sparkles, and never exposes Razorpay in visible UI copy", () => {
     const src = fs.readFileSync(
-      path.join(process.cwd(), "src/components/dashboard/TopUpDialog.tsx"),
+      path.join(process.cwd(), "src/services/game/components/TopUpDialog.tsx"),
       "utf8",
     );
     expect(src).toContain("/api/pay/order?config=1");

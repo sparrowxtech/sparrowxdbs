@@ -9,7 +9,7 @@ import {
   createMasterSsoToken,
   isNetsecTargetUrl,
   sanitizeGoogleNextUrl,
-} from "../lib/server/master-sso.server";
+} from "@/services/auth/server/master-sso.server";
 import serverEntry from "../server";
 
 describe("NetSec Edge & Application Admin-Only Lockdown", () => {

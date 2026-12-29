@@ -6,9 +6,9 @@ export const Route = createFileRoute("/api/db/health")({
       GET: async ({ request }) => {
         try {
           const { authorizeDbRequest, extractClientIp } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
-          const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+          const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
           const ip = extractClientIp(request);
           const rate = await checkRedisRateLimit(`db-health:${ip}`, 40, 60_000);
           if (!rate.allowed) {
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/db/health")({
             );
           }
           const auth = await authorizeDbRequest(request);
-          const { getDbClusterHealth } = await import("@/lib/server/pg-provisioner.server");
+          const { getDbClusterHealth } = await import("@/services/database/server/pg-provisioner.server");
           const health = await getDbClusterHealth();
           // Security (L-1): Restrict host CPU/RAM/WAL/database counts to authenticated Studio users & admins
           if (!auth.authorized) {
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/db/health")({
           return Response.json(health, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const message = err instanceof Error ? err.message : "PostgreSQL cluster unreachable";
-          const { sendDiscordTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { sendDiscordTelemetry } = await import("@/services/platform/server/discord-webhook.server");
           void sendDiscordTelemetry({
             category: "error",
             severity: "critical",

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { decryptSecret, encryptSecret } from "@/lib/server/deploy-crypto.server";
+import { decryptSecret, encryptSecret } from "@/services/deploy/server/deploy-crypto.server";
 import {
   buildGithubAuthCloneUrl,
   isGitAuthFailure,

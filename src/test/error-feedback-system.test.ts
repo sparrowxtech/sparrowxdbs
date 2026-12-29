@@ -6,7 +6,7 @@ import {
   getErrorDoc,
   formatTroubleshootingText,
   type ErrorCode,
-} from "@/lib/error-registry";
+} from "@/services/support/lib/error-registry";
 import {
   sanitizeContext,
   recordDiagnosticError,
@@ -15,26 +15,26 @@ import {
   toggleEventResolution,
   clearDiagnosticEvents,
   submitProblemReport,
-} from "@/lib/diagnostics";
+} from "@/services/platform/lib/diagnostics";
 import {
   recordUserOperation,
   updateOperationStatus,
   getUserActivityHistory,
   exportActivityHistoryToCsv,
   clearUserActivityHistory,
-} from "@/lib/activity-history";
+} from "@/services/platform/lib/activity-history";
 import {
   runSystemHealthProbe,
   checkSystemHealthSummary,
   SUBSYSTEM_IDS,
-} from "@/lib/system-health";
+} from "@/services/platform/lib/system-health";
 import {
   notifySuccess,
   notifyError,
   notifyWarning,
   notifyInfo,
   notifyLoading,
-} from "@/lib/feedback";
+} from "@/services/support/lib/feedback";
 
 describe("SparrowX Global Error Registry & Documentation System", () => {
   it("contains all 16 required categories with IDs and labels", () => {

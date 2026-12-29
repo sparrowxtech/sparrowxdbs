@@ -82,6 +82,7 @@ install_ssh_cloudinit_snippet() {
   mkdir -p /var/lib/vz/snippets
   cat <<'EOF_SNIPPET' > /var/lib/vz/snippets/sparrowx-ssh.yaml
 #cloud-config
+package_update: true
 disable_root: false
 ssh_pwauth: true
 ssh_deletekeys: true
@@ -100,6 +101,8 @@ write_files:
       PermitRootLogin yes
       PasswordAuthentication yes
       PubkeyAuthentication yes
+      KbdInteractiveAuthentication yes
+      UseDNS no
   - path: /etc/sysctl.d/99-sparrowx-lowlatency.conf
     owner: root:root
     permissions: '0644'
@@ -119,8 +122,10 @@ write_files:
       vm.dirty_background_ratio = 3
       fs.file-max = 524288
 runcmd:
-  - [bash, -lc, "sshd -t && systemctl enable --now ssh && systemctl restart ssh"]
-  - [systemctl, enable, --now, qemu-guest-agent]
+  - [bash, -lc, "for f in /etc/ssh/sshd_config.d/50-cloud-init.conf /etc/ssh/sshd_config.d/60-cloudimg-settings.conf; do [ -f \"$f\" ] && sed -i -E 's/^#?[[:space:]]*PasswordAuthentication[[:space:]]+no/PasswordAuthentication yes/i; s/^#?[[:space:]]*PermitRootLogin[[:space:]]+(no|prohibit-password|without-password)/PermitRootLogin yes/i' \"$f\" 2>/dev/null || true; done"]
+  - [bash, -lc, "passwd -u root 2>/dev/null || true; ssh-keygen -A 2>/dev/null || true"]
+  - [bash, -lc, "NIC=$(ip -o link show | awk -F': ' '$2 !~ /^(lo|docker|veth|br-|tun|wg)/ {print $2; exit}'); [ -n \"$NIC\" ] && ip link set dev \"$NIC\" mtu 1380 2>/dev/null || true"]
+  - [bash, -lc, "if command -v systemctl >/dev/null 2>&1; then if systemctl list-unit-files 2>/dev/null | grep -q '^ssh\\.socket'; then systemctl enable --now ssh.socket 2>/dev/null || true; systemctl restart ssh.socket 2>/dev/null || true; fi; systemctl enable --now ssh 2>/dev/null || systemctl enable --now sshd 2>/dev/null || true; systemctl restart ssh 2>/dev/null || systemctl restart sshd 2>/dev/null || true; systemctl enable --now qemu-guest-agent 2>/dev/null || true; elif command -v rc-service >/dev/null 2>&1; then rc-update add sshd default 2>/dev/null || true; rc-service sshd restart 2>/dev/null || true; else service ssh restart 2>/dev/null || service sshd restart 2>/dev/null || true; fi"]
   - [bash, -lc, "modprobe tcp_bbr 2>/dev/null || true; modprobe sch_fq 2>/dev/null || true; sysctl --system >/dev/null 2>&1 || true"]
 EOF_SNIPPET
   chmod 0644 /var/lib/vz/snippets/sparrowx-ssh.yaml
@@ -213,8 +218,8 @@ Address = ${WG_NET}.2/24
 PrivateKey = ${PVE_PRIV_KEY}
 MTU = 1380
 Table = off
-PostUp = sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true; ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; ip rule add from ${VM_NET}.0/24 table clientvps; ${IPT} -C INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -i wg0 -p tcp --dport 8006 -j ACCEPT; ${IPT} -C INPUT -i wg0 -p tcp --dport 22 -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -i wg0 -p tcp --dport 22 -j ACCEPT
-PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; ${IPT} -D INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true; ${IPT} -D INPUT -i wg0 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true
+PostUp = sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true; ip route replace ${WG_NET}.0/24 dev wg0; ip route replace default dev wg0 table clientvps; ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; ip rule add from ${VM_NET}.0/24 table clientvps; ${IPT} -C INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -i wg0 -p tcp --dport 8006 -j ACCEPT; ${IPT} -C INPUT -i wg0 -p tcp --dport 22 -j ACCEPT 2>/dev/null || ${IPT} -I INPUT 1 -i wg0 -p tcp --dport 22 -j ACCEPT; ${IPT} -t mangle -C FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || ${IPT} -t mangle -A FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu; ${IPT} -t mangle -C FORWARD -i wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || ${IPT} -t mangle -A FORWARD -i wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+PostDown = ip rule del from ${VM_NET}.0/24 table clientvps 2>/dev/null || true; ${IPT} -D INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT 2>/dev/null || true; ${IPT} -D INPUT -i wg0 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true; ${IPT} -t mangle -D FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true; ${IPT} -t mangle -D FORWARD -i wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true
 
 [Peer]
 PublicKey = ${OVH_PUB_KEY}

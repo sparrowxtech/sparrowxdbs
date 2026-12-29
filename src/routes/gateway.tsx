@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { SparrowxApiGatewayPortal } from "@/components/SparrowxApiGatewayPortal";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
-import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
-import { SEO_PROFILES, buildRouteHeadFromProfile } from "@/lib/seo-profiles";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { SparrowxApiGatewayPortal } from "@/services/gateway/components/SparrowxApiGatewayPortal";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
+import { SEO_PROFILES, buildRouteHeadFromProfile } from "@/services/platform/lib/seo-profiles";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 
 export const Route = createFileRoute("/gateway")({
   head: () => buildRouteHeadFromProfile(SEO_PROFILES.gateway),

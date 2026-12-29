@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { ErrorDocumentationCenter } from "@/components/ErrorDocumentationCenter";
-import { BackgroundEngineToaster, emitEngineToast } from "@/components/BackgroundEngineToaster";
-import { buildMasterHref } from "@/lib/routing";
+import { ErrorDocumentationCenter } from "@/services/support/components/ErrorDocumentationCenter";
+import { BackgroundEngineToaster, emitEngineToast } from "@/services/platform/components/BackgroundEngineToaster";
+import { buildMasterHref } from "@/services/platform/lib/routing";
 
 export const Route = createFileRoute("/docs/errors")({
   beforeLoad: () => {

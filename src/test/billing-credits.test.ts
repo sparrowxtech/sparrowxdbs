@@ -18,7 +18,7 @@ import {
   createUpiOrder,
   cancelUpiOrder,
   verifyUpiOrderAutomation,
-} from "@/lib/billing-credits";
+} from "@/services/billing/lib/billing-credits";
 
 describe("Billing & Credits System (Exclusive UPI & Binance Models)", () => {
   beforeEach(() => {

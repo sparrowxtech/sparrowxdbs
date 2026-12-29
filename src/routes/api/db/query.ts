@@ -10,10 +10,10 @@ export const Route = createFileRoute("/api/db/query")({
         const {
           authorizeDbRequest,
           extractClientIp,
-        } = await import("@/lib/server/db-auth.server");
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        } = await import("@/services/database/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
         const { sendDiscordTelemetry } = await import(
-          "@/lib/server/discord-webhook.server"
+          "@/services/platform/server/discord-webhook.server"
         );
         const ip = extractClientIp(request);
         const rate = await checkRedisRateLimit(`query:${ip}`, 60, 60_000);
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/api/db/query")({
 
         try {
           const { executeTenantSqlQuery } = await import(
-            "@/lib/server/pg-provisioner.server"
+            "@/services/database/server/pg-provisioner.server"
           );
           const result = await executeTenantSqlQuery(
             dbName,
@@ -99,7 +99,7 @@ export const Route = createFileRoute("/api/db/query")({
               ? Number(pgErr.statusCode)
               : 400;
           const isUserSqlError = isFiveCharSqlstate && !isInfraFailure && status < 500;
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const message =
             status >= 500
               ? "Database query service is temporarily unavailable. Please try again."

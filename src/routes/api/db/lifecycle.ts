@@ -30,8 +30,8 @@ export const Route = createFileRoute("/api/db/lifecycle")({
         const {
           authorizeDbRequest,
           extractClientIp,
-        } = await import("@/lib/server/db-auth.server");
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        } = await import("@/services/database/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
         const rate = await checkRedisRateLimit(`lifecycle:${ip}`, 30, 60_000);
         if (!rate.allowed) {
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
           (auth.actorId === "studio-user" || auth.isAdmin ? email || auth.actorId : auth.actorId);
 
         try {
-          const provisioner = await import("@/lib/server/pg-provisioner.server");
+          const provisioner = await import("@/services/database/server/pg-provisioner.server");
 
           switch (action) {
             case "rotate_password": {
@@ -158,7 +158,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
               const isFreePlan =
                 targetPlan === "db-free" || targetPlan === "free" || targetPlan === "sandbox";
               if (!auth.isAdmin && !isFreePlan) {
-                const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+                const { hasServiceEntitlement } = await import("@/services/billing/server/entitlements.server");
                 const ent = await hasServiceEntitlement(request, "db");
                 if (!ent.allowed) {
                   return Response.json(
@@ -178,7 +178,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "billing",
                 severity: "info",
@@ -225,7 +225,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
                 auth.isAdmin,
                 auth.tenantId,
               );
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "audit",
                 severity: "medium",
@@ -253,7 +253,7 @@ export const Route = createFileRoute("/api/db/lifecycle")({
               );
           }
         } catch (err) {
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)

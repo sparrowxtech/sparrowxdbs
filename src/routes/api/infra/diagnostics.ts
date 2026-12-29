@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { InfraFixAction } from "@/lib/server/infra-autofix.server";
+import type { InfraFixAction } from "@/services/infra/server/infra-autofix.server";
 
 const ALLOWED_INFRA_ACTIONS = new Set<InfraFixAction>([
   "unlock_vm",
@@ -10,6 +10,7 @@ const ALLOWED_INFRA_ACTIONS = new Set<InfraFixAction>([
   "repair_rdp",
   "repair_network_dns",
   "optimize_low_latency",
+  "tune_vm_network",
   "graceful_reboot",
   "cloudinit_reboot",
   "fix_all",
@@ -21,10 +22,10 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
       POST: async ({ request }) => {
         try {
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-            "@/lib/server/master-sso.server"
+            "@/services/auth/server/master-sso.server"
           );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`infra-diag:${ip}`, 20, 60_000);
@@ -37,9 +38,9 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
               },
             );
           }
-          const { getManagedInfraServerById } = await import("@/lib/server/proxmox.server");
+          const { getManagedInfraServerById } = await import("@/services/infra/server/proxmox.server");
           const { diagnoseInfraServer, executeInfraAutoFix } = await import(
-            "@/lib/server/infra-autofix.server"
+            "@/services/infra/server/infra-autofix.server"
           );
 
           const isAdminKey = hasValidAdminKey(request);
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
           }
 
           const body = (await request.json().catch(() => null)) as {
-            action?: "diagnose" | "autofix" | "optimize_fleet";
+            action?: "diagnose" | "autofix" | "optimize_fleet" | "tune_fleet_network";
             serverId?: string;
             fixAction?: InfraFixAction;
             includeRdpCheck?: boolean;
@@ -61,6 +62,26 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
           const action = body?.action;
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
 
+          if (action === "tune_fleet_network") {
+            if (!isAdmin) {
+              return Response.json(
+                { ok: false, error: "Admin privileges required for fleet network tuning." },
+                { status: 403, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+            const { tuneFleetProxmoxNetwork } = await import(
+              "@/services/infra/server/proxmox.server"
+            );
+            const tuneRes = await tuneFleetProxmoxNetwork({
+              email: claims?.email,
+              isAdmin: true,
+            });
+            return Response.json(tuneRes, {
+              status: tuneRes.ok ? 200 : tuneRes.statusCode || 200,
+              headers: { "Cache-Control": "no-store" },
+            });
+          }
+
           if (action === "optimize_fleet") {
             if (!isAdmin) {
               return Response.json(
@@ -68,7 +89,7 @@ export const Route = createFileRoute("/api/infra/diagnostics")({
                 { status: 403, headers: { "Cache-Control": "no-store" } },
               );
             }
-            const { applyFleetLowLatencyMaintenance } = await import("@/lib/server/proxmox.server");
+            const { applyFleetLowLatencyMaintenance } = await import("@/services/infra/server/proxmox.server");
             const fleetRes = await applyFleetLowLatencyMaintenance({
               email: claims?.email,
               isAdmin: true,

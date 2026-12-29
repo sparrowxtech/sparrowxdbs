@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SparrowxLegalCenter } from "@/components/SparrowxLegalCenter";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { SparrowxLegalCenter } from "@/services/platform/components/SparrowxLegalCenter";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export const Route = createFileRoute("/refund")({

@@ -6,10 +6,10 @@ export const Route = createFileRoute("/api/infra/servers/action")({
       POST: async ({ request }) => {
         try {
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-            "@/lib/server/master-sso.server"
+            "@/services/auth/server/master-sso.server"
           );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`infra-action:${ip}`, 30, 60_000);
@@ -83,7 +83,7 @@ export const Route = createFileRoute("/api/infra/servers/action")({
             );
           }
           const { executeServerAction } = await import(
-            "@/lib/server/proxmox.server"
+            "@/services/infra/server/proxmox.server"
           );
           const result = await executeServerAction(
             body as Parameters<typeof executeServerAction>[0],
@@ -109,7 +109,7 @@ export const Route = createFileRoute("/api/infra/servers/action")({
                 }
               : result.credentials;
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const safeError =
             !isAdmin && !result.ok

@@ -1,22 +1,22 @@
 import crypto from "node:crypto";
-import "./lib/error-capture";
+import "@/services/support/lib/error-capture";
 
-import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
-import { ERROR_REGISTRY, type ErrorCode } from "./lib/error-registry";
+import { consumeLastCapturedError } from "@/services/support/lib/error-capture";
+import { renderErrorPage } from "@/services/support/lib/error-page";
+import { ERROR_REGISTRY, type ErrorCode } from "@/services/support/lib/error-registry";
 import migratedSeedData from "./lib/migrated-seed.json";
 import {
   createRateLimiter,
   handleContactRequest,
   type ContactInquiryRecord,
-} from "./lib/contact-inquiry";
+} from "@/services/support/lib/contact-inquiry";
 import {
   authorizeDbRequest,
   checkDbRateLimit,
   extractClientIp,
-} from "./lib/server/db-auth.server";
-import { timingSafeEqual } from "./lib/server/crypto.server";
-import { sendDiscordTelemetry } from "./lib/server/discord-webhook.server";
+} from "@/services/database/server/db-auth.server";
+import { timingSafeEqual } from "@/services/platform/server/crypto.server";
+import { sendDiscordTelemetry } from "@/services/platform/server/discord-webhook.server";
 import {
   createUpiOrder,
   getUpiGatewayConfig,
@@ -24,7 +24,7 @@ import {
   listRecentUpiOrders,
   processUpiAutoWebhook,
   verifyUpiUtr,
-} from "./lib/server/upi-payments.server";
+} from "@/services/billing/server/upi-payments.server";
 import {
   buildHostRobotsTxt,
   buildHostSitemapXml,
@@ -32,22 +32,28 @@ import {
   isRetiredSeoRequest,
   resolveCanonicalSubdomainRedirect,
   resolveCanonicalUrlForRequest,
-} from "./lib/seo-profiles";
-import { handleLiveEdgeWaf } from "./lib/server/edge-waf.server";
+} from "@/services/platform/lib/seo-profiles";
+import { handleLiveEdgeWaf } from "@/services/security/server/edge-waf.server";
 import {
   applyBackendSecurityHeaders,
   guardApiRequestHardening,
-} from "./lib/server/backend-hardening.server";
-import { startNetworkPulseScheduler } from "./lib/server/network-telemetry-reporter.server";
-import { startInfraMaintainer } from "./lib/server/infra-maintainer.server";
-import { installProcessSelfCareGuards } from "./lib/server/self-care.server";
+} from "@/services/security/server/backend-hardening.server";
+import { startNetworkPulseScheduler } from "@/services/infra/server/network-telemetry-reporter.server";
+import { startInfraMaintainer } from "@/services/infra/server/infra-maintainer.server";
+import { installProcessSelfCareGuards } from "@/services/platform/server/self-care.server";
+import {
+  isServiceEnabled,
+  matchDisabledOrRetiredRequest,
+} from "@/services/platform/lib/service-availability";
 
 // Install idempotent process-level self-care guards (no-op in tests)
 installProcessSelfCareGuards();
-// Launch the 10-minute OVH network, IP pool & All-India latency Discord pulse (no-op in tests)
-startNetworkPulseScheduler();
-// Launch the autonomous Proxmox/OVH/IP-pool self-healing maintainer daemon (no-op in tests)
-startInfraMaintainer();
+if (isServiceEnabled("infra")) {
+  // Launch the 10-minute OVH network, IP pool & All-India latency Discord pulse (no-op in tests)
+  startNetworkPulseScheduler();
+  // Launch the autonomous Proxmox/OVH/IP-pool self-healing maintainer daemon (no-op in tests)
+  startInfraMaintainer();
+}
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -553,7 +559,7 @@ const contactRateLimiter = createRateLimiter(5, 60 * 60 * 1000);
 // so the submission is never silently lost while the DB container warms up.
 async function persistContactInquiry(record: ContactInquiryRecord): Promise<void> {
   // Always forward form submissions to SparrowX Discord Telemetry Webhook
-  void import("./lib/server/discord-webhook.server")
+  void import("@/services/platform/server/discord-webhook.server")
     .then(({ sendDiscordTelemetry }) =>
       sendDiscordTelemetry({
         category: "form",
@@ -1052,7 +1058,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
       let safeMeta: Parameters<typeof createUpiOrder>[0]["metadata"];
 
       if (service === "infra") {
-        const { INFRA_PLANS, parsePlanHardwareSpecs } = await import("./lib/infra-plans");
+        const { INFRA_PLANS, parsePlanHardwareSpecs } = await import("@/services/infra/lib/infra-plans");
         const matched = INFRA_PLANS.find((p) => p.id === String(body.planId || "").trim());
         if (!matched) {
           return new Response(JSON.stringify({ ok: false, error: "Unknown Cloud Infra plan." }), {
@@ -1075,7 +1081,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
           bandwidthQuotaTb: specs.bandwidthQuotaTb,
         };
       } else if (service === "db") {
-        const { SPARROWX_DB_PLANS } = await import("./lib/sparrowx-db-plans");
+        const { SPARROWX_DB_PLANS } = await import("@/services/database/lib/sparrowx-db-plans");
         const matched = Object.values(SPARROWX_DB_PLANS).find((p) => p.id === String(body.planId || "").trim());
         if (!matched || matched.priceInrMonthly <= 0) {
           return new Response(JSON.stringify({ ok: false, error: "Invalid Cloud DB plan." }), {
@@ -1110,7 +1116,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
         metadata: safeMeta,
       });
       const cfg = getUpiGatewayConfig();
-      void import("./lib/server/discord-webhook.server")
+      void import("@/services/platform/server/discord-webhook.server")
         .then(({ sendDiscordTelemetry }) =>
           sendDiscordTelemetry({
             category: "form",
@@ -1227,7 +1233,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
     }
     if (result.ok && result.order) {
       const paidOrder = result.order;
-      void import("./lib/server/discord-webhook.server")
+      void import("@/services/platform/server/discord-webhook.server")
         .then(({ sendDiscordTelemetry }) =>
           sendDiscordTelemetry({
             category: "deploy",
@@ -1287,7 +1293,7 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
           : result;
       if (result.ok && result.order) {
         const paidOrder = result.order;
-        void import("./lib/server/discord-webhook.server")
+        void import("@/services/platform/server/discord-webhook.server")
           .then(({ sendDiscordTelemetry }) =>
             sendDiscordTelemetry({
               category: "deploy",
@@ -1483,6 +1489,59 @@ export default {
             "Cache-Control": "public, max-age=86400",
           },
         });
+      }
+
+      // 0a-3. Master Switchboard guard (services.config.json): disconnect disabled (503 API) & retired (410 API/Page) services
+      const switchedMatch = matchDisabledOrRetiredRequest(reqHost, url.pathname);
+      if (switchedMatch) {
+        if (switchedMatch.status === "retired") {
+          if (switchedMatch.isApi) {
+            const retiredHeaders = new Headers({
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+              "X-Robots-Tag": "noindex, nofollow",
+            });
+            applyBackendSecurityHeaders(retiredHeaders, request);
+            return new Response(
+              JSON.stringify({
+                ok: false,
+                error: "service_retired",
+                service: switchedMatch.key,
+                message: `${switchedMatch.serviceName} has been permanently retired.`,
+              }),
+              { status: 410, headers: retiredHeaders },
+            );
+          }
+          if (request.method === "GET" || request.method === "HEAD") {
+            const goneHtml =
+              '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>410 Gone — SparrowX</title></head><body style="background:#000;color:#e5e7eb;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center"><main><h1 style="font-size:1.5rem;margin:0 0 8px">410 Gone</h1><p style="color:#9ca3af;margin:0 0 16px">This SparrowX service has been permanently retired.</p><a href="https://sparrowx.net/" style="color:#fff">Return to sparrowx.net</a></main></body></html>';
+            return new Response(request.method === "HEAD" ? null : goneHtml, {
+              status: 410,
+              headers: {
+                "Content-Type": "text/html; charset=utf-8",
+                "X-Robots-Tag": "noindex, nofollow",
+                "Cache-Control": "public, max-age=86400",
+              },
+            });
+          }
+        } else if (switchedMatch.isApi) {
+          const disabledHeaders = new Headers({
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "Retry-After": "3600",
+            "X-Robots-Tag": "noindex, nofollow",
+          });
+          applyBackendSecurityHeaders(disabledHeaders, request);
+          return new Response(
+            JSON.stringify({
+              ok: false,
+              error: "service_disabled",
+              service: switchedMatch.key,
+              message: `${switchedMatch.serviceName} is temporarily disabled.`,
+            }),
+            { status: 503, headers: disabledHeaders },
+          );
+        }
       }
 
       // 0b. HTTP 301 canonical redirects on sparrowx.net / www.sparrowx.net for dedicated subdomain routes

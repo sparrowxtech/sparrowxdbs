@@ -6,10 +6,10 @@ export const Route = createFileRoute("/api/support/live-chat")({
       POST: async ({ request }) => {
         try {
           const { checkDbRateLimit, extractClientIp } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const { dispatchHumanSupportMessage, issueHumanSupportOtp } =
-            await import("@/lib/server/human-support-chat.server");
+            await import("@/services/support/server/human-support-chat.server");
 
           const ip = extractClientIp(request);
           const body = (await request.json().catch(() => null)) as Record<

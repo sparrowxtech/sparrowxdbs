@@ -38,8 +38,8 @@ export const Route = createFileRoute("/api/system/backbone")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-        const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+        const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+        const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`system-backbone:${ip}`, 30, 60_000);
         if (!rate.allowed) {
@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/system/backbone")({
         const postgrestUrl = process.env.POSTGREST_INTERNAL_URL || "http://127.0.0.1:3001";
         const smtpHost = process.env.SMTP_HOST || "127.0.0.1";
         const smtpPort = Number(process.env.SMTP_PORT || 587);
-        const { getProxmoxConfigStatus } = await import("@/lib/server/proxmox.server");
+        const { getProxmoxConfigStatus } = await import("@/services/infra/server/proxmox.server");
         const pteroUrl = process.env.PTERO_URL || "";
         const proxmoxStatus = getProxmoxConfigStatus();
 

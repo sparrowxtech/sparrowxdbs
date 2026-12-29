@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   generateSparrowxBackupBundle,
   generateSparrowxBackupScript,
-} from "@/lib/server/sparrowx-backup.server";
-import type { ManagedInfraServer } from "@/lib/server/proxmox.server";
+} from "@/services/platform/server/sparrowx-backup.server";
+import type { ManagedInfraServer } from "@/services/infra/server/proxmox.server";
 
 describe("SparrowX Backup System — Master Autonomous Restore Engine", () => {
   const mockServer: ManagedInfraServer = {
@@ -91,7 +91,7 @@ describe("SparrowX Backup System — Master Autonomous Restore Engine", () => {
 
   it("serves executable shell script via /api/infra/servers/backup route handler with auth & ownership checks", async () => {
     const { clearInfraServerStoreForTests, provisionServerFromPaidOrder } = await import(
-      "@/lib/server/proxmox.server"
+      "@/services/infra/server/proxmox.server"
     );
     const { Route } = await import("@/routes/api/infra/servers/backup");
     const getHandler = (Route.options.server as any)?.handlers?.GET;

@@ -3,10 +3,10 @@ import { renderToString } from "react-dom/server";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Route } from "@/routes/index";
-import { SovereignDatabaseStudio } from "@/components/SovereignDatabaseStudio";
-import { SparrowxDropEngine } from "@/components/SparrowxDropEngine";
-import { SparrowxApiGatewayPortal } from "@/components/SparrowxApiGatewayPortal";
-import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
+import { SovereignDatabaseStudio } from "@/services/database/components/SovereignDatabaseStudio";
+import { SparrowxDropEngine } from "@/services/drop/components/SparrowxDropEngine";
+import { SparrowxApiGatewayPortal } from "@/services/gateway/components/SparrowxApiGatewayPortal";
+import { clearSessionToken, issueSignedSessionToken } from "@/services/platform/lib/advanced-features";
 
 describe("Test Full Index Rendering", () => {
   beforeAll(() => {

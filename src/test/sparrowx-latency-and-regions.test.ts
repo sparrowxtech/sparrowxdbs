@@ -3,8 +3,8 @@ import {
   SPARROWX_PRIMARY_REGIONS,
   calculateHaversineDistanceKm,
   estimateFiberLatency,
-} from "@/lib/latency-probe";
-import { INFRA_REGIONS, INFRA_PLANS } from "@/lib/infra-plans";
+} from "@/services/infra/lib/latency-probe";
+import { INFRA_REGIONS, INFRA_PLANS } from "@/services/infra/lib/infra-plans";
 
 describe("SparrowX India-Only Infrastructure Node & Pre-Sale Latency Probe Engine", () => {
   it("defines Mumbai, India (in-mum / BOM) infrastructure node with zero upstream leaks", () => {

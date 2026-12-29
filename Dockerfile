@@ -49,6 +49,7 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/worker ./worker
 COPY --from=builder /app/src ./src
 COPY --from=builder /app/drizzle ./drizzle
+COPY --from=builder /app/services.config.json ./services.config.json
 
 CMD ["npx", "tsx", "worker/deploy-worker.ts"]
 
@@ -77,6 +78,7 @@ COPY --from=builder /app/.output ./.output
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/ovh ./ovh
 COPY --from=builder /app/drizzle ./drizzle
+COPY --from=builder /app/services.config.json ./services.config.json
 COPY --from=builder /app/src/lib/migrated-seed.json ./src/lib/migrated-seed.json
 
 EXPOSE 3000

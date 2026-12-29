@@ -22,10 +22,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
-import { FreeServiceAdSense } from "@/lib/adsense";
-import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { FreeServiceAdSense } from "@/services/platform/lib/adsense";
+import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/services/security/lib/compliance-mode";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 
 export const Route = createFileRoute("/free-hosting")({
   beforeLoad: () => {
@@ -564,6 +566,10 @@ function FreeHostingPage() {
   const discordOk = !u?.requireDiscordOauth || Boolean(u?.discordLinked);
   const guildOk = !u?.requireDiscordGuild || Boolean(u?.inDiscordGuild);
   const isEligible = Boolean(u && !u.isBanned && emailOk && discordOk && guildOk);
+
+  if (isServiceTemporarilyDisabled("game")) {
+    return <ServiceDisabledNotice service="game" />;
+  }
 
   return (
     <div

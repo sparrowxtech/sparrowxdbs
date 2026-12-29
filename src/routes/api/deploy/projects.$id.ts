@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
     handlers: {
       GET: async ({ request, params }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
             );
           }
 
-          const { getProjectControlPlane } = await import("@/lib/server/deploy-store.server");
+          const { getProjectControlPlane } = await import("@/services/deploy/server/deploy-store.server");
           const data = await getProjectControlPlane(params.id, auth.actor);
           if (!data) {
             return Response.json(
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
 
       POST: async ({ request, params }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -66,7 +66,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
             );
           }
           const action = String(body.action || "");
-          const store = await import("@/lib/server/deploy-store.server");
+          const store = await import("@/services/deploy/server/deploy-store.server");
 
           if (
             action === "redeploy" ||
@@ -82,8 +82,8 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
               auth.actor,
               typeof body.targetDeploymentId === "string" ? body.targetDeploymentId : undefined,
             );
-            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
-            const { extractClientIp } = await import("@/lib/server/db-auth.server");
+            const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
+            const { extractClientIp } = await import("@/services/database/server/db-auth.server");
             emitServerTelemetry({
               category: "deploy",
               severity: "info",
@@ -140,7 +140,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
               ? String((err as { code?: unknown }).code || "")
               : "";
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const msg = sanitizePublicErrorMessage(
             err,
@@ -155,7 +155,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
 
       PATCH: async ({ request, params }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -179,7 +179,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
             );
           }
           const { updateProjectSettingsForActor } =
-            await import("@/lib/server/deploy-store.server");
+            await import("@/services/deploy/server/deploy-store.server");
           const project = await updateProjectSettingsForActor(params.id, body, auth.actor);
           return Response.json({ ok: true, project }, { headers: NO_STORE });
         } catch (err) {
@@ -194,7 +194,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
               ? String((err as { code?: unknown }).code || "")
               : "";
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             {
@@ -212,7 +212,7 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
 
       DELETE: async ({ request, params }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -220,11 +220,11 @@ export const Route = createFileRoute("/api/deploy/projects/$id")({
               { status: 401, headers: NO_STORE },
             );
           }
-          const { deleteProjectForActor } = await import("@/lib/server/deploy-store.server");
+          const { deleteProjectForActor } = await import("@/services/deploy/server/deploy-store.server");
           const result = await deleteProjectForActor(params.id, auth.actor);
           if (result.deleted) {
-            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
-            const { extractClientIp } = await import("@/lib/server/db-auth.server");
+            const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
+            const { extractClientIp } = await import("@/services/database/server/db-auth.server");
             emitServerTelemetry({
               category: "deploy",
               severity: "medium",

@@ -5,11 +5,11 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
     handlers: {
       GET: async ({ request }) => {
         const { discordOAuthCredentials, resolveCanonicalDiscordRedirectUri } = await import(
-          "@/lib/server/config.server"
+          "@/services/platform/server/config.server"
         );
-        const { timingSafeEqual } = await import("@/lib/server/crypto.server");
-        const { resolveRequestOrigin } = await import("@/lib/server/http.server");
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { timingSafeEqual } = await import("@/services/platform/server/crypto.server");
+        const { resolveRequestOrigin } = await import("@/services/platform/server/http.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const {
           GOOGLE_OAUTH_STATE_COOKIE,
           buildGoogleStateCookieHeader,
@@ -18,9 +18,9 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
           readMasterSsoFromRequest,
           sanitizeGoogleNextUrl,
           verifyGoogleOAuthState,
-        } = await import("@/lib/server/master-sso.server");
+        } = await import("@/services/auth/server/master-sso.server");
         const { getFreeHostingConfig, linkDiscordOAuthToClient } = await import(
-          "@/lib/server/free-hosting.server"
+          "@/services/game/server/free-hosting.server"
         );
 
         const ip = extractClientIp(request);
@@ -145,8 +145,8 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
             return redirectWith({ discord_error: linked.error });
           }
 
-          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
-          const { extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
+          const { extractClientIp } = await import("@/services/database/server/db-auth.server");
           emitServerTelemetry({
             category: "auth",
             severity: "info",

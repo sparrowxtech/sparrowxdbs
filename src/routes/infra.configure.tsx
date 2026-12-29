@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { SparrowxInfraConfigurator } from "@/components/SparrowxInfraConfigurator";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import type { BillingCycle, InfraRegionId } from "@/lib/infra-plans";
-import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
+import { SparrowxInfraConfigurator } from "@/services/infra/components/SparrowxInfraConfigurator";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import type { BillingCycle, InfraRegionId } from "@/services/infra/lib/infra-plans";
+import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/services/security/lib/compliance-mode";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 
 type ConfigureSearch = {
   plan?: string | undefined;
@@ -122,6 +124,14 @@ function SparrowxInfraConfigureRoute() {
       );
     }
   }, []);
+  if (isServiceTemporarilyDisabled("infra")) {
+    return (
+      <>
+        <ServiceDisabledNotice service="infra" />
+        <BackgroundEngineToaster />
+      </>
+    );
+  }
   return (
     <>
       <SparrowxInfraConfigurator

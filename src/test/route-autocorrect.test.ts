@@ -5,7 +5,7 @@ import {
   resolveAutoCorrectedDocSlug,
   resolveAutoCorrectedPath,
   resolveCanonicalSubdomainRedirect,
-} from "@/lib/route-autocorrect";
+} from "@/services/platform/lib/route-autocorrect";
 
 describe("SparrowX subdomain-aware path & domain auto-correction", () => {
   it("preserves exact valid routes, API paths, and static assets untouched", () => {

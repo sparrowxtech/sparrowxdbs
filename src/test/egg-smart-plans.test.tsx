@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { EGG_RESOURCE_PROFILES, resolveEggResourceProfile } from "@/lib/egg-smart-plans";
-import { findPlan } from "@/lib/services";
+import { EGG_RESOURCE_PROFILES, resolveEggResourceProfile } from "@/services/game/lib/egg-smart-plans";
+import { findPlan } from "@/services/platform/lib/services";
 import type { EggCatalogItem, EggCatalogPayload } from "@/routes/api/game/eggs-catalog";
 
 const CATALOG_PATH = path.resolve(process.cwd(), "public/data/ptero-eggs-catalog.json");

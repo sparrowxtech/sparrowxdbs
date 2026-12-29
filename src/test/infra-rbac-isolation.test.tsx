@@ -1,12 +1,12 @@
 import React from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isProxmoxTemplateVm } from "@/lib/server/proxmox.server";
-import { getSystemConfigStatus } from "@/lib/server/system-config-status.server";
+import { isProxmoxTemplateVm } from "@/services/infra/server/proxmox.server";
+import { getSystemConfigStatus } from "@/services/platform/server/system-config-status.server";
 import { resetSystemConfigStatusCache } from "@/components/ui/NotConfiguredNotice";
-import { SparrowxInfraDashboard } from "@/components/SparrowxInfraDashboard";
-import { OvhIpPoolManager } from "@/components/infra/OvhIpPoolManager";
-import { invalidateEntitlementsCache } from "@/components/support/ServiceDemoGate";
+import { SparrowxInfraDashboard } from "@/services/infra/components/SparrowxInfraDashboard";
+import { OvhIpPoolManager } from "@/services/infra/components/OvhIpPoolManager";
+import { invalidateEntitlementsCache } from "@/services/support/components/ServiceDemoGate";
 
 describe("Infra Dashboard RBAC, Tenant Isolation & Template Filtering", () => {
   afterEach(() => {

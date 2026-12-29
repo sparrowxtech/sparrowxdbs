@@ -5,15 +5,15 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
-import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
+import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 import {
   buildMasterHref,
   buildProductHref,
   isProductSubdomain,
   matchProductSubdomain,
   resolveRootRedirectTarget,
-} from "@/lib/routing";
+} from "@/services/platform/lib/routing";
 
 afterEach(() => {
   cleanup();

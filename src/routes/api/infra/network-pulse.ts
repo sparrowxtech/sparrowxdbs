@@ -5,10 +5,10 @@ async function requireAdmin(request: Request): Promise<
   | { ok: false; response: Response }
 > {
   const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-    "@/lib/server/master-sso.server"
+    "@/services/auth/server/master-sso.server"
   );
   const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-    "@/lib/server/db-auth.server"
+    "@/services/database/server/db-auth.server"
   );
   const ip = extractClientIp(request);
   const rate = checkDbRateLimit(`infra-net-pulse:${ip}`, 30, 60_000);
@@ -47,7 +47,7 @@ export const Route = createFileRoute("/api/infra/network-pulse")({
         if (!auth.ok) return auth.response;
         try {
           const { collectNetworkPulseReport } = await import(
-            "@/lib/server/network-telemetry-reporter.server"
+            "@/services/infra/server/network-telemetry-reporter.server"
           );
           const report = await collectNetworkPulseReport();
           return Response.json(
@@ -67,7 +67,7 @@ export const Route = createFileRoute("/api/infra/network-pulse")({
         if (!auth.ok) return auth.response;
         try {
           const { dispatchNetworkPulseToDiscord } = await import(
-            "@/lib/server/network-telemetry-reporter.server"
+            "@/services/infra/server/network-telemetry-reporter.server"
           );
           const result = await dispatchNetworkPulseToDiscord({ force: true });
           return Response.json(

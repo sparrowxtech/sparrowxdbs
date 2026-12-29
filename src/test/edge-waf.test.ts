@@ -7,7 +7,7 @@ import {
   upsertDomainWafPolicy,
   verifyEdgeChallengeAndIssueClearance,
   verifyEdgePowNonce,
-} from "../lib/server/edge-waf.server";
+} from "@/services/security/server/edge-waf.server";
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36";

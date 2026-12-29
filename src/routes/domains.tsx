@@ -12,12 +12,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { DeployAppShell } from "@/components/deploy/DeployAppShell";
-import { StatusBadge, useDeploySession } from "@/components/deploy/deploy-ui";
-import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
-import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
-import { buildNoIndexHead } from "@/lib/seo-profiles";
-import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
+import { DeployAppShell } from "@/services/deploy/components/DeployAppShell";
+import { StatusBadge, useDeploySession } from "@/services/deploy/components/deploy-ui";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
+import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
+import { sanitizePublicUiError } from "@/services/platform/lib/sanitize-public-error";
 
 export const Route = createFileRoute("/domains")({
   head: () =>

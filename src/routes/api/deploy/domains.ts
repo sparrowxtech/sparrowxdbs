@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ZodError } from "zod";
-import { attachDomainSchema } from "@/lib/server/deploy-crypto.server";
+import { attachDomainSchema } from "@/services/deploy/server/deploy-crypto.server";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
             );
           }
           const { listDomainsForActor, getDeployHostDomain, DEPLOY_TXT_VERIFY_PREFIX } =
-            await import("@/lib/server/deploy-store.server");
+            await import("@/services/deploy/server/deploy-store.server");
           const domains = await listDomainsForActor(auth.actor);
           return Response.json(
             {
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
 
       POST: async ({ request }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -58,7 +58,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
             );
           }
           const parsed = attachDomainSchema.parse(body);
-          const { attachDomainForActor } = await import("@/lib/server/deploy-store.server");
+          const { attachDomainForActor } = await import("@/services/deploy/server/deploy-store.server");
           const domain = await attachDomainForActor(parsed.projectId, parsed.domain, auth.actor);
           return Response.json({ ok: true, domain }, { status: 201, headers: NO_STORE });
         } catch (err) {
@@ -73,7 +73,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
               ? String((err as { code?: unknown }).code || "")
               : "";
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           if (code === "CUSTOM_DOMAIN_PAID_ONLY") {
             return Response.json(
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
 
       PATCH: async ({ request }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -128,12 +128,12 @@ export const Route = createFileRoute("/api/deploy/domains")({
               { status: 400, headers: NO_STORE },
             );
           }
-          const { verifyDomainDnsForActor } = await import("@/lib/server/deploy-store.server");
+          const { verifyDomainDnsForActor } = await import("@/services/deploy/server/deploy-store.server");
           const res = await verifyDomainDnsForActor(domainId, auth.actor);
           return Response.json({ ok: true, ...res }, { headers: NO_STORE });
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             { ok: false, error: sanitizePublicErrorMessage(err, "DNS check failed.") },
@@ -144,7 +144,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
 
       DELETE: async ({ request }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -160,7 +160,7 @@ export const Route = createFileRoute("/api/deploy/domains")({
               { status: 400, headers: NO_STORE },
             );
           }
-          const { removeDomainForActor } = await import("@/lib/server/deploy-store.server");
+          const { removeDomainForActor } = await import("@/services/deploy/server/deploy-store.server");
           const deleted = await removeDomainForActor(id, auth.actor);
           return Response.json({ ok: true, deleted }, { headers: NO_STORE });
         } catch {

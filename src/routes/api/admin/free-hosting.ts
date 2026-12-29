@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 async function requireAdmin(request: Request) {
-  const { extractClientIp, hasValidAdminKey } = await import("@/lib/server/db-auth.server");
-  const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
-  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { extractClientIp, hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
+  const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
 
   const ip = extractClientIp(request);
   const ipRate = await checkRedisRateLimit(`admin-free:ip:${ip}`, 45, 60_000);
@@ -130,9 +130,9 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
           getFreeHostingConfig,
           listFreeHostingNodes,
           listFreeHostingPlans,
-        } = await import("@/lib/server/free-hosting.server");
-        const { integrations } = await import("@/lib/server/config.server");
-        const ptero = await import("@/lib/server/ptero.server");
+        } = await import("@/services/game/server/free-hosting.server");
+        const { integrations } = await import("@/services/platform/server/config.server");
+        const ptero = await import("@/services/game/server/ptero.server");
 
         const [config, nodes, plans, freeServers] = await Promise.all([
           getFreeHostingConfig(),
@@ -144,7 +144,7 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
         let liveNodes: Awaited<ReturnType<typeof ptero.listNodes>> = [];
         let liveEggs: Awaited<ReturnType<typeof ptero.listLiveEggsCached>> = [];
         let panelError: string | null = null;
-        const { sanitizeSecurityError } = await import("@/lib/server/ptero-security-auditor.server");
+        const { sanitizeSecurityError } = await import("@/services/game/server/ptero-security-auditor.server");
         if (integrations().pterodactyl) {
           const [nRes, eRes] = await Promise.allSettled([
             ptero.listNodes(),
@@ -177,7 +177,7 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
         const auth = await requireAdmin(request);
         if (!auth.ok) return auth.response;
 
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
         const rate = await checkRedisRateLimit(`admin-free:${auth.actor}`, 40, 60_000);
         if (!rate.allowed) {
           return Response.json(
@@ -195,7 +195,7 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
           );
         }
 
-        const fh = await import("@/lib/server/free-hosting.server");
+        const fh = await import("@/services/game/server/free-hosting.server");
         try {
           const d = parsed.data;
           if (d.action === "update_config") {
@@ -228,7 +228,7 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
           }
           return Response.json({ ok: false, error: "Unsupported action." }, { status: 400 });
         } catch (err) {
-          const { sanitizeSecurityError } = await import("@/lib/server/ptero-security-auditor.server");
+          const { sanitizeSecurityError } = await import("@/services/game/server/ptero-security-auditor.server");
           return Response.json(
             { ok: false, error: sanitizeSecurityError(err, "Operation failed.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },
@@ -249,12 +249,12 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
           );
         }
 
-        const { deleteFreeHostingNode } = await import("@/lib/server/free-hosting.server");
+        const { deleteFreeHostingNode } = await import("@/services/game/server/free-hosting.server");
         try {
           const nodes = await deleteFreeHostingNode(nodeId);
           return Response.json({ ok: true, nodes }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
-          const { sanitizeSecurityError } = await import("@/lib/server/ptero-security-auditor.server");
+          const { sanitizeSecurityError } = await import("@/services/game/server/ptero-security-auditor.server");
           return Response.json(
             { ok: false, error: sanitizeSecurityError(err, "Failed to remove node.") },
             { status: 400, headers: { "Cache-Control": "no-store" } },

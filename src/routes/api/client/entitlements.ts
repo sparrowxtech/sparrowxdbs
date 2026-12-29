@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/client/entitlements")({
        * GET ?email=<user> → admin-only inspection of another user's entitlements + grants.
        */
       GET: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`entitlements:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/client/entitlements")({
           );
         }
         try {
-          const ent = await import("@/lib/server/entitlements.server");
+          const ent = await import("@/services/billing/server/entitlements.server");
           const self = await ent.getEntitlementsForRequest(request);
           if (!self.authenticated) {
             return Response.json(self, { status: 401, headers: NO_STORE });
@@ -47,15 +47,15 @@ export const Route = createFileRoute("/api/client/entitlements")({
 
       /** Admin-only: grant or revoke service access (demo / trial / manual activation). */
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`entitlements-admin:${ip}`, 30, 60_000);
         if (!rate.allowed) {
           return Response.json({ error: "Too many requests." }, { status: 429, headers: NO_STORE });
         }
-        const ent = await import("@/lib/server/entitlements.server");
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-        const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+        const ent = await import("@/services/billing/server/entitlements.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+        const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
         const claims = await readMasterSsoFromRequest(request).catch(() => null);
         if (!claims) {
           return Response.json({ error: "Authentication required." }, { status: 401, headers: NO_STORE });
@@ -120,7 +120,7 @@ export const Route = createFileRoute("/api/client/entitlements")({
           return Response.json({ ok: true, grant }, { headers: NO_STORE });
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             { error: sanitizePublicErrorMessage(err, "Unable to save grant.") },

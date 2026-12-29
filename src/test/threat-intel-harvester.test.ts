@@ -7,10 +7,10 @@ import {
   formatBulletinMarkdown,
   CURATED_INTERNET_THREAT_FEEDS,
   type InternetThreatItem,
-} from "@/lib/threat-intel-harvester";
-import { getLearnedThreatPatterns } from "@/lib/sparrowx-ai-brain";
-import { getUserActivityHistory } from "@/lib/activity-history";
-import type { ThreatIndicator, ProtectedService, ClientTenant } from "@/lib/supabase";
+} from "@/services/security/lib/threat-intel-harvester";
+import { getLearnedThreatPatterns } from "@/services/ai/lib/sparrowx-ai-brain";
+import { getUserActivityHistory } from "@/services/platform/lib/activity-history";
+import type { ThreatIndicator, ProtectedService, ClientTenant } from "@/services/database/lib/supabase";
 
 describe("SparrowX AI Brain Internet Threat Intel & Autonomous Defense System", () => {
   const mockProtectedServices: ProtectedService[] = [

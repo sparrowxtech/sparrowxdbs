@@ -5,7 +5,7 @@ import {
   DASHBOARD_THEME_STORAGE_KEY,
   resolveDashboardTheme,
   useDashboardTheme,
-} from "@/lib/dashboard-theme";
+} from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 function mockMatchMedia(prefersDark: boolean) {

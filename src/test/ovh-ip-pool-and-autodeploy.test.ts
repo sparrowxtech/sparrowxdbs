@@ -8,12 +8,14 @@ import {
   detectInfraRegionByIpGeo,
   getOvhIpPoolSummary,
   mapCountryToInfraRegion,
+  mapOvhDatacenterToInfraRegion,
   markOvhTunnelIpNatBound,
   parseOvhIpPoolLines,
+  reconcilePoolRegionsByGeo,
   releaseOvhTunnelIp,
   resetOvhIpPoolForTests,
   syncOvhApiAdditionalIps,
-} from "@/lib/server/ovh-ip-pool.server";
+} from "@/services/infra/server/ovh-ip-pool.server";
 import {
   clearInfraServerStoreForTests,
   getManagedInfraServerById,
@@ -24,7 +26,7 @@ import {
   rewriteNet0Bridge,
   swapServerIp,
   type ProxmoxTemplateSummary,
-} from "@/lib/server/proxmox.server";
+} from "@/services/infra/server/proxmox.server";
 
 describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => {
   beforeEach(() => {
@@ -811,6 +813,97 @@ describe("OVH Tunnel 1:1 NAT IPAM Pool & Automated Proxmox Provisioning", () => 
       else delete process.env.PROXMOX_NODE;
       if (prevEnv.SPARROWX_ADMIN_API_KEY !== undefined) process.env.SPARROWX_ADMIN_API_KEY = prevEnv.SPARROWX_ADMIN_API_KEY;
       else delete process.env.SPARROWX_ADMIN_API_KEY;
+    }
+  });
+
+  it("maps OVH datacenter codes authoritatively and protects vmbr2 Mumbai India IPs from GeoIP mis-tagging", async () => {
+    expect(mapOvhDatacenterToInfraRegion("os-bom1")).toBe("in-mum");
+    expect(mapOvhDatacenterToInfraRegion("bom1")).toBe("in-mum");
+    expect(mapOvhDatacenterToInfraRegion("sgp1")).toBe("sg-sin");
+    expect(mapOvhDatacenterToInfraRegion("syd1")).toBe("au-syd");
+    expect(mapOvhDatacenterToInfraRegion("gra7")).toBe("eu-fra");
+    expect(mapOvhDatacenterToInfraRegion("bhs5")).toBe("us-east");
+    expect(mapOvhDatacenterToInfraRegion("unknown-zone")).toBeNull();
+
+    // Seed a Mumbai India vmbr2 IP whose third-party GeoIP wrongly returns FR
+    const inAdd = await addOvhTunnelIp({
+      publicIpv4: "148.113.20.88",
+      tunnelPrivateIp: "10.10.20.88",
+      gateway: "10.10.20.1",
+      bridge: "vmbr2",
+      region: "in-mum",
+    });
+    expect(inAdd.ok).toBe(true);
+
+    const wrongGeoFetch = (async () =>
+      new Response(
+        JSON.stringify({ status: "success", countryCode: "FR", country: "France", city: "Paris" }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
+
+    const recon = await reconcilePoolRegionsByGeo({ fetchImpl: wrongGeoFetch });
+    expect(recon.updatedCount).toBe(0);
+    const afterPool = await getOvhIpPoolSummary();
+    const kept = afterPool.entries.find((e) => e.publicIpv4 === "148.113.20.88");
+    expect(kept?.region).toBe("in-mum");
+    expect(kept?.bridge).toBe("vmbr2");
+
+    // OVH API datacenter zone overrides GeoIP when syncing a new India VPS IP
+    const prevEnv = {
+      OVH_APP_KEY: process.env.OVH_APP_KEY,
+      OVH_APP_SECRET: process.env.OVH_APP_SECRET,
+      OVH_CONSUMER_KEY: process.env.OVH_CONSUMER_KEY,
+      OVH_ENDPOINT: process.env.OVH_ENDPOINT,
+    };
+    process.env.OVH_APP_KEY = "ak-dc";
+    process.env.OVH_APP_SECRET = "as-dc";
+    process.env.OVH_CONSUMER_KEY = "ck-dc";
+    process.env.OVH_ENDPOINT = "ca";
+    try {
+      const ovhDcFetch = (async (url: string | URL | Request) => {
+        const u = String(url);
+        if (u.endsWith("/auth/time")) {
+          return new Response(JSON.stringify(Math.floor(Date.now() / 1000)), { status: 200 });
+        }
+        if (u.endsWith("/vps")) {
+          return new Response(JSON.stringify(["vps-india.vps.ovh.ca"]), { status: 200 });
+        }
+        if (u.endsWith("/vps/vps-india.vps.ovh.ca")) {
+          return new Response(JSON.stringify({ zone: "os-bom1" }), { status: 200 });
+        }
+        if (u.endsWith("/vps/vps-india.vps.ovh.ca/ips")) {
+          return new Response(JSON.stringify(["148.113.20.95"]), { status: 200 });
+        }
+        if (u.endsWith("/dedicated/server") || u.endsWith("/ip")) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (u.includes("ip-api.com")) {
+          return new Response(
+            JSON.stringify({ status: "success", countryCode: "FR", country: "France", city: "Paris" }),
+            { status: 200 },
+          );
+        }
+        return new Response("{}", { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const syncRes = await syncOvhApiAdditionalIps({
+        region: "auto",
+        adaptRegionByGeo: true,
+        fetchImpl: ovhDcFetch,
+      });
+      expect(syncRes.ok).toBe(true);
+      expect(syncRes.added.map((e) => `${e.publicIpv4}:${e.region}:${e.bridge}`)).toEqual([
+        "148.113.20.95:in-mum:vmbr2",
+      ]);
+    } finally {
+      if (prevEnv.OVH_APP_KEY !== undefined) process.env.OVH_APP_KEY = prevEnv.OVH_APP_KEY;
+      else delete process.env.OVH_APP_KEY;
+      if (prevEnv.OVH_APP_SECRET !== undefined) process.env.OVH_APP_SECRET = prevEnv.OVH_APP_SECRET;
+      else delete process.env.OVH_APP_SECRET;
+      if (prevEnv.OVH_CONSUMER_KEY !== undefined) process.env.OVH_CONSUMER_KEY = prevEnv.OVH_CONSUMER_KEY;
+      else delete process.env.OVH_CONSUMER_KEY;
+      if (prevEnv.OVH_ENDPOINT !== undefined) process.env.OVH_ENDPOINT = prevEnv.OVH_ENDPOINT;
+      else delete process.env.OVH_ENDPOINT;
     }
   });
 });

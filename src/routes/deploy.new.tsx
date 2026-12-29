@@ -20,17 +20,17 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
-import { DeployAppShell } from "@/components/deploy/DeployAppShell";
-import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
+import { sanitizePublicUiError } from "@/services/platform/lib/sanitize-public-error";
+import { DeployAppShell } from "@/services/deploy/components/DeployAppShell";
+import { buildGithubLoginHref } from "@/services/auth/components/GoogleSignInButton";
 import {
   FrameworkIcon,
   STARTER_TEMPLATES,
   useDeploySession,
   type DeployFrameworkId,
-} from "@/components/deploy/deploy-ui";
+} from "@/services/deploy/components/deploy-ui";
 
-import { buildNoIndexHead } from "@/lib/seo-profiles";
+import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
 
 export const Route = createFileRoute("/deploy/new")({
   head: () =>

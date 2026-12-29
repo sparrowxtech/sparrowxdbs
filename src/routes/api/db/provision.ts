@@ -9,8 +9,8 @@ export const Route = createFileRoute("/api/db/provision")({
         const {
           authorizeDbRequest,
           extractClientIp,
-        } = await import("@/lib/server/db-auth.server");
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        } = await import("@/services/database/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
         const rate = await checkRedisRateLimit(`provision:${ip}`, 12, 60_000);
         if (!rate.allowed) {
@@ -64,10 +64,10 @@ export const Route = createFileRoute("/api/db/provision")({
 
         try {
           const { provisionSeparateUserDatabase } = await import(
-            "@/lib/server/pg-provisioner.server"
+            "@/services/database/server/pg-provisioner.server"
           );
-          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
-          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { hasServiceEntitlement } = await import("@/services/billing/server/entitlements.server");
+          const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
 
           // Security (C-08): never fall back to client-supplied email/tenantId for non-admins
           if (!auth.isAdmin && (!auth.actorEmail || !auth.tenantId)) {
@@ -138,7 +138,7 @@ export const Route = createFileRoute("/api/db/provision")({
               ? Number((err as { statusCode: number }).statusCode)
               : 503;
           const message = err instanceof Error ? err.message : "Database provisioning failed";
-          const { sendDiscordTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { sendDiscordTelemetry } = await import("@/services/platform/server/discord-webhook.server");
           void sendDiscordTelemetry({
             category: "error",
             severity: status >= 500 ? "critical" : "medium",
@@ -148,7 +148,7 @@ export const Route = createFileRoute("/api/db/provision")({
             ip,
             fields: { Email: email, TenantId: tenantId, Plan: planId || "free" },
           });
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const clientMessage =
             status < 500
               ? sanitizePublicErrorMessage(

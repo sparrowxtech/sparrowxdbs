@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
-import { SparrowxLegalCenter } from "@/components/SparrowxLegalCenter";
-import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+import { SparrowxLegalCenter } from "@/services/platform/components/SparrowxLegalCenter";
+import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
+import { PurchasePolicyNotice } from "@/services/billing/components/PurchasePolicyNotice";
+import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
 describe("SparrowX Legal Center, Terms of Service & Refund Policy", () => {
   it("renders Master Terms of Service with SLA and acceptable use policy", () => {

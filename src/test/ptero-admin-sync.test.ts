@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOOTSTRAP_PRIMARY_ADMIN_EMAIL } from "@/lib/server/master-sso.server";
-import * as ptero from "@/lib/server/ptero.server";
+import { BOOTSTRAP_PRIMARY_ADMIN_EMAIL } from "@/services/auth/server/master-sso.server";
+import * as ptero from "@/services/game/server/ptero.server";
 import {
   syncPteroAccountOnSignIn,
   syncPteroAdminRoleForEmail,
-} from "@/lib/server/portal.server";
+} from "@/services/game/server/portal.server";
 
 type MockUser = {
   id: number;

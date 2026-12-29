@@ -4,15 +4,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   analyzeGameDiagnosticSnapshot,
   classifyEggFamily,
-} from "@/lib/server/game-autofix.server";
+} from "@/services/game/server/game-autofix.server";
 import {
   analyzeInfraDiagnosticSnapshot,
   detectInfraWorkloadMode,
-} from "@/lib/server/infra-autofix.server";
-import { GameDiagnosticsPanel } from "@/components/dashboard/GameDiagnosticsPanel";
-import { InfraDiagnosticsPanel } from "@/components/InfraDiagnosticsPanel";
-import type { ServerConfigView, ServerView } from "@/lib/portal-types";
-import type { ManagedInfraServer } from "@/lib/server/proxmox.server";
+} from "@/services/infra/server/infra-autofix.server";
+import { GameDiagnosticsPanel } from "@/services/game/components/GameDiagnosticsPanel";
+import { InfraDiagnosticsPanel } from "@/services/infra/components/InfraDiagnosticsPanel";
+import type { ServerConfigView, ServerView } from "@/services/game/lib/portal-types";
+import type { ManagedInfraServer } from "@/services/infra/server/proxmox.server";
 
 function makeBaseGameConfig(overrides: Partial<ServerConfigView> = {}): ServerConfigView {
   return {

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import {
   openRowieSupportAssistant,
   RowieSupportAssistant,
-} from "@/components/mascot/RowieSupportAssistant";
+} from "@/services/support/components/RowieSupportAssistant";
 
 describe("RowieSupportAssistant (contact-only WhatsApp & Discord card)", () => {
   it("opens direct WhatsApp and Discord buttons with no chat, web chat, or ticket UI", () => {

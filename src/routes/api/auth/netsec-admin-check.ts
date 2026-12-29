@@ -22,7 +22,7 @@ export async function handleNetsecAdminCheck(request: Request): Promise<Response
     );
   }
 
-  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
   if (hasValidAdminKey(request)) {
     return request.method === "HEAD"
       ? new Response(null, { status: 200, headers: NETSEC_AUTH_HEADERS })
@@ -33,7 +33,7 @@ export async function handleNetsecAdminCheck(request: Request): Promise<Response
     isActiveAdminClaims,
     readMasterSsoFromRequest,
     verifyMasterSsoToken,
-  } = await import("@/lib/server/master-sso.server");
+  } = await import("@/services/auth/server/master-sso.server");
 
   let claims = await readMasterSsoFromRequest(request);
   if (!claims) {

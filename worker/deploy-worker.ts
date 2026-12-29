@@ -34,14 +34,14 @@ import {
   DEPLOY_TIERS,
   redactSecretsFromLog,
   type DeployTierId,
-} from "../src/lib/server/deploy-crypto.server";
+} from "../src/services/deploy/server/deploy-crypto.server";
 import {
   DEPLOY_QUEUE_NAME,
   publishDeployLog,
   type DeployJobPayload,
   type StreamedDeployLog,
-} from "../src/lib/server/deploy-queue.server";
-import { refreshGithubOAuthTokenForUser } from "../src/lib/server/deploy-store.server";
+} from "../src/services/deploy/server/deploy-queue.server";
+import { refreshGithubOAuthTokenForUser } from "../src/services/deploy/server/deploy-store.server";
 import {
   buildGithubAuthCloneUrl,
   isGitAuthFailure,
@@ -1288,43 +1288,78 @@ const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]).endsWith(path.join("worker", "deploy-worker.ts"));
 
 if (isDirectRun) {
-  const redisUrl = process.env.REDIS_URL?.trim() || "redis://127.0.0.1:6379";
-  const connection = new IORedis(redisUrl, {
-    maxRetriesPerRequest: null,
-    enableReadyCheck: false,
-  });
+  const loadWorkerSwitchState = (): { deployEnabled: boolean; aiEnabled: boolean; gameEnabled: boolean } => {
+    try {
+      const cfgPath = path.resolve(process.cwd(), "services.config.json");
+      const raw = fs.readFileSync(cfgPath, "utf8");
+      const parsed = JSON.parse(raw) as { services?: Record<string, { status?: string }> };
+      const isOn = (key: string) =>
+        (parsed.services?.[key]?.status ?? "enabled").trim().toLowerCase() === "enabled";
+      return {
+        deployEnabled: isOn("deploy"),
+        aiEnabled: isOn("ai"),
+        gameEnabled: isOn("game"),
+      };
+    } catch {
+      return { deployEnabled: true, aiEnabled: true, gameEnabled: true };
+    }
+  };
 
-  const worker = new Worker<DeployJobPayload>(
-    DEPLOY_QUEUE_NAME,
-    async (job) => {
-      await processDeployJob(job.data);
-    },
-    {
-      connection,
-      concurrency: Number(process.env.SPARROWX_WORKER_CONCURRENCY || 2),
-    },
+  const { deployEnabled, aiEnabled, gameEnabled } = loadWorkerSwitchState();
+  console.log(
+    `[sparrowx-worker] Switchboard -> deploy=${deployEnabled} ai=${aiEnabled} game=${gameEnabled}`,
   );
+  if (!deployEnabled && !aiEnabled && !gameEnabled) {
+    console.log(
+      "[sparrowx-worker] All worker-backed services are disabled/retired — exiting cleanly to save resources.",
+    );
+    process.exit(0);
+  }
 
-  worker.on("ready", () => {
-    console.log(`[sparrowx-deploy-worker] Listening on BullMQ queue "${DEPLOY_QUEUE_NAME}"`);
-    void reconcileStuckDeployments()
-      .then((res) => {
-        if (res.reconciled > 0) {
-          console.log(
-            `[sparrowx-deploy-worker] Reconciled ${res.reconciled} stuck Building deployment(s): ${res.deploymentIds.join(", ")}`,
+  const redisUrl = process.env.REDIS_URL?.trim() || "redis://127.0.0.1:6379";
+  let connection: IORedis | null = null;
+  let worker: Worker<DeployJobPayload> | null = null;
+
+  if (deployEnabled) {
+    connection = new IORedis(redisUrl, {
+      maxRetriesPerRequest: null,
+      enableReadyCheck: false,
+    });
+
+    worker = new Worker<DeployJobPayload>(
+      DEPLOY_QUEUE_NAME,
+      async (job) => {
+        await processDeployJob(job.data);
+      },
+      {
+        connection,
+        concurrency: Number(process.env.SPARROWX_WORKER_CONCURRENCY || 2),
+      },
+    );
+
+    worker.on("ready", () => {
+      console.log(`[sparrowx-deploy-worker] Listening on BullMQ queue "${DEPLOY_QUEUE_NAME}"`);
+      void reconcileStuckDeployments()
+        .then((res) => {
+          if (res.reconciled > 0) {
+            console.log(
+              `[sparrowx-deploy-worker] Reconciled ${res.reconciled} stuck Building deployment(s): ${res.deploymentIds.join(", ")}`,
+            );
+          }
+        })
+        .catch((err) => {
+          console.error(
+            "[sparrowx-deploy-worker] Startup reconciliation failed:",
+            err instanceof Error ? err.message : err,
           );
-        }
-      })
-      .catch((err) => {
-        console.error(
-          "[sparrowx-deploy-worker] Startup reconciliation failed:",
-          err instanceof Error ? err.message : err,
-        );
-      });
-  });
-  worker.on("failed", (job, err) => {
-    console.error(`[sparrowx-deploy-worker] Job ${job?.id} failed:`, err.message);
-  });
+        });
+    });
+    worker.on("failed", (job, err) => {
+      console.error(`[sparrowx-deploy-worker] Job ${job?.id} failed:`, err.message);
+    });
+  } else {
+    console.log("[sparrowx-deploy-worker] Skipped deploy queue (deploy is disabled/retired).");
+  }
 
   let aiWorker: Worker | null = null;
   let aiConn: IORedis | null = null;
@@ -1343,11 +1378,11 @@ if (isDirectRun) {
     if (typeof forceTimer.unref === "function") forceTimer.unref();
     try {
       await Promise.allSettled([
-        worker.close(),
+        worker ? worker.close() : Promise.resolve(),
         aiWorker ? aiWorker.close() : Promise.resolve(),
       ]);
       await Promise.allSettled([
-        connection.quit(),
+        connection ? connection.quit() : Promise.resolve(),
         aiConn ? aiConn.quit() : Promise.resolve(),
       ]);
       console.log("[sparrowx-deploy-worker] Graceful shutdown complete.");
@@ -1363,7 +1398,7 @@ if (isDirectRun) {
   // Register dedicated SparrowX AI Runtime BullMQ worker (real Docker containers + Auto-SSL)
   const startAiRuntimeWorker = async () => {
     try {
-      const { AI_RUNTIME_QUEUE_NAME } = await import("../src/lib/server/ai-queue.server");
+      const { AI_RUNTIME_QUEUE_NAME } = await import("../src/services/ai/server/ai-queue.server");
       const { processAiRuntimeJob, syncAllRunningAiContainerStats } = await import(
         "./ai-runtime-worker"
       );
@@ -1401,14 +1436,18 @@ if (isDirectRun) {
       );
     }
   };
-  void startAiRuntimeWorker();
+  if (aiEnabled) {
+    void startAiRuntimeWorker();
+  } else {
+    console.log("[sparrowx-ai-worker] Skipped AI runtime queue (ai is disabled/retired).");
+  }
 
   // Scheduled maintenance loops (Redis NX lock prevents duplicate runs across replicas)
   const startMaintenanceLoops = async () => {
     try {
-      const { acquireRedisLock } = await import("../src/lib/server/redis-rate-limit.server");
-      const { runFreeHostingLifecycleSweep } = await import("../src/lib/server/free-hosting.server");
-      const { runPteroSecurityAuditScan } = await import("../src/lib/server/ptero-security-auditor.server");
+      const { acquireRedisLock } = await import("../src/services/platform/server/redis-rate-limit.server");
+      const { runFreeHostingLifecycleSweep } = await import("../src/services/game/server/free-hosting.server");
+      const { runPteroSecurityAuditScan } = await import("../src/services/game/server/ptero-security-auditor.server");
 
       // Hourly free-hosting expire -> suspend -> grace delete lifecycle sweep (fail-closed lock)
       const freeTimer = setInterval(async () => {
@@ -1456,7 +1495,11 @@ if (isDirectRun) {
       );
     }
   };
-  void startMaintenanceLoops().catch((err) => {
-    console.error("[sparrowx-maintenance] Unhandled startup error:", err instanceof Error ? err.message : err);
-  });
+  if (gameEnabled) {
+    void startMaintenanceLoops().catch((err) => {
+      console.error("[sparrowx-maintenance] Unhandled startup error:", err instanceof Error ? err.message : err);
+    });
+  } else {
+    console.log("[sparrowx-maintenance] Skipped game/free-hosting maintenance loops (game is disabled/retired).");
+  }
 }

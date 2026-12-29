@@ -7,19 +7,19 @@ const NO_STORE_HEADERS = {
 } as const;
 
 export async function handlePanelSsoGet(request: Request): Promise<Response> {
-  const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
-  const { panelUrl } = await import("@/lib/server/config.server");
-  const { getPanelSsoIdentity, isEffectiveGameAdmin } = await import("@/lib/server/portal.server");
-  const { listUserServers } = await import("@/lib/server/ptero.server");
+  const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
+  const { panelUrl } = await import("@/services/platform/server/config.server");
+  const { getPanelSsoIdentity, isEffectiveGameAdmin } = await import("@/services/game/server/portal.server");
+  const { listUserServers } = await import("@/services/game/server/ptero.server");
   const { buildPteroSsoRedirectUrl, createPteroSsoToken, isPteroSsoReady } = await import(
-    "@/lib/server/ptero-sso.server"
+    "@/services/game/server/ptero-sso.server"
   );
   const {
     checkGameAccountStanding,
     extractServerIdentifierFromPanelPath,
     resolveSafePanelOrigin,
     sanitizePteroNextPath,
-  } = await import("@/lib/server/tenant-security.server");
+  } = await import("@/services/security/server/tenant-security.server");
 
   const ip = extractClientIp(request);
   const ipRate = checkDbRateLimit(`game-panel-sso-ip:${ip}`, 20, 60_000);
@@ -84,7 +84,7 @@ export async function handlePanelSsoGet(request: Request): Promise<Response> {
       );
     }
 
-    const { isMemberBlocked } = await import("@/lib/server/paymenter-engine.server");
+    const { isMemberBlocked } = await import("@/services/billing/server/paymenter-engine.server");
     const memberStanding = await isMemberBlocked(identity.email).catch(() => ({
       blocked: false,
       status: "active" as const,

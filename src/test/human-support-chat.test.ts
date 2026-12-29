@@ -6,7 +6,7 @@ import {
   issueHumanSupportOtp,
   validateHumanSupportInput,
   validateRealMobileNumber,
-} from "@/lib/server/human-support-chat.server";
+} from "@/services/support/server/human-support-chat.server";
 
 describe("Web-Only Human Support Live Chat (Free Anti-Fake Phone + Email OTP)", () => {
   const prevEnv = { ...process.env };

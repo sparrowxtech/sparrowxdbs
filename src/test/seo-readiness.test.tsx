@@ -10,9 +10,9 @@ import {
   SPARROWX_INSTAGRAM_URL,
   SPARROWX_OFFICIAL_SOCIALS,
   SPARROWX_WHATSAPP_URL,
-} from "@/lib/seo-profiles";
-import { handleLiveEdgeWaf, upsertDomainWafPolicy } from "@/lib/server/edge-waf.server";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+} from "@/services/platform/lib/seo-profiles";
+import { handleLiveEdgeWaf, upsertDomainWafPolicy } from "@/services/security/server/edge-waf.server";
+import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
 describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
   it("builds complete head metadata with canonical, hreflang, preload, OG, Twitter, freshness, and JSON-LD", () => {

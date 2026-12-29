@@ -18,31 +18,33 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { ServiceBillingDrawer, type BillingDrawerMode } from "@/components/billing/ServiceBillingDrawer";
+import { ServiceBillingDrawer, type BillingDrawerMode } from "@/services/billing/components/ServiceBillingDrawer";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { ClientBillingHub, type ClientBillingTab } from "@/components/billing/ClientBillingHub";
-import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
+import { ClientBillingHub, type ClientBillingTab } from "@/services/billing/components/ClientBillingHub";
+import { SparrowxCoinIcon } from "@/services/billing/components/SparrowxCoinVisuals";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
-import { getSessionSummary, logout, redeemPromo } from "@/lib/portal.functions";
-import { clearSessionToken, issueSignedSessionToken } from "@/lib/advanced-features";
-import { checkMasterSsoStatus, clearMasterSsoSession } from "@/lib/developer-connection";
-import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/lib/user-uid";
-import { PanelCredentials } from "@/components/dashboard/PanelCredentials";
-import { TopUpDialog } from "@/components/dashboard/TopUpDialog";
-import { DeployPlans } from "@/components/dashboard/DeployPlans";
-import { EggCatalogSection } from "@/components/dashboard/EggCatalogSection";
-import { AdminControlPanel } from "@/components/dashboard/AdminControlPanel";
-import { GameDiagnosticsPanel } from "@/components/dashboard/GameDiagnosticsPanel";
-import { ServerList } from "@/components/dashboard/ServerList";
-import { SubscriptionManager } from "@/components/dashboard/SubscriptionManager";
-import { Transactions } from "@/components/dashboard/Transactions";
-import { DashboardSubscriptionLock } from "@/components/DashboardSubscriptionLock";
+import { getSessionSummary, logout, redeemPromo } from "@/services/game/lib/portal.functions";
+import { clearSessionToken, issueSignedSessionToken } from "@/services/platform/lib/advanced-features";
+import { checkMasterSsoStatus, clearMasterSsoSession } from "@/services/gateway/lib/developer-connection";
+import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/services/auth/lib/user-uid";
+import { PanelCredentials } from "@/services/game/components/PanelCredentials";
+import { TopUpDialog } from "@/services/game/components/TopUpDialog";
+import { DeployPlans } from "@/services/game/components/DeployPlans";
+import { EggCatalogSection } from "@/services/game/components/EggCatalogSection";
+import { AdminControlPanel } from "@/services/game/components/AdminControlPanel";
+import { GameDiagnosticsPanel } from "@/services/game/components/GameDiagnosticsPanel";
+import { ServerList } from "@/services/game/components/ServerList";
+import { SubscriptionManager } from "@/services/game/components/SubscriptionManager";
+import { Transactions } from "@/services/game/components/Transactions";
+import { DashboardSubscriptionLock } from "@/services/billing/components/DashboardSubscriptionLock";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 import {
   errorText,
   isUnauthenticatedError,
@@ -50,7 +52,7 @@ import {
   usePaymenterBilling,
   useRefreshAll,
   useServers,
-} from "@/components/dashboard/hooks";
+} from "@/services/game/components/hooks";
 import type { EggCatalogItem } from "@/routes/api/game/eggs-catalog";
 
 type WorkspaceTab = "servers" | "deploy" | "billing" | "ledger";
@@ -427,6 +429,10 @@ function GameDashboard() {
     },
     { id: "ledger", label: "Ledger", icon: ReceiptText },
   ];
+
+  if (isServiceTemporarilyDisabled("game")) {
+    return <ServiceDisabledNotice service="game" />;
+  }
 
   return (
     <div

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyBackendSecurityHeaders,
   guardApiRequestHardening,
-} from "@/lib/server/backend-hardening.server";
+} from "@/services/security/server/backend-hardening.server";
 
 const ALLOWED_HOSTS = new Set(["sparrowx.net", "infra.sparrowx.net", "db.sparrowx.net"]);
 

@@ -7,17 +7,17 @@ export const Route = createFileRoute("/api/auth/github/login")({
         const {
           githubOAuthCredentials,
           resolveCanonicalGithubRedirectUri,
-        } = await import("@/lib/server/config.server");
-        const { randomToken } = await import("@/lib/server/crypto.server");
-        const { resolveRequestOrigin } = await import("@/lib/server/http.server");
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        } = await import("@/services/platform/server/config.server");
+        const { randomToken } = await import("@/services/platform/server/crypto.server");
+        const { resolveRequestOrigin } = await import("@/services/platform/server/http.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const {
           GOOGLE_OAUTH_STATE_COOKIE,
           buildGoogleStateCookieHeader,
           buildHostOnlyClearCookieHeader,
           createGoogleOAuthState,
           sanitizeGoogleNextUrl,
-        } = await import("@/lib/server/master-sso.server");
+        } = await import("@/services/auth/server/master-sso.server");
 
         const reqUrl = new URL(request.url);
         const origin = resolveRequestOrigin(request);

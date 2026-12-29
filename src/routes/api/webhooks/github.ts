@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/webhooks/github")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`github-webhook:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/webhooks/github")({
 
         const rawBody = await request.text();
         const sigHeader = request.headers.get("x-hub-signature-256");
-        const { verifyGithubWebhookSignature } = await import("@/lib/server/deploy-crypto.server");
+        const { verifyGithubWebhookSignature } = await import("@/services/deploy/server/deploy-crypto.server");
 
         const valid = verifyGithubWebhookSignature(rawBody, sigHeader, webhookSecret);
         if (!valid) {
@@ -81,7 +81,7 @@ export const Route = createFileRoute("/api/webhooks/github")({
           return Response.json({ ok: false, error: "Missing repository URL." }, { status: 400 });
         }
 
-        const { handleGithubPushWebhook } = await import("@/lib/server/deploy-store.server");
+        const { handleGithubPushWebhook } = await import("@/services/deploy/server/deploy-store.server");
         const res = await handleGithubPushWebhook({
           deliveryId,
           eventType,

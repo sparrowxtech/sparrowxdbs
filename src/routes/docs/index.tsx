@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight, Mail, MessageCircle, Shield, FileText } from "lucide-react";
-import { buildMasterHref } from "@/lib/routing";
-import { SparrowxFooter } from "@/components/SparrowxFooter";
+import { buildMasterHref } from "@/services/platform/lib/routing";
+import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DISPLAY,
-} from "@/lib/whatsapp-support";
-import { SPARROWX_INSTAGRAM_URL } from "@/lib/seo-profiles";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
+} from "@/services/support/lib/whatsapp-support";
+import { SPARROWX_INSTAGRAM_URL } from "@/services/platform/lib/seo-profiles";
+import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
 export const Route = createFileRoute("/docs/")({
   head: () => ({

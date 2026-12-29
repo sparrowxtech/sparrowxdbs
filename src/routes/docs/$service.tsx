@@ -5,10 +5,10 @@ import {
   isValidServiceDocId,
   SERVICE_DOCS,
   type ServiceDocSpec,
-} from "@/lib/service-docs";
-import { resolveAutoCorrectedDocSlug } from "@/lib/route-autocorrect";
-import { buildProductHref } from "@/lib/routing";
-import { SparrowxFooter } from "@/components/SparrowxFooter";
+} from "@/services/platform/lib/service-docs";
+import { resolveAutoCorrectedDocSlug } from "@/services/platform/lib/route-autocorrect";
+import { buildProductHref } from "@/services/platform/lib/routing";
+import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
 
 export const Route = createFileRoute("/docs/$service")({
   beforeLoad: () => {

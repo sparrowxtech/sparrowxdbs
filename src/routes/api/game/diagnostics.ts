@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { GameFixAction } from "@/lib/server/game-autofix.server";
+import type { GameFixAction } from "@/services/game/server/game-autofix.server";
 
 const ALLOWED_FIX_ACTIONS = new Set<GameFixAction>([
   "accept_eula",
@@ -65,7 +65,7 @@ const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
 export async function handleDiagnosticsPost(request: Request): Promise<Response> {
   try {
-    const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+    const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
     const ip = extractClientIp(request);
     const rate = checkDbRateLimit(`game-diag-ip:${ip}`, 20, 60_000);
     if (!rate.allowed) {
@@ -82,17 +82,17 @@ export async function handleDiagnosticsPost(request: Request): Promise<Response>
       );
     }
 
-    const { getPanelSsoIdentity, isEffectiveGameAdmin } = await import("@/lib/server/portal.server");
-    const { listUserServers, pullServerFileFromUrl } = await import("@/lib/server/ptero.server");
+    const { getPanelSsoIdentity, isEffectiveGameAdmin } = await import("@/services/game/server/portal.server");
+    const { listUserServers, pullServerFileFromUrl } = await import("@/services/game/server/ptero.server");
     const { diagnoseGameServer, executeGameAutoFix } = await import(
-      "@/lib/server/game-autofix.server"
+      "@/services/game/server/game-autofix.server"
     );
     const {
       assertValidPteroIdentifier,
       assertValidPteroIntId,
       checkGameAccountStanding,
       sanitizePublicErrorMessage,
-    } = await import("@/lib/server/tenant-security.server");
+    } = await import("@/services/security/server/tenant-security.server");
 
     const identity = await getPanelSsoIdentity(request);
     if (!identity) {

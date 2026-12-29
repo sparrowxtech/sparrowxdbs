@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/billing/services")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`billing-services-get:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -33,13 +33,13 @@ export const Route = createFileRoute("/api/billing/services")({
             { status: 429, headers: { ...NO_STORE, "Retry-After": String(rate.retryAfterSec) } },
           );
         }
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
         const claims = await readMasterSsoFromRequest(request);
         if (!claims?.email) {
           return Response.json({ ok: false, error: "Authentication required." }, { status: 401, headers: NO_STORE });
         }
         try {
-          const { listServicesForEmail } = await import("@/lib/server/paymenter-engine.server");
+          const { listServicesForEmail } = await import("@/services/billing/server/paymenter-engine.server");
           const services = await listServicesForEmail(claims.email);
           return Response.json({ ok: true, services }, { headers: NO_STORE });
         } catch {
@@ -48,7 +48,7 @@ export const Route = createFileRoute("/api/billing/services")({
       },
 
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`billing-services-post:${ip}`, 25, 60_000);
         if (!rate.allowed) {
@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/billing/services")({
             { status: 429, headers: { ...NO_STORE, "Retry-After": String(rate.retryAfterSec) } },
           );
         }
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
         const claims = await readMasterSsoFromRequest(request);
         if (!claims?.email) {
           return Response.json({ ok: false, error: "Authentication required." }, { status: 401, headers: NO_STORE });
@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/billing/services")({
         }
 
         try {
-          const eng = await import("@/lib/server/paymenter-engine.server");
+          const eng = await import("@/services/billing/server/paymenter-engine.server");
           const input = parsed.data;
           if (input.action === "toggle_auto_renew") {
             const service = await eng.toggleServiceAutoRenew(input.serviceId, claims.email, input.autoRenew);
@@ -90,7 +90,7 @@ export const Route = createFileRoute("/api/billing/services")({
               claims.email,
               input.reason || "Cancelled by client",
             );
-            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
             emitServerTelemetry({
               category: "billing",
               severity: "medium",
@@ -106,7 +106,7 @@ export const Route = createFileRoute("/api/billing/services")({
             return Response.json({ ok: true, service }, { headers: NO_STORE });
           }
           const invoice = await eng.createRenewalInvoiceForService(input.serviceId, claims.email);
-          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
           emitServerTelemetry({
             category: "billing",
             severity: "info",
@@ -122,7 +122,7 @@ export const Route = createFileRoute("/api/billing/services")({
           });
           return Response.json({ ok: true, invoice }, { headers: NO_STORE });
         } catch (err) {
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const raw = err instanceof Error ? err.message : "";
           const status = /forbidden/i.test(raw) ? 403 : /not found/i.test(raw) ? 404 : 400;
           const msg = sanitizePublicErrorMessage(

@@ -11,9 +11,9 @@ import {
   buildUpdateRowSql,
   isSchemaMutatingSql,
   parseIntrospectedTables,
-} from "@/lib/studio-sql";
-import { SovereignDatabaseStudio } from "@/components/SovereignDatabaseStudio";
-import { validateTenantSqlSafety } from "@/lib/server/pg-provisioner.server";
+} from "@/services/database/lib/studio-sql";
+import { SovereignDatabaseStudio } from "@/services/database/components/SovereignDatabaseStudio";
+import { validateTenantSqlSafety } from "@/services/database/server/pg-provisioner.server";
 
 describe("SparrowX Cloud DB Studio — Real PostgreSQL Wiring & Zero AI Copilot / Zero Mock Fallback", () => {
   afterEach(() => {

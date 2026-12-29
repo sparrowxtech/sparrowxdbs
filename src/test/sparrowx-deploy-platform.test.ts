@@ -9,7 +9,7 @@ import {
   parseDotEnvBulk,
   redactSecretsFromLog,
   verifyGithubWebhookSignature,
-} from "@/lib/server/deploy-crypto.server";
+} from "@/services/deploy/server/deploy-crypto.server";
 
 describe("SparrowX Deploy Production Platform Verification", () => {
   it("encrypts and decrypts secrets cleanly with AES-256-GCM random IVs", () => {
@@ -196,7 +196,7 @@ describe("SparrowX Deploy Production Platform Verification", () => {
       CustomDomainRequiresPaidPlanError,
       DomainAlreadyExistsError,
       DEPLOY_TXT_VERIFY_PREFIX,
-    } = await import("@/lib/server/deploy-store.server");
+    } = await import("@/services/deploy/server/deploy-store.server");
 
     expect(GLOBAL_FREE_DEPLOY_SLOT_CAP).toBe(60);
     expect(DEPLOY_TXT_VERIFY_PREFIX).toBe("_sparrowx-verify");

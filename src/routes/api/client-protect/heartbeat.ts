@@ -4,8 +4,8 @@ export const Route = createFileRoute("/api/client-protect/heartbeat")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-        const { readClientVpsRegistry } = await import("@/lib/server/client-protect.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+        const { readClientVpsRegistry } = await import("@/services/security/server/client-protect.server");
 
         const claims = await readMasterSsoFromRequest(request);
         if (!claims) {
@@ -35,8 +35,8 @@ export const Route = createFileRoute("/api/client-protect/heartbeat")({
       },
 
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
-        const { recordClientVpsHeartbeat } = await import("@/lib/server/client-protect.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
+        const { recordClientVpsHeartbeat } = await import("@/services/security/server/client-protect.server");
 
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`client-protect-hb:${ip}`, 60, 60_000);

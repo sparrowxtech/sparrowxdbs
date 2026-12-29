@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getSystemConfigStatus } from "@/lib/server/system-config-status.server";
+import { getSystemConfigStatus } from "@/services/platform/server/system-config-status.server";
 import {
   NotConfiguredNotice,
   ServiceConfigGuard,
@@ -13,8 +13,8 @@ import {
 import {
   REALTIME_NOTIFY_CHANNEL,
   setTableRealtimeEnabled,
-} from "@/lib/server/pg-provisioner.server";
-import { sanitizeSparrowxAiOutput } from "@/lib/sparrowx-ai-brain";
+} from "@/services/database/server/pg-provisioner.server";
+import { sanitizeSparrowxAiOutput } from "@/services/ai/lib/sparrowx-ai-brain";
 
 describe("System Configuration Status & Not Configured UI", () => {
   const savedEnv: Record<string, string | undefined> = {};
@@ -174,7 +174,7 @@ describe("Cloud DB Real-Time Engine & Node SSE Streaming Hardening", () => {
 
   it("removes upstream provider leaks, sandbox badges, and ledger jargon across UI components", () => {
     const studioSource = fs.readFileSync(
-      path.resolve(process.cwd(), "src/components/SovereignDatabaseStudio.tsx"),
+      path.resolve(process.cwd(), "src/services/database/components/SovereignDatabaseStudio.tsx"),
       "utf-8",
     );
     expect(studioSource).not.toContain("OVH Australia Origin Node");
@@ -183,7 +183,7 @@ describe("Cloud DB Real-Time Engine & Node SSE Streaming Hardening", () => {
     expect(studioSource).toContain("SPARROWX DB ENGINE");
 
     const infraDash = fs.readFileSync(
-      path.resolve(process.cwd(), "src/components/SparrowxInfraDashboard.tsx"),
+      path.resolve(process.cwd(), "src/services/infra/components/SparrowxInfraDashboard.tsx"),
       "utf-8",
     );
     expect(infraDash).not.toContain("Proxmox VE Sandbox Ready");
@@ -191,7 +191,7 @@ describe("Cloud DB Real-Time Engine & Node SSE Streaming Hardening", () => {
     expect(infraDash).toContain("SparrowX Infra Live");
 
     const payModal = fs.readFileSync(
-      path.resolve(process.cwd(), "src/components/UpiAutoPayModal.tsx"),
+      path.resolve(process.cwd(), "src/services/billing/components/UpiAutoPayModal.tsx"),
       "utf-8",
     );
     expect(payModal).not.toContain("Watching Bank Ledger");

@@ -11,7 +11,7 @@ import {
   getOvhIpPoolSummary,
   resetOvhIpPoolForTests,
   syncOvhApiAdditionalIps,
-} from "@/lib/server/ovh-ip-pool.server";
+} from "@/services/infra/server/ovh-ip-pool.server";
 import {
   clearInfraServerStoreForTests,
   getManagedInfraServerById,
@@ -20,7 +20,7 @@ import {
   provisionServerFromPaidOrder,
   recoverRunningFailedSshServers,
   resetProxmoxConnectionHealthForTests,
-} from "@/lib/server/proxmox.server";
+} from "@/services/infra/server/proxmox.server";
 import {
   getInfraMaintainerStatus,
   pauseInfraMaintainer,
@@ -28,7 +28,7 @@ import {
   resumeInfraMaintainer,
   runInfraMaintainerCycle,
   simulateStaleMaintainerLockForTests,
-} from "@/lib/server/infra-maintainer.server";
+} from "@/services/infra/server/infra-maintainer.server";
 
 describe("Proxmox/OVH Connection Hardening & Autonomous Infra Maintainer", () => {
   const prevEnv = { ...process.env };

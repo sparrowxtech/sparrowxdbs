@@ -7,12 +7,14 @@ import {
   clearInfraServerStoreForTests,
   createServerConsoleSession,
   executeServerAction,
+  getProxmoxVmLiveFastSample,
   getProxmoxVmRrdMetrics,
   provisionServerFromPaidOrder,
   runServerGuestCommand,
+  tuneProxmoxVmAndNetwork,
   clearSavedProxmoxCredentialsForTests,
-} from "@/lib/server/proxmox.server";
-import { analyzeInfraDiagnosticSnapshot } from "@/lib/server/infra-autofix.server";
+} from "@/services/infra/server/proxmox.server";
+import { analyzeInfraDiagnosticSnapshot } from "@/services/infra/server/infra-autofix.server";
 
 interface RecordedCall {
   method: string;
@@ -881,6 +883,100 @@ describe("Infra Password Reset (Live Guest Agent + Cloud-Init) & RRD Telemetry",
       });
       expect(tuned.issues).toHaveLength(0);
       expect(tuned.probes.lowLatency?.optimized).toBe(true);
+    });
+
+    it("getProxmoxVmLiveFastSample computes delta Mbps / MB/s and tuneProxmoxVmAndNetwork applies MTU 1380 + 00-sparrowx-ssh.conf", async () => {
+      const server = makeReadyServer("ord-tune-fast-1", "owner@example.com", "fast-in.sparrowx.net");
+      server.category = "vds";
+      let tick = 0;
+
+      const calls = mockProxmoxHttps((call) => {
+        if (call.method === "GET" && call.url.endsWith("/status/current")) {
+          tick += 1;
+          return {
+            status: 200,
+            data: {
+              status: "running",
+              cpu: 0.22,
+              mem: 2 * 1024 ** 3,
+              maxmem: 4 * 1024 ** 3,
+              disk: 10 * 1024 ** 3,
+              maxdisk: 50 * 1024 ** 3,
+              netin: tick * 1_000_000,
+              netout: tick * 500_000,
+              diskread: tick * 2 * 1_048_576,
+              diskwrite: tick * 1_048_576,
+              uptime: 1200 + tick,
+            },
+          };
+        }
+        if (call.method === "GET" && call.url.endsWith("/config")) {
+          return {
+            status: 200,
+            data: {
+              net0: "virtio=BC:24:11:AA:BB:CC,bridge=vmbr2,firewall=1",
+              agent: "0",
+              balloon: 2048,
+            },
+          };
+        }
+        if (call.method === "GET" && call.url.includes("/storage/local/content")) {
+          return {
+            status: 200,
+            data: [{ volid: "local:snippets/sparrowx-ssh.yaml", content: "snippets" }],
+          };
+        }
+        if (call.method === "PUT" && (call.url.endsWith("/config") || call.url.endsWith("/cloudinit"))) {
+          return { status: 200, data: null };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/ping")) {
+          return { status: 200, data: { result: {} } };
+        }
+        if (call.method === "POST" && call.url.endsWith("/agent/exec")) {
+          return { status: 200, data: { pid: 88 } };
+        }
+        if (call.method === "GET" && call.url.includes("/agent/exec-status?pid=88")) {
+          return {
+            status: 200,
+            data: {
+              exited: 1,
+              exitcode: 0,
+              "out-data": "SPX_SSH_OK\nBBR=bbr QDISC=fq IDLE=0 TIMER=active\n",
+            },
+          };
+        }
+        return { status: 200, data: {} };
+      });
+
+      const s1 = await getProxmoxVmLiveFastSample(server.id, { email: "owner@example.com", isAdmin: false });
+      expect(s1.ok).toBe(true);
+      expect(s1.cpuPct).toBe(22);
+      expect(s1.agentOnline).toBe(true);
+
+      await new Promise((r) => setTimeout(r, 450));
+      const s2 = await getProxmoxVmLiveFastSample(server.id, { email: "owner@example.com", isAdmin: false });
+      expect(s2.ok).toBe(true);
+      expect(s2.netInMbps).toBeGreaterThan(0);
+      expect(s2.diskReadMBps).toBeGreaterThan(0);
+
+      const tune = await tuneProxmoxVmAndNetwork(server.id, { email: "admin@sparrowx.net", isAdmin: true });
+      expect(tune.ok).toBe(true);
+      expect(tune.guestAgentOnline).toBe(true);
+      expect(tune.sshHealed).toBe(true);
+      expect(tune.lowLatencyApplied).toBe(true);
+      expect(tune.appliedConfigChanges).toContain("agent=enabled=1,fstrim_cloned_disks=1");
+      expect(tune.appliedConfigChanges).toContain("balloon=0");
+
+      const putCall = calls.find((c) => c.method === "PUT" && c.url.endsWith("/config"));
+      expect(putCall).toBeTruthy();
+      const decodedPut = decodeURIComponent(putCall!.body);
+      expect(decodedPut).toContain("mtu=1380");
+      expect(decodedPut).toContain("firewall=0");
+      expect(decodedPut).toContain("sparrowx-ssh.yaml");
+
+      const execCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/agent/exec"));
+      expect(execCall).toBeTruthy();
+      expect(decodeURIComponent(execCall!.body)).toContain("00-sparrowx-ssh.conf");
     });
   });
 });

@@ -9,9 +9,9 @@ async function resolveBackupServerForRequest(request: Request, rawServerId: stri
   const cleanRawId = String(rawServerId || "").trim();
   const serverId = sanitizeServerId(cleanRawId);
   const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-    "@/lib/server/master-sso.server"
+    "@/services/auth/server/master-sso.server"
   );
-  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+  const { hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
   const isAdminKey = hasValidAdminKey(request);
   const claims = isAdminKey ? null : await readMasterSsoFromRequest(request);
   if (!isAdminKey && !claims) {
@@ -25,7 +25,7 @@ async function resolveBackupServerForRequest(request: Request, rawServerId: stri
     return { ok: false as const, status: 400, error: "Valid serverId parameter is required." };
   }
 
-  const { listManagedInfraServers } = await import("@/lib/server/proxmox.server");
+  const { listManagedInfraServers } = await import("@/services/infra/server/proxmox.server");
   const list = await listManagedInfraServers();
   const scoped = isAdmin
     ? list.servers
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`infra-backup:${ip}`, 30, 60_000);
           if (!rate.allowed) {
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
           }
           const { server } = resolved;
           const { generateSparrowxBackupBundle, generateSparrowxBackupScript } = await import(
-            "@/lib/server/sparrowx-backup.server"
+            "@/services/platform/server/sparrowx-backup.server"
           );
 
           if (download === "script" || download === "sh" || url.searchParams.has("download")) {
@@ -92,7 +92,7 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
       },
       POST: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`infra-backup:${ip}`, 30, 60_000);
           if (!rate.allowed) {
@@ -123,7 +123,7 @@ export const Route = createFileRoute("/api/infra/servers/backup")({
           }
           const { server } = resolved;
           const { generateSparrowxBackupBundle } = await import(
-            "@/lib/server/sparrowx-backup.server"
+            "@/services/platform/server/sparrowx-backup.server"
           );
 
           const bundle = generateSparrowxBackupBundle(server);

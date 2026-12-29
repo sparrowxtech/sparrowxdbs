@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/billing/dashboard")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`billing-dashboard:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/billing/dashboard")({
         }
 
         const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
         const claims = await readMasterSsoFromRequest(request);
         if (!claims?.email) {
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/billing/dashboard")({
 
         try {
           const { getClientBillingDashboard, getPaymenterRemoteConfig } = await import(
-            "@/lib/server/paymenter-engine.server"
+            "@/services/billing/server/paymenter-engine.server"
           );
           const [dashboard, isAdmin] = await Promise.all([
             getClientBillingDashboard(claims.email),

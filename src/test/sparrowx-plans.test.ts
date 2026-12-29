@@ -5,7 +5,7 @@ import {
   getClientActiveSubscription,
   subscribeToPlan,
   saveClientActiveSubscription,
-} from "@/lib/sparrowx-plans";
+} from "@/services/billing/lib/sparrowx-plans";
 
 describe("SparrowX Monetization & 6 Subscription Plans", () => {
   it("defines exactly 6 production subscription plans from the business model", () => {

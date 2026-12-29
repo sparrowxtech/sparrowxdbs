@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 
 export interface DashboardThemeToggleProps {
   compact?: boolean;

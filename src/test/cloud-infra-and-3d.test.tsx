@@ -2,16 +2,16 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { matchProductSubdomain, resolveRootRedirectTarget } from "@/lib/routing";
+import { matchProductSubdomain, resolveRootRedirectTarget } from "@/services/platform/lib/routing";
 import {
   computePlanPrice,
   DEDICATED_IPV4_ADDON_INR,
   DEDICATED_IPV4_ADDON_USD,
   INFRA_PLANS,
   INFRA_REGIONS,
-} from "@/lib/infra-plans";
-import { SparrowxInfraEngine } from "@/components/SparrowxInfraEngine";
-import { SparrowxInfraConfigurator } from "@/components/SparrowxInfraConfigurator";
+} from "@/services/infra/lib/infra-plans";
+import { SparrowxInfraEngine } from "@/services/infra/components/SparrowxInfraEngine";
+import { SparrowxInfraConfigurator } from "@/services/infra/components/SparrowxInfraConfigurator";
 import { Route as OsOptionsRoute } from "@/routes/api/infra/os-options";
 import { Floating3DVisual } from "@/components/ui/Floating3DVisual";
 import {
@@ -26,18 +26,18 @@ import {
   resolveRealProxmoxNode,
   runServerGuestCommand,
   verifyProxmoxCredentials,
-} from "@/lib/server/proxmox.server";
+} from "@/services/infra/server/proxmox.server";
 import {
   createUpiOrder,
   getUpiOrder,
   processUpiAutoWebhook,
-} from "@/lib/server/upi-payments.server";
+} from "@/services/billing/server/upi-payments.server";
 import {
   addOvhTunnelIp,
   allocateOvhTunnelIp,
   listOvhTunnelIps,
   resetOvhIpPoolForTests,
-} from "@/lib/server/ovh-ip-pool.server";
+} from "@/services/infra/server/ovh-ip-pool.server";
 
 describe("SparrowX Cloud Infra (infra.sparrowx.net) — APAC Pricing & 3D Processors", () => {
   it("maps only unambiguous assigned IP pool entries to VMIDs", () => {

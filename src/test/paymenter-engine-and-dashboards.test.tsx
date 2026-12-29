@@ -14,20 +14,20 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   afterEach(async () => {
-    vi.doUnmock("@/lib/server/proxmox.server");
-    vi.doUnmock("@/lib/server/ptero.server");
-    const pay = await import("@/lib/server/paymenter-engine.server");
-    const wallet = await import("@/lib/server/sparrowx-wallet.server");
-    const ent = await import("@/lib/server/entitlements.server");
+    vi.doUnmock("@/services/infra/server/proxmox.server");
+    vi.doUnmock("@/services/game/server/ptero.server");
+    const pay = await import("@/services/billing/server/paymenter-engine.server");
+    const wallet = await import("@/services/billing/server/sparrowx-wallet.server");
+    const ent = await import("@/services/billing/server/entitlements.server");
     pay.resetPaymenterStoreForTests();
     wallet.resetDiskWalletForTests();
     ent.clearEntitlementGrantsForTests();
   });
 
   it("activates service on coin payment, updates entitlements, and revokes on admin suspension", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const wallet = await import("@/lib/server/sparrowx-wallet.server");
-    const ent = await import("@/lib/server/entitlements.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const wallet = await import("@/services/billing/server/sparrowx-wallet.server");
+    const ent = await import("@/services/billing/server/entitlements.server");
 
     const email = "buyer@sparrowx.net";
     await wallet.creditUnifiedWalletCoins({
@@ -71,8 +71,8 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("runs recurring billing automation: creates renewals, auto-pays via coins, and suspends overdue services", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const wallet = await import("@/services/billing/server/sparrowx-wallet.server");
 
     // 1. Auto-renew customer with enough balance
     await wallet.creditUnifiedWalletCoins({
@@ -118,7 +118,7 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("handles support ticket lifecycle, member suspension governance, and gateway toggles", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
 
     // Member governance
     await eng.recordMemberLogin("member@sparrowx.net", "Member One");
@@ -162,9 +162,9 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("settles a linked unpaid invoice via UPI/Binance order without double-crediting wallet coins", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const pay = await import("@/lib/server/sparrowx-pay.server");
-    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const pay = await import("@/services/billing/server/sparrowx-pay.server");
+    const wallet = await import("@/services/billing/server/sparrowx-wallet.server");
 
     const email = "upi-inv@sparrowx.net";
     const pendingSvc = await eng.adminGrantOrCreateService({
@@ -211,7 +211,7 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("syncs game server deployments, renewals, and status updates bidirectionally with Paymenter", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
     const email = "gamer@sparrowx.net";
     const expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
 
@@ -296,8 +296,8 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("aggregates unified client services with Paymenter invoice status, renewal countdown, and degraded-safe billing summary", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const { getUnifiedClientOverview } = await import("@/lib/server/unified-client-services.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const { getUnifiedClientOverview } = await import("@/services/platform/server/unified-client-services.server");
     const email = "unify@sparrowx.net";
 
     const dueSoonIso = new Date(Date.now() + 3 * 86_400_000).toISOString();
@@ -345,8 +345,8 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("prevents double-charging on concurrent payInvoiceWithCoins calls and never allows negative balances", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const wallet = await import("@/lib/server/sparrowx-wallet.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const wallet = await import("@/services/billing/server/sparrowx-wallet.server");
 
     const email = "atomic@sparrowx.net";
     await wallet.creditUnifiedWalletCoins({
@@ -399,7 +399,7 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("enforces strict ownership on services, auto-renew, cancellations, renewal invoices, and tickets + exposes summary KPIs", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
     const owner = "owner@sparrowx.net";
     const attacker = "attacker@sparrowx.net";
 
@@ -472,14 +472,14 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
     );
     const listManagedInfraServers = vi.fn(async () => ({ servers: [] }));
 
-    vi.doMock("@/lib/server/proxmox.server", () => ({
+    vi.doMock("@/services/infra/server/proxmox.server", () => ({
       executeServerAction,
       getManagedInfraServerById,
       listManagedInfraServers,
     }));
 
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const ent = await import("@/lib/server/entitlements.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const ent = await import("@/services/billing/server/entitlements.server");
     const email = "infra-ops@sparrowx.net";
 
     const svc = await eng.adminGrantOrCreateService({
@@ -563,14 +563,14 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
     const unsuspendServer = vi.fn(async () => undefined);
     const deleteServer = vi.fn(async () => undefined);
 
-    vi.doMock("@/lib/server/ptero.server", () => ({
+    vi.doMock("@/services/game/server/ptero.server", () => ({
       suspendServer,
       unsuspendServer,
       deleteServer,
     }));
 
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const ent = await import("@/lib/server/entitlements.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const ent = await import("@/services/billing/server/entitlements.server");
     const email = "gamer-admin@sparrowx.net";
 
     const svc = await eng.adminGrantOrCreateService({
@@ -629,8 +629,8 @@ describe("Paymenter-Modeled Native Billing, Lifecycle, Tickets & Member Governan
   });
 
   it("activates linked pending service and syncs backend entitlements when admin marks an invoice paid", async () => {
-    const eng = await import("@/lib/server/paymenter-engine.server");
-    const ent = await import("@/lib/server/entitlements.server");
+    const eng = await import("@/services/billing/server/paymenter-engine.server");
+    const ent = await import("@/services/billing/server/entitlements.server");
     const email = "pending-order@sparrowx.net";
 
     const pendingSvc = await eng.adminGrantOrCreateService({
@@ -675,7 +675,7 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
   });
 
   it("renders ClientBillingHub KPIs, services, and invoices from /api/billing/dashboard", async () => {
-    const { ClientBillingHub } = await import("@/components/billing/ClientBillingHub");
+    const { ClientBillingHub } = await import("@/services/billing/components/ClientBillingHub");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -725,7 +725,7 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
   });
 
   it("uses h2 (not h1) in ClientBillingHub dialogs, shows degraded banner, renewal countdown, and INR/Coin preview", async () => {
-    const { ClientBillingHub } = await import("@/components/billing/ClientBillingHub");
+    const { ClientBillingHub } = await import("@/services/billing/components/ClientBillingHub");
     const dueInThreeDays = new Date(Date.now() + 3 * 86_400_000).toISOString();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
@@ -830,7 +830,7 @@ describe("Paymenter UI Components & Upgraded Login Page", () => {
   });
 
   it("renders AdminBillingConsole members table and inspector", async () => {
-    const { AdminBillingConsole } = await import("@/components/billing/AdminBillingConsole");
+    const { AdminBillingConsole } = await import("@/services/billing/components/AdminBillingConsole");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({

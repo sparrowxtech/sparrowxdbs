@@ -13,7 +13,7 @@ import {
   toggleRevokeBadgeId,
   getRevokedBadgeIds,
   type ProspectRecord,
-} from "@/components/GrowthAndMonetizationHub";
+} from "@/services/billing/components/GrowthAndMonetizationHub";
 
 describe("Public Scanner, SSRF Guard, Prospect CRM & Badge Verification", () => {
   beforeEach(() => {

@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/client/overview")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`client-overview:${ip}`, 45, 60_000);
           if (!rate.allowed) {
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/client/overview")({
               },
             );
           }
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
           const claims = await readMasterSsoFromRequest(request);
           if (!claims) {
             return Response.json(
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/client/overview")({
           }
 
           const { getUnifiedClientOverview } = await import(
-            "@/lib/server/unified-client-services.server"
+            "@/services/platform/server/unified-client-services.server"
           );
           const overview = await getUnifiedClientOverview(claims);
           return Response.json(overview, {

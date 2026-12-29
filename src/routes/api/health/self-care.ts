@@ -7,7 +7,7 @@ export const Route = createFileRoute("/api/health/self-care")({
     handlers: {
       GET: async ({ request }) => {
         const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`health-self-care:${ip}`, 30, 60_000);
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/health/self-care")({
 
         const isAdminKey = hasValidAdminKey(request);
         const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
         const claims = await readMasterSsoFromRequest(request);
         if (!isAdminKey && !claims) {
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/health/self-care")({
           );
         }
 
-        const { getSelfCareStatus } = await import("@/lib/server/self-care.server");
+        const { getSelfCareStatus } = await import("@/services/platform/server/self-care.server");
         return Response.json(getSelfCareStatus(), { headers: NO_STORE });
       },
     },

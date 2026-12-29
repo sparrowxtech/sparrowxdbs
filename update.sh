@@ -135,6 +135,19 @@ if [ "${DELEGATE_FIX}" = "true" ] && [ -f "${INSTALL_DIR}/fix.sh" ]; then
   exec bash "${INSTALL_DIR}/fix.sh" "${ORIG_ARGS[@]}"
 fi
 
+# Load master service switchboard (services.config.json) so disabled/retired services
+# are skipped completely from build, worker, optional containers, daemons & probes.
+if [ -f "${INSTALL_DIR}/scripts/service-switch.sh" ]; then
+  # shellcheck source=scripts/service-switch.sh
+  source "${INSTALL_DIR}/scripts/service-switch.sh"
+  spx_print_service_switch_banner
+else
+  spx_service_status() { echo "enabled"; }
+  spx_service_enabled() { return 0; }
+  spx_service_retired() { return 1; }
+  spx_any_service_enabled() { return 0; }
+fi
+
 # ------------------------------------------------------------------------------
 # One-File Encrypted Server Migration Bundle (Export / Import)
 # ------------------------------------------------------------------------------
@@ -2909,8 +2922,16 @@ esac
 
 # Pre-update persistent env snapshot + self-healing for Proxmox, Payment Gateway & UPI
 snapshot_last_good_env
-auto_heal_proxmox_env || true
-auto_heal_payment_env
+if spx_service_enabled infra; then
+  auto_heal_proxmox_env || true
+else
+  log_info "Service switch: infra is $(spx_service_status infra) — skipping Proxmox env auto-heal"
+fi
+if spx_service_enabled billing; then
+  auto_heal_payment_env
+else
+  log_info "Service switch: billing is $(spx_service_status billing) — skipping payment env auto-heal"
+fi
 snapshot_last_good_env
 
 # Preserve Discord Free-Hosting OAuth/Bot configuration keys without overwriting operator values
@@ -3047,10 +3068,12 @@ if command -v apt-get >/dev/null 2>&1; then
   fi
 fi
 
-if [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ]; then
+if spx_service_enabled security && [ -f "${INSTALL_DIR}/deploy/ddos-setup.sh" ]; then
   run_live_step "Synchronizing L3/L4 kernel sysctl, Fail2Ban, UFW & XDP DDoS (mode=${XDP_SETUP_MODE})" \
     bash "${INSTALL_DIR}/deploy/ddos-setup.sh" --auto --xdp-mode "${XDP_SETUP_MODE}" || \
     log_warn "DDoS/XDP refresh reported a warning; verifying baseline sysctl profile"
+elif ! spx_service_enabled security; then
+  log_info "Service switch: security is $(spx_service_status security) — skipping ddos-setup.sh / XDP refresh"
 fi
 
 cat > /etc/sysctl.d/99-sparrowx-hardening.conf <<'EOF'
@@ -3145,7 +3168,7 @@ if [ ! -s "${SSL_CERT}" ] || [ ! -s "${SSL_KEY}" ] || ! openssl x509 -in "${SSL_
   fi
 fi
 
-if is_pterodactyl_installed; then
+if spx_service_enabled game && is_pterodactyl_installed; then
   heal_pterodactyl_host_nginx
 fi
 
@@ -4160,7 +4183,7 @@ if [ -f "${INSTALL_DIR}/scripts/sparrowx-keeper.sh" ]; then
       log_warn "Keeper daemon refresh reported a non-fatal warning"
   fi
 fi
-if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
+if spx_service_enabled infra && [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
   chmod +x "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" 2>/dev/null || true
   ln -sf "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" /usr/local/bin/sparrowx-ip-auto 2>/dev/null || true
   _ip_auto_region="${SPARROWX_IP_AUTO_REGION:-}"
@@ -4192,6 +4215,8 @@ if [ -f "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" ]; then
   run_live_step "Installing adaptive 24/7 OVH Additional IP Auto-Pool & NAT Binder (${_ip_auto_region})" \
     bash "${INSTALL_DIR}/scripts/ovh-ip-auto.sh" --install-daemon "${_ip_auto_args[@]}" || \
     log_warn "OVH IP Auto-Pool daemon install reported a non-fatal warning"
+elif ! spx_service_enabled infra; then
+  log_info "Service switch: infra is $(spx_service_status infra) — skipping ovh-ip-auto.sh daemon setup"
 fi
 
 # ==============================================================================
@@ -4228,9 +4253,9 @@ if [ "${HAS_DOCKER}" = "true" ]; then
       log_warn "Stopped conflicting host service: ${svc}"
     fi
   done
-  if is_pterodactyl_installed; then
+  if spx_service_enabled game && is_pterodactyl_installed; then
     heal_pterodactyl_host_nginx
-  elif systemctl is-active --quiet nginx 2>/dev/null; then
+  elif systemctl is-active --quiet nginx 2>/dev/null && ! is_pterodactyl_installed; then
     systemctl stop nginx >/dev/null 2>&1 || true
     log_warn "Stopped conflicting host service: nginx"
   fi
@@ -4314,22 +4339,31 @@ if [ "${HAS_DOCKER}" = "true" ]; then
 
   # Sync & self-heal Proxmox, Payment Gateway & UPI env across .env, /etc/sparrowx/app.env & last-good.env
   # BEFORE rebuilding/recreating sparrowx-app so docker-compose.ovh.yml loads clean working credentials
-  auto_heal_proxmox_env || true
-  auto_heal_payment_env
+  if spx_service_enabled infra; then auto_heal_proxmox_env || true; fi
+  if spx_service_enabled billing; then auto_heal_payment_env; fi
   snapshot_last_good_env
 
   IS_PG_RUNNING="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx "sparrowx-postgres" || true)"
   IS_PGRST_RUNNING="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx "sparrowx-postgrest" || true)"
 
+  ENABLED_FLEET_SERVICES=("postgres" "postgrest" "redis" "${APP_SERVICE}" "nginx")
+  spx_service_enabled smtp && ENABLED_FLEET_SERVICES+=("smtp")
+  spx_service_enabled phpmyadmin && ENABLED_FLEET_SERVICES+=("phpmyadmin")
+  if spx_any_service_enabled deploy ai game; then
+    ENABLED_FLEET_SERVICES+=("deploy-worker")
+  fi
+
   BUILD_ARGS=("build")
   [ "${FORCE_REBUILD}" = "true" ] && BUILD_ARGS+=("--no-cache")
   BUILD_ARGS+=("${APP_SERVICE}")
   NEED_WORKER_BUILD="false"
-  if grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
+  if ! spx_any_service_enabled deploy ai game; then
+    log_info "Service switch: deploy, ai, game are all disabled/retired — skipping deploy-worker build"
+  elif grep -qE '^[[:space:]]+deploy-worker:' "${COMPOSE_FILE}" 2>/dev/null; then
     if [ "${FORCE_REBUILD}" = "true" ] || ! docker image inspect "$(basename "${COMPOSE_FILE%.*}" | tr '[:upper:]' '[:lower:]')" >/dev/null 2>&1; then
       if [ "${FAST_MODE}" != "true" ]; then
         if [ -n "${BEFORE_HASH:-}" ] && [ -n "${AFTER_HASH:-}" ] && [ "${BEFORE_HASH}" != "${AFTER_HASH}" ] && [ -d "${INSTALL_DIR}/.git" ]; then
-          if git -C "${INSTALL_DIR}" diff --name-only "${BEFORE_HASH}" "${AFTER_HASH}" 2>/dev/null | grep -qE '^(worker/|Dockerfile|package\.json|package-lock\.json|src/lib/server/)'; then
+          if git -C "${INSTALL_DIR}" diff --name-only "${BEFORE_HASH}" "${AFTER_HASH}" 2>/dev/null | grep -qE '^(worker/|Dockerfile|package\.json|package-lock\.json|services\.config\.json|src/services/)'; then
             NEED_WORKER_BUILD="true"
           fi
         elif [ "${FORCE_REBUILD}" = "true" ]; then
@@ -4439,10 +4473,10 @@ if [ "${HAS_DOCKER}" = "true" ]; then
 
     log_info "Building ${APP_SERVICE} image & launching Full-Stack Docker fleet via $(basename "${COMPOSE_FILE}") (preserving existing DB volumes & client servers)..."
     if run_live_step "Building ${APP_SERVICE} Docker image (Vite + Nitro SSR)" compose_cmd -f "${COMPOSE_FILE}" "${BUILD_ARGS[@]}"; then
-      if ! run_live_step "Launching Full-Stack Docker fleet" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build; then
+      if ! run_live_step "Launching enabled Docker fleet (${ENABLED_FLEET_SERVICES[*]})" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build "${ENABLED_FLEET_SERVICES[@]}"; then
         log_warn "Initial Compose startup hit a conflict — retrying safely without tearing down postgres, sparrowx_net, or client servers"
         docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-' | xargs -r docker rm -f >/dev/null 2>&1 || true
-        if ! run_live_step "Retrying safe Docker fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build; then
+        if ! run_live_step "Retrying safe Docker fleet startup" compose_cmd -f "${COMPOSE_FILE}" up -d --no-build "${ENABLED_FLEET_SERVICES[@]}"; then
           BUILD_FAILED="true"
           log_warn "Fleet startup failed — no volumes, networks, or running client servers were removed. Run 'docker ps' and check the failing container error above."
         fi
@@ -4471,8 +4505,19 @@ if [ "${HAS_DOCKER}" = "true" ]; then
     INSTALL_DIR="${INSTALL_DIR}" SPARROWX_DOMAIN="${SPARROWX_DOMAIN}" SPARROWX_PUBLIC_IP="${SPARROWX_PUBLIC_IP}" \
       bash "${INSTALL_DIR}/deploy/cf-dns-sync.sh" || true
   fi
-  ensure_gamesec_landing_running || true
-  ensure_netsec_dashboard_running || true
+  if spx_service_enabled game; then
+    ensure_gamesec_landing_running || true
+  else
+    log_info "Service switch: game is $(spx_service_status game) — skipping gamesec landing"
+  fi
+  if spx_service_enabled security; then
+    ensure_netsec_dashboard_running || true
+  else
+    log_info "Service switch: security is $(spx_service_status security) — skipping netsec dashboard"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-netsec"; then
+      docker stop sparrowx-netsec >/dev/null 2>&1 && log_info "Stopped sparrowx-netsec (security disabled/retired)" || true
+    fi
+  fi
   ensure_game_letsencrypt_ssl
   ensure_core_letsencrypt_ssl
   render_sparrowx_nginx_conf
@@ -4501,8 +4546,19 @@ else
       bash "${INSTALL_DIR}/deploy/cf-dns-sync.sh" || true
   fi
   ensure_native_fallback_running || true
-  ensure_gamesec_landing_running || true
-  ensure_netsec_dashboard_running || true
+  if spx_service_enabled game; then
+    ensure_gamesec_landing_running || true
+  else
+    log_info "Service switch: game is $(spx_service_status game) — skipping gamesec landing"
+  fi
+  if spx_service_enabled security; then
+    ensure_netsec_dashboard_running || true
+  else
+    log_info "Service switch: security is $(spx_service_status security) — skipping netsec dashboard"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-netsec"; then
+      docker stop sparrowx-netsec >/dev/null 2>&1 && log_info "Stopped sparrowx-netsec (security disabled/retired)" || true
+    fi
+  fi
 fi
 
 # ==============================================================================
@@ -4560,10 +4616,24 @@ if [ "${HAS_DOCKER}" = "true" ] && docker ps --format '{{.Names}}' 2>/dev/null |
   else
     compose_cmd -f "${COMPOSE_FILE}" up -d redis >/dev/null 2>&1 && log_ok "Started sparrowx-redis" || log_warn "Could not start sparrowx-redis"
   fi
-  if compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build deploy-worker >/dev/null 2>&1; then
-    log_ok "BullMQ deploy-worker active (+ Free-Hosting lifecycle & Ptero Security Auditor)"
+  if spx_any_service_enabled deploy ai game; then
+    if compose_cmd -f "${COMPOSE_FILE}" up -d --no-deps --no-build deploy-worker >/dev/null 2>&1; then
+      log_ok "BullMQ deploy-worker active (+ enabled deploy/ai/game loops)"
+    else
+      log_warn "deploy-worker not started (check compose profile/logs)"
+    fi
   else
-    log_warn "deploy-worker not started (check compose profile/logs)"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-deploy-worker"; then
+      docker stop sparrowx-deploy-worker >/dev/null 2>&1 && log_info "Stopped sparrowx-deploy-worker (deploy, ai & game disabled/retired)" || true
+    else
+      log_info "Service switch: deploy/ai/game disabled/retired — skipping deploy-worker"
+    fi
+  fi
+  if ! spx_service_enabled phpmyadmin && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-phpmyadmin"; then
+    docker stop sparrowx-phpmyadmin >/dev/null 2>&1 && log_info "Stopped sparrowx-phpmyadmin (disabled/retired)" || true
+  fi
+  if ! spx_service_enabled smtp && docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-smtp"; then
+    docker stop sparrowx-smtp >/dev/null 2>&1 && log_info "Stopped sparrowx-smtp (disabled/retired)" || true
   fi
   if [ -x "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ] || [ -f "${INSTALL_DIR}/deploy/backup-all-dbs.sh" ]; then
     mkdir -p "${INSTALL_DIR}/backups" 2>/dev/null || true
@@ -4637,7 +4707,7 @@ elif [ "${FAST_MODE}" = "true" ]; then
 fi
 
 PTERO_STATUS="NOT INSTALLED"
-if is_pterodactyl_installed; then
+if spx_service_enabled game && is_pterodactyl_installed; then
   # Always sync the fixed Pterodactyl SSO bridge (bypasses routes-v7.php / React SPA 404)
   if [ -f "${INSTALL_DIR}/ovh/sparrowx-sso.php" ] && [ -d /var/www/pterodactyl/public ]; then
     cp -f "${INSTALL_DIR}/ovh/sparrowx-sso.php" /var/www/pterodactyl/public/sparrowx-sso.php 2>/dev/null || true
@@ -4701,17 +4771,14 @@ probe_platform_domain() {
   echo "${code}"
 }
 
-# Active production hosts only. Retired hosts (ai, dpdp, dpd, sec, password)
-# intentionally return HTTP 410 Gone per src/lib/seo-profiles.ts (RETIRED_SEO_HOSTS).
-PLATFORM_DOMAINS_ALL=(
-  "${DOMAIN_INFRA}"
-  "${DOMAIN_DEPLOY}"
-  "db.${SPARROWX_DOMAIN}"
-  "file.${SPARROWX_DOMAIN}"
-  "api.${SPARROWX_DOMAIN}"
-  "${DOMAIN_GAME_WEB}"
-  "${DOMAIN_GAME_DASH}"
-)
+# Active enabled platform hosts only (skips disabled/retired services from services.config.json).
+PLATFORM_DOMAINS_ALL=()
+spx_service_enabled infra   && PLATFORM_DOMAINS_ALL+=("${DOMAIN_INFRA}")
+spx_service_enabled deploy  && PLATFORM_DOMAINS_ALL+=("${DOMAIN_DEPLOY}")
+spx_service_enabled db      && PLATFORM_DOMAINS_ALL+=("db.${SPARROWX_DOMAIN}")
+spx_service_enabled drop    && PLATFORM_DOMAINS_ALL+=("file.${SPARROWX_DOMAIN}")
+spx_service_enabled gateway && PLATFORM_DOMAINS_ALL+=("api.${SPARROWX_DOMAIN}")
+spx_service_enabled game    && PLATFORM_DOMAINS_ALL+=("${DOMAIN_GAME_WEB}" "${DOMAIN_GAME_DASH}")
 
 FAILED_PLAT_DOMAINS=()
 for _pd in "${PLATFORM_DOMAINS_ALL[@]}"; do
@@ -4756,29 +4823,33 @@ else
   log_ok "All ${#PLATFORM_DOMAINS_ALL[@]} active platform subdomains verified ONLINE over HTTPS (infra, deploy, db, file, api, game)"
 fi
 
-INFRA_EDGE_CODE="$(probe_platform_domain "${DOMAIN_INFRA}")"
-AI_EDGE_CODE="$(probe_platform_domain "${DOMAIN_AI}")"
-DEPLOY_EDGE_CODE="$(probe_platform_domain "${DOMAIN_DEPLOY}")"
-DPDP_EDGE_CODE="$(probe_platform_domain "${DOMAIN_DPDP}")"
+INFRA_EDGE_CODE="$(spx_service_enabled infra && probe_platform_domain "${DOMAIN_INFRA}" || echo "OFF")"
+AI_EDGE_CODE="$(spx_service_enabled ai && probe_platform_domain "${DOMAIN_AI}" || echo "OFF")"
+DEPLOY_EDGE_CODE="$(spx_service_enabled deploy && probe_platform_domain "${DOMAIN_DEPLOY}" || echo "OFF")"
+DPDP_EDGE_CODE="OFF"
 PLAT_SUITE_STATUS="INFRA:${INFRA_EDGE_CODE} AI:${AI_EDGE_CODE} DEPLOY:${DEPLOY_EDGE_CODE} DPDP:${DPDP_EDGE_CODE}"
 
 GAMESEC_STATUS="RETIRED -> 301 https://${DOMAIN_NETSEC}"
-NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
-[ -z "${NETSEC_EDGE_CODE}" ] && NETSEC_EDGE_CODE="000"
-if ! echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
-  ensure_netsec_dashboard_running || true
-  sleep 2
+if spx_service_enabled security; then
   NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
   [ -z "${NETSEC_EDGE_CODE}" ] && NETSEC_EDGE_CODE="000"
-fi
-if echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
-  NETSEC_STATUS="ONLINE (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
-elif [ -n "${NETSEC_UPSTREAM_URL:-}" ]; then
-  NETSEC_STATUS="CHECK UPSTREAM (HTTP ${NETSEC_EDGE_CODE})"
-elif [ ! -s "${NETSEC_DIR}/.env" ] || { ! grep -qE '^DATABASE_URL=.+' "${NETSEC_DIR}/.env" 2>/dev/null && ! grep -qE '^SUPABASE_URL=.+' "${NETSEC_DIR}/.env" 2>/dev/null; }; then
-  NETSEC_STATUS="NEEDS DB CONFIG (${NETSEC_DIR}/.env)"
+  if ! echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
+    ensure_netsec_dashboard_running || true
+    sleep 2
+    NETSEC_EDGE_CODE="$(curl -sk -o /dev/null -w "%{http_code}" --max-time 4 -H "Host: ${DOMAIN_NETSEC}" "https://127.0.0.1:${HTTPS_PORT}/" 2>/dev/null || true)"
+    [ -z "${NETSEC_EDGE_CODE}" ] && NETSEC_EDGE_CODE="000"
+  fi
+  if echo "${NETSEC_EDGE_CODE}" | grep -qE "^(200|301|302|307|308)$"; then
+    NETSEC_STATUS="ONLINE (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
+  elif [ -n "${NETSEC_UPSTREAM_URL:-}" ]; then
+    NETSEC_STATUS="CHECK UPSTREAM (HTTP ${NETSEC_EDGE_CODE})"
+  elif [ ! -s "${NETSEC_DIR}/.env" ] || { ! grep -qE '^DATABASE_URL=.+' "${NETSEC_DIR}/.env" 2>/dev/null && ! grep -qE '^SUPABASE_URL=.+' "${NETSEC_DIR}/.env" 2>/dev/null; }; then
+    NETSEC_STATUS="NEEDS DB CONFIG (${NETSEC_DIR}/.env)"
+  else
+    NETSEC_STATUS="CHECK (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
+  fi
 else
-  NETSEC_STATUS="CHECK (HTTP ${NETSEC_EDGE_CODE} -> :${NETSEC_PORT})"
+  NETSEC_STATUS="SWITCHED OFF ($(spx_service_status security | tr '[:lower:]' '[:upper:]'))"
 fi
 
 if [ -f "${INSTALL_DIR}/deploy/sparrowx-backup-agent.sh" ]; then

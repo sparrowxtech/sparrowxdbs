@@ -41,12 +41,12 @@ describe("Game Portal Admin Console DB & ovh/schema.sql self-healing", () => {
     pgQueryMock.mockReset();
     pgEndMock.mockClear();
     pgOnMock.mockClear();
-    const { resetGameDbPoolForTests } = await import("@/lib/server/db.server");
+    const { resetGameDbPoolForTests } = await import("@/services/database/server/db.server");
     await resetGameDbPoolForTests();
   });
 
   afterEach(async () => {
-    const { resetGameDbPoolForTests } = await import("@/lib/server/db.server");
+    const { resetGameDbPoolForTests } = await import("@/services/database/server/db.server");
     await resetGameDbPoolForTests();
     for (const k of ENV_KEYS) {
       if (savedEnv[k] === undefined) delete process.env[k];
@@ -72,7 +72,7 @@ describe("Game Portal Admin Console DB & ovh/schema.sql self-healing", () => {
   });
 
   it("detects direct PostgreSQL configuration in integrations().database even without POSTGREST_URL", async () => {
-    const { integrations } = await import("@/lib/server/config.server");
+    const { integrations } = await import("@/services/platform/server/config.server");
     expect(integrations().database).toBe(false);
 
     process.env.POSTGRES_HOST = "postgres";
@@ -143,7 +143,7 @@ describe("Game Portal Admin Console DB & ovh/schema.sql self-healing", () => {
       return { rows: [] };
     });
 
-    const db = await import("@/lib/server/db.server");
+    const db = await import("@/services/database/server/db.server");
     const [clients, subs, txs] = await Promise.all([
       db.listAllClients(250),
       db.listAllSubscriptions(400),
@@ -182,7 +182,7 @@ describe("Game Portal Admin Console DB & ovh/schema.sql self-healing", () => {
       return { rows: [] };
     });
 
-    const db = await import("@/lib/server/db.server");
+    const db = await import("@/services/database/server/db.server");
     await expect(
       db.spendCoins("11111111-1111-1111-1111-111111111111", 500, "Test debit"),
     ).rejects.toMatchObject({
@@ -233,7 +233,7 @@ describe("Game Portal Admin Console DB & ovh/schema.sql self-healing", () => {
       Object.assign(new Error('password authentication failed for user "sparrowx"'), { code: "28P01" }),
     );
 
-    const db = await import("@/lib/server/db.server");
+    const db = await import("@/services/database/server/db.server");
     await expect(db.listAllClients(10)).rejects.toThrow(/28P01/);
 
     const diag = db.getLastDbDiagnostic();

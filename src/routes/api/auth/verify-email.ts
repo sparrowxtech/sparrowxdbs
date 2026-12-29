@@ -9,16 +9,16 @@ export const Route = createFileRoute("/api/auth/verify-email")({
         const token = (url.searchParams.get("token") || "").trim();
         const statusOnly = url.searchParams.get("status") === "1";
 
-        const { resolveRequestOrigin } = await import("@/lib/server/http.server");
+        const { resolveRequestOrigin } = await import("@/services/platform/server/http.server");
         const { isEmailVerifiedInDb, verifyEmailCodeOrToken } = await import(
-          "@/lib/server/email-verification.server"
+          "@/services/auth/server/email-verification.server"
         );
-        const { getSmtpConfig } = await import("@/lib/server/email.server");
+        const { getSmtpConfig } = await import("@/services/platform/server/email.server");
         const origin = resolveRequestOrigin(request);
 
         try {
           if (statusOnly) {
-            const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+            const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
             const claims = await readMasterSsoFromRequest(request);
             const isAdmin = await isActiveAdminClaims(claims);
             const canCheck =
@@ -71,10 +71,10 @@ export const Route = createFileRoute("/api/auth/verify-email")({
       },
 
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
-        const { resolveRequestOrigin } = await import("@/lib/server/http.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
+        const { resolveRequestOrigin } = await import("@/services/platform/server/http.server");
         const { issueAndSendEmailVerification, verifyEmailCodeOrToken } = await import(
-          "@/lib/server/email-verification.server"
+          "@/services/auth/server/email-verification.server"
         );
 
         const ip = extractClientIp(request);
@@ -123,9 +123,9 @@ export const Route = createFileRoute("/api/auth/verify-email")({
           // Require an authenticated session matching the target email (or verified admin) so
           // SparrowX's DKIM-signed SMTP relay cannot be abused for unauthenticated phishing/spam.
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-            "@/lib/server/master-sso.server"
+            "@/services/auth/server/master-sso.server"
           );
-          const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
+          const { hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
           const claims = await readMasterSsoFromRequest(request);
           const isAdminCaller = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
           if (!isAdminCaller && (!claims || claims.email.trim().toLowerCase() !== email)) {
@@ -178,7 +178,7 @@ export const Route = createFileRoute("/api/auth/verify-email")({
           });
         } catch (err) {
           const message = err instanceof Error ? err.message : "Email verification request failed.";
-          const { sendDiscordTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { sendDiscordTelemetry } = await import("@/services/platform/server/discord-webhook.server");
           void sendDiscordTelemetry({
             category: "error",
             severity: "high",

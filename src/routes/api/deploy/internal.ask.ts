@@ -22,10 +22,10 @@ export const Route = createFileRoute("/api/deploy/internal/ask")({
     handlers: {
       GET: async ({ request }) => {
         const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
-        const { timingSafeEqual } = await import("@/lib/server/crypto.server");
-        const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+        const { timingSafeEqual } = await import("@/services/platform/server/crypto.server");
+        const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
         const ip = extractClientIp(request);
         const configuredSecret = (process.env.SPARROWX_INTERNAL_ASK_SECRET || "").trim();
         const providedSecret = (request.headers.get("x-sparrowx-internal-secret") || "").trim();
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/deploy/internal/ask")({
           return new Response("missing domain", { status: 400, headers: { "Cache-Control": "no-store" } });
         }
         try {
-          const { isDomainAllowedForTls } = await import("@/lib/server/deploy-store.server");
+          const { isDomainAllowedForTls } = await import("@/services/deploy/server/deploy-store.server");
           const allowed = await isDomainAllowedForTls(domain);
           return new Response(allowed ? "ok" : "forbidden", {
             status: allowed ? 200 : 403,

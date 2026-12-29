@@ -3,20 +3,20 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
-import { SparrowxWalletPill } from "@/components/SparrowxWalletPill";
+import { SparrowxWalletPill } from "@/services/billing/components/SparrowxWalletPill";
 import {
   computeTopUpCoinsWithBonus,
   creditUnifiedWalletCoins,
   getUnifiedWalletForEmail,
   resetDiskWalletForTests,
   spendUnifiedWalletCoins,
-} from "@/lib/server/sparrowx-wallet.server";
+} from "@/services/billing/server/sparrowx-wallet.server";
 import {
   clearPayLedgerForTests,
   createSparrowxPayOrder,
   payOrderWithSparrowxCoins,
-} from "@/lib/server/sparrowx-pay.server";
-import { SparrowxInfraConfigurator } from "@/components/SparrowxInfraConfigurator";
+} from "@/services/billing/server/sparrowx-pay.server";
+import { SparrowxInfraConfigurator } from "@/services/infra/components/SparrowxInfraConfigurator";
 
 describe("SparrowX Unified Coins Wallet & Infra Coins Pay", () => {
   const prevDataDir = process.env.SPARROWX_DATA_DIR;

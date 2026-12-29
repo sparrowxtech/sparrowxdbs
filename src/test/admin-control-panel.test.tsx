@@ -2,8 +2,8 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isGameAdminEmail } from "@/lib/server/portal.server";
-import type { AdminOverviewData } from "@/lib/portal-types";
+import { isGameAdminEmail } from "@/services/game/server/portal.server";
+import type { AdminOverviewData } from "@/services/game/lib/portal-types";
 
 const mockGetAdminOverview = vi.fn();
 const mockAdminAdjustCoins = vi.fn();
@@ -11,7 +11,7 @@ const mockAdminUpdateSubscription = vi.fn();
 const mockAdminAssignSubscription = vi.fn();
 const mockAdminSetUserAdminRole = vi.fn();
 
-vi.mock("@/lib/portal.functions", () => ({
+vi.mock("@/services/game/lib/portal.functions", () => ({
   getAdminOverview: (...args: unknown[]) => mockGetAdminOverview(...args),
   adminAdjustCoins: (...args: unknown[]) => mockAdminAdjustCoins(...args),
   adminUpdateSubscription: (...args: unknown[]) => mockAdminUpdateSubscription(...args),
@@ -23,7 +23,7 @@ vi.mock("@/lib/portal.functions", () => ({
   getTransactions: vi.fn(),
 }));
 
-import { AdminControlPanel } from "@/components/dashboard/AdminControlPanel";
+import { AdminControlPanel } from "@/services/game/components/AdminControlPanel";
 
 const MOCK_OVERVIEW: AdminOverviewData = {
   adminEmail: "atchukriz@gmail.com",

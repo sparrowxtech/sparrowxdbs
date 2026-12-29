@@ -6,10 +6,10 @@ export const Route = createFileRoute("/api/infra/servers/")({
       GET: async ({ request }) => {
         try {
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-            "@/lib/server/master-sso.server"
+            "@/services/auth/server/master-sso.server"
           );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`infra-list:${ip}`, 60, 60_000);
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/infra/servers/")({
 
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
           if (!isAdmin) {
-            const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+            const { hasServiceEntitlement } = await import("@/services/billing/server/entitlements.server");
             const ent = await hasServiceEntitlement(request, "infra");
             if (!ent.allowed) {
               return Response.json(
@@ -58,11 +58,13 @@ export const Route = createFileRoute("/api/infra/servers/")({
           }
 
           const { listManagedInfraServers } = await import(
-            "@/lib/server/proxmox.server"
+            "@/services/infra/server/proxmox.server"
           );
+          const bypassCache = url.searchParams.get("fresh") === "1";
           const data = await listManagedInfraServers({
             suppressQueueDrain: reconcileIpAssignments,
             reconcileIpAssignments,
+            bypassCache,
           });
           const callerEmail = claims?.email?.trim().toLowerCase() || "";
           const ownedServers = data.servers.filter(

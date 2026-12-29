@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/pay/verify")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`pay-verify:${ip}`, 12, 60_000);
           if (!rate.allowed) {
@@ -27,10 +27,10 @@ export const Route = createFileRoute("/api/pay/verify")({
             return Response.json({ ok: false, error: "Missing orderId" }, { status: 400 });
           }
 
-          const mod = await import("@/lib/server/sparrowx-pay.server");
-          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-          const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
-          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const mod = await import("@/services/billing/server/sparrowx-pay.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+          const { hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
           const claims = await readMasterSsoFromRequest(request);
           const isAdmin = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
 

@@ -1,8 +1,8 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ClientPortalView } from "@/components/portals/ClientAndAdminPortals";
-import type { UnifiedClientOverview } from "@/lib/server/unified-client-services.server";
+import { ClientPortalView } from "@/services/game/components/ClientAndAdminPortals";
+import type { UnifiedClientOverview } from "@/services/platform/server/unified-client-services.server";
 
 describe("Unified Main Client Area cross-service integration", () => {
   afterEach(() => {

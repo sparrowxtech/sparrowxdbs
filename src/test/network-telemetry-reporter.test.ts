@@ -1,13 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addOvhTunnelIp, allocateOvhTunnelIp } from "@/lib/server/ovh-ip-pool.server";
+import { addOvhTunnelIp, allocateOvhTunnelIp } from "@/services/infra/server/ovh-ip-pool.server";
 import {
   collectNetworkPulseReport,
   dispatchNetworkPulseToDiscord,
   formatNetworkPulseDiscordPayload,
   INDIA_STATE_PROBES,
-} from "@/lib/server/network-telemetry-reporter.server";
+} from "@/services/infra/server/network-telemetry-reporter.server";
 
 describe("Network Telemetry Reporter (10-min India Network & All-India Latency Pulse)", () => {
   const prevEnv = { ...process.env };

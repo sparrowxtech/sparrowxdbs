@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { GatewayKeyScope } from "@/lib/server/gateway-api.server";
+import type { GatewayKeyScope } from "@/services/gateway/server/gateway-api.server";
 
 export const Route = createFileRoute("/api/gateway/keys")({
   server: {
     handlers: {
       GET: async ({ request }) => {
         const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`gw-keys-get:${ip}`, 40, 60_000);
@@ -23,14 +23,14 @@ export const Route = createFileRoute("/api/gateway/keys")({
             { status: 401, headers: { "Cache-Control": "no-store" } },
           );
         }
-        const { listGatewayApiKeysForOwner } = await import("@/lib/server/gateway-api.server");
+        const { listGatewayApiKeysForOwner } = await import("@/services/gateway/server/gateway-api.server");
         const keys = listGatewayApiKeysForOwner(auth.actorEmail, auth.isAdmin);
         return Response.json({ ok: true, keys }, { headers: { "Cache-Control": "no-store" } });
       },
 
       POST: async ({ request }) => {
         const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`gw-keys-post:${ip}`, 15, 60_000);
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/api/gateway/keys")({
         }
 
         if (!auth.isAdmin) {
-          const { hasServiceEntitlement } = await import("@/lib/server/entitlements.server");
+          const { hasServiceEntitlement } = await import("@/services/billing/server/entitlements.server");
           const ent = await hasServiceEntitlement(request, "gateway");
           if (!ent.allowed) {
             return Response.json(
@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/gateway/keys")({
 
         let targetDbName = String(body?.dbName || "").trim();
         const { assertSafePgIdentifier, listProvisionedDatabases } = await import(
-          "@/lib/server/pg-provisioner.server"
+          "@/services/database/server/pg-provisioner.server"
         );
         if (!targetDbName) {
           const summary = await listProvisionedDatabases({
@@ -109,7 +109,7 @@ export const Route = createFileRoute("/api/gateway/keys")({
             }
           }
 
-          const { createGatewayApiKey } = await import("@/lib/server/gateway-api.server");
+          const { createGatewayApiKey } = await import("@/services/gateway/server/gateway-api.server");
           const created = await createGatewayApiKey({
             ownerEmail: auth.actorEmail,
             tenantId: auth.tenantId ?? null,
@@ -123,7 +123,7 @@ export const Route = createFileRoute("/api/gateway/keys")({
           );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             {
@@ -136,7 +136,7 @@ export const Route = createFileRoute("/api/gateway/keys")({
       },
 
       DELETE: async ({ request }) => {
-        const { authorizeDbRequest } = await import("@/lib/server/db-auth.server");
+        const { authorizeDbRequest } = await import("@/services/database/server/db-auth.server");
         const auth = await authorizeDbRequest(request);
         if (!auth.authorized || !auth.actorEmail) {
           return Response.json(
@@ -153,7 +153,7 @@ export const Route = createFileRoute("/api/gateway/keys")({
           );
         }
         try {
-          const { revokeGatewayApiKey } = await import("@/lib/server/gateway-api.server");
+          const { revokeGatewayApiKey } = await import("@/services/gateway/server/gateway-api.server");
           const revoked = await revokeGatewayApiKey(id, auth.actorEmail, auth.isAdmin);
           if (!revoked) {
             return Response.json(
@@ -164,7 +164,7 @@ export const Route = createFileRoute("/api/gateway/keys")({
           return Response.json({ ok: true, revokedId: id }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             { ok: false, error: sanitizePublicErrorMessage(err, "Forbidden.") },

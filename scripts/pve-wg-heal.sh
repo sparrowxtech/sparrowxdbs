@@ -116,12 +116,16 @@ EOF_SYSCTL
 
 ensure_routing_and_fw() {
   grep -qE '(^|[[:space:]])clientvps$' /etc/iproute2/rt_tables 2>/dev/null || echo "200 clientvps" >> /etc/iproute2/rt_tables
+  grep -qE '(^|[[:space:]])clientvps_in$' /etc/iproute2/rt_tables 2>/dev/null || echo "201 clientvps_in" >> /etc/iproute2/rt_tables
 
   if ip link show vmbr1 >/dev/null 2>&1; then
     ip link set dev vmbr1 up >/dev/null 2>&1 || true
   elif grep -q "iface vmbr1" /etc/network/interfaces 2>/dev/null; then
     ifup vmbr1 >/dev/null 2>&1 || ifreload -a >/dev/null 2>&1 || true
   fi
+
+  local ipt
+  ipt="$(command -v iptables || echo /usr/sbin/iptables)"
 
   if ip link show wg0 >/dev/null 2>&1; then
     ip route replace "${WG_NET}.0/24" dev wg0 >/dev/null 2>&1 || true
@@ -130,15 +134,57 @@ ensure_routing_and_fw() {
       ip rule del from "${VM_NET}.0/24" table clientvps >/dev/null 2>&1 || true
       ip rule add from "${VM_NET}.0/24" table clientvps >/dev/null 2>&1 || true
     fi
+    if [ -x "${ipt}" ]; then
+      "${ipt}" -w -t mangle -C FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+        "${ipt}" -w -t mangle -A FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+      "${ipt}" -w -t mangle -C FORWARD -i wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+        "${ipt}" -w -t mangle -A FORWARD -i wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+    fi
   fi
 
-  local ipt
-  ipt="$(command -v iptables || echo /usr/sbin/iptables)"
   if [ -x "${ipt}" ]; then
     "${ipt}" -w -C INPUT -i wg0 -p tcp --dport 8006 -j ACCEPT >/dev/null 2>&1 || \
       "${ipt}" -w -I INPUT 1 -i wg0 -p tcp --dport 8006 -j ACCEPT >/dev/null 2>&1 || true
     "${ipt}" -w -C INPUT -i wg0 -p tcp --dport 22 -j ACCEPT >/dev/null 2>&1 || \
       "${ipt}" -w -I INPUT 1 -i wg0 -p tcp --dport 22 -j ACCEPT >/dev/null 2>&1 || true
+  fi
+
+  # Mumbai India (wg-in / vmbr2 / 10.10.20.0/24 / table clientvps_in)
+  if [ -f /etc/wireguard/wg-in.conf ]; then
+    if ! ip link show wg-in >/dev/null 2>&1 || ! wg show wg-in >/dev/null 2>&1; then
+      log_msg "HEAL" "WireGuard wg-in down on Proxmox — bringing up wg-quick@wg-in..."
+      systemctl restart wg-quick@wg-in >/dev/null 2>&1 || wg-quick up wg-in >/dev/null 2>&1 || true
+    fi
+    sysctl -w net.ipv4.conf.wg-in.rp_filter=0 >/dev/null 2>&1 || true
+    local in_wg_net="10.99.1" in_vm_net="10.10.20" in_addr
+    in_addr="$(awk -F= '/^[[:space:]]*Address[[:space:]]*=/{print $2; exit}' /etc/wireguard/wg-in.conf 2>/dev/null | tr -d '[:space:]' || true)"
+    [[ "${in_addr}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+ ]] && in_wg_net="${BASH_REMATCH[1]}"
+    if ip link show vmbr2 >/dev/null 2>&1; then
+      ip link set dev vmbr2 up >/dev/null 2>&1 || true
+      if ! ip -4 addr show dev vmbr2 2>/dev/null | grep -qE "[[:space:]]${in_vm_net}\.1/24"; then
+        ip addr replace "${in_vm_net}.1/24" dev vmbr2 >/dev/null 2>&1 || true
+      fi
+    elif grep -q "iface vmbr2" /etc/network/interfaces 2>/dev/null; then
+      ifup vmbr2 >/dev/null 2>&1 || ifreload -a >/dev/null 2>&1 || true
+    fi
+    if ip link show wg-in >/dev/null 2>&1; then
+      ip route replace "${in_wg_net}.0/24" dev wg-in >/dev/null 2>&1 || true
+      ip route replace default dev wg-in table clientvps_in >/dev/null 2>&1 || true
+      if ! ip rule show 2>/dev/null | grep -qE "from ${in_vm_net}\.0/24.*lookup clientvps_in"; then
+        ip rule del from "${in_vm_net}.0/24" table clientvps_in >/dev/null 2>&1 || true
+        ip rule add from "${in_vm_net}.0/24" table clientvps_in >/dev/null 2>&1 || true
+      fi
+      if [ -x "${ipt}" ]; then
+        "${ipt}" -w -C INPUT -i wg-in -p tcp --dport 8006 -j ACCEPT >/dev/null 2>&1 || \
+          "${ipt}" -w -I INPUT 1 -i wg-in -p tcp --dport 8006 -j ACCEPT >/dev/null 2>&1 || true
+        "${ipt}" -w -C INPUT -i wg-in -p tcp --dport 22 -j ACCEPT >/dev/null 2>&1 || \
+          "${ipt}" -w -I INPUT 1 -i wg-in -p tcp --dport 22 -j ACCEPT >/dev/null 2>&1 || true
+        "${ipt}" -w -t mangle -C FORWARD -o wg-in -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+          "${ipt}" -w -t mangle -A FORWARD -o wg-in -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+        "${ipt}" -w -t mangle -C FORWARD -i wg-in -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+          "${ipt}" -w -t mangle -A FORWARD -i wg-in -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+      fi
+    fi
   fi
 }
 

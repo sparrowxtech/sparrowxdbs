@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { WhatsAppPlansToaster } from "@/components/WhatsAppPlansToaster";
-import { WHATSAPP_SUPPORT_DISPLAY } from "@/lib/whatsapp-support";
+import { WhatsAppPlansToaster } from "@/services/support/components/WhatsAppPlansToaster";
+import { WHATSAPP_SUPPORT_DISPLAY } from "@/services/support/lib/whatsapp-support";
 
 describe("WhatsAppPlansToaster", () => {
   beforeEach(() => {

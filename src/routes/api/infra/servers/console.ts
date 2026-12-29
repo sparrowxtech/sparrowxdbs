@@ -6,10 +6,10 @@ export const Route = createFileRoute("/api/infra/servers/console")({
       GET: async ({ request }) => {
         try {
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-            "@/lib/server/master-sso.server"
+            "@/services/auth/server/master-sso.server"
           );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const ip = extractClientIp(request);
           const ipRate = checkDbRateLimit(`infra-console-probe:${ip}`, 90, 60_000);
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
           }
 
           const isAdmin = isAdminKey || (await isActiveAdminClaims(claims));
-          const { createServerConsoleSession } = await import("@/lib/server/proxmox.server");
+          const { createServerConsoleSession } = await import("@/services/infra/server/proxmox.server");
           const result = await createServerConsoleSession(
             serverId,
             { email: claims?.email, isAdmin },
@@ -80,7 +80,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             !isAdmin && !result.ok && result.error
               ? {
                   ...result,
-                  error: (await import("@/lib/server/tenant-security.server")).sanitizePublicErrorMessage(
+                  error: (await import("@/services/security/server/tenant-security.server")).sanitizePublicErrorMessage(
                     result.error,
                     "Console is temporarily unavailable. Please try again or contact support.",
                   ),
@@ -100,10 +100,10 @@ export const Route = createFileRoute("/api/infra/servers/console")({
       POST: async ({ request }) => {
         try {
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-            "@/lib/server/master-sso.server"
+            "@/services/auth/server/master-sso.server"
           );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const ip = extractClientIp(request);
           const ipRate = checkDbRateLimit(`infra-console:${ip}`, 60, 60_000);
@@ -172,7 +172,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
           }
 
           if (typeof body.command === "string") {
-            const { runServerGuestCommand } = await import("@/lib/server/proxmox.server");
+            const { runServerGuestCommand } = await import("@/services/infra/server/proxmox.server");
             const execResult = await runServerGuestCommand(
               serverId,
               body.command,
@@ -191,7 +191,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
           }
 
           if (body.action === "ticket") {
-            const { createProxmoxConsoleTicket } = await import("@/lib/server/proxmox.server");
+            const { createProxmoxConsoleTicket } = await import("@/services/infra/server/proxmox.server");
             const ticketType = body.ticketType === "term" ? "term" : "vnc";
             const ticketRes = await createProxmoxConsoleTicket(serverId, ticketType, {
               email: claims?.email,
@@ -201,7 +201,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
               !isAdmin && !ticketRes.ok && ticketRes.error
                 ? {
                     ...ticketRes,
-                    error: (await import("@/lib/server/tenant-security.server")).sanitizePublicErrorMessage(
+                    error: (await import("@/services/security/server/tenant-security.server")).sanitizePublicErrorMessage(
                       ticketRes.error,
                       "Console ticket is temporarily unavailable. Please try again or contact support.",
                     ),
@@ -213,7 +213,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             });
           }
 
-          const { createServerConsoleSession } = await import("@/lib/server/proxmox.server");
+          const { createServerConsoleSession } = await import("@/services/infra/server/proxmox.server");
           const result = await createServerConsoleSession(
             serverId,
             {
@@ -226,7 +226,7 @@ export const Route = createFileRoute("/api/infra/servers/console")({
             !isAdmin && !result.ok && result.error
               ? {
                   ...result,
-                  error: (await import("@/lib/server/tenant-security.server")).sanitizePublicErrorMessage(
+                  error: (await import("@/services/security/server/tenant-security.server")).sanitizePublicErrorMessage(
                     result.error,
                     "Console is temporarily unavailable. Please try again or contact support.",
                   ),

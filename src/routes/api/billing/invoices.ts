@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import type { PayService } from "@/lib/server/sparrowx-pay.server";
+import type { PayService } from "@/services/billing/server/sparrowx-pay.server";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/billing/invoices")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`billing-invoices-get:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -35,14 +35,14 @@ export const Route = createFileRoute("/api/billing/invoices")({
           );
         }
         const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
         const claims = await readMasterSsoFromRequest(request);
         if (!claims?.email) {
           return Response.json({ ok: false, error: "Authentication required." }, { status: 401, headers: NO_STORE });
         }
         try {
-          const eng = await import("@/lib/server/paymenter-engine.server");
+          const eng = await import("@/services/billing/server/paymenter-engine.server");
           const id = new URL(request.url).searchParams.get("id")?.trim();
           if (id) {
             const invoice = await eng.getInvoiceById(id);
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/api/billing/invoices")({
       },
 
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`billing-invoices-post:${ip}`, 25, 60_000);
         if (!rate.allowed) {
@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/billing/invoices")({
             { status: 429, headers: { ...NO_STORE, "Retry-After": String(rate.retryAfterSec) } },
           );
         }
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
         const claims = await readMasterSsoFromRequest(request);
         if (!claims?.email) {
           return Response.json({ ok: false, error: "Authentication required." }, { status: 401, headers: NO_STORE });
@@ -93,7 +93,7 @@ export const Route = createFileRoute("/api/billing/invoices")({
         }
 
         try {
-          const eng = await import("@/lib/server/paymenter-engine.server");
+          const eng = await import("@/services/billing/server/paymenter-engine.server");
           const input = parsed.data;
           if (input.action === "pay_with_coins") {
             const result = await eng.payInvoiceWithCoins(input.invoiceId, claims.email);
@@ -141,7 +141,7 @@ export const Route = createFileRoute("/api/billing/invoices")({
             linkedSvc && allowedPayServices.has(linkedSvc.serviceKey as PayService)
               ? (linkedSvc.serviceKey as PayService)
               : "wallet";
-          const { createSparrowxPayOrder } = await import("@/lib/server/sparrowx-pay.server");
+          const { createSparrowxPayOrder } = await import("@/services/billing/server/sparrowx-pay.server");
           const order = createSparrowxPayOrder({
             method: input.method,
             service: payService,
@@ -158,7 +158,7 @@ export const Route = createFileRoute("/api/billing/invoices")({
           });
           return Response.json({ ok: true, order, invoice: inv }, { headers: NO_STORE });
         } catch (err) {
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const raw = err instanceof Error ? err.message : "";
           const status = /forbidden/i.test(raw) ? 403 : /not found/i.test(raw) ? 404 : 400;
           const msg = sanitizePublicErrorMessage(

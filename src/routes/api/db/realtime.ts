@@ -48,9 +48,9 @@ export const Route = createFileRoute("/api/db/realtime")({
         }
 
         const { authorizeDbRequest, extractClientIp } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
         const rate = await checkRedisRateLimit(`realtime-sse:${ip}`, 20, 60_000);
         if (!rate.allowed) {
@@ -81,7 +81,7 @@ export const Route = createFileRoute("/api/db/realtime")({
           (auth.actorId === "studio-user" || auth.isAdmin ? email || auth.actorId : auth.actorId);
 
         const { openTenantRealtimeListener, REALTIME_NOTIFY_CHANNEL } = await import(
-          "@/lib/server/pg-provisioner.server"
+          "@/services/database/server/pg-provisioner.server"
         );
 
         let listener: Awaited<ReturnType<typeof openTenantRealtimeListener>>;
@@ -94,7 +94,7 @@ export const Route = createFileRoute("/api/db/realtime")({
           );
         } catch (err) {
           releaseRealtimeSlot(dbName);
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)
@@ -219,9 +219,9 @@ export const Route = createFileRoute("/api/db/realtime")({
 
       POST: async ({ request }) => {
         const { authorizeDbRequest, extractClientIp } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
         const rate = await checkRedisRateLimit(`realtime:${ip}`, 40, 60_000);
         if (!rate.allowed) {
@@ -266,7 +266,7 @@ export const Route = createFileRoute("/api/db/realtime")({
           (auth.actorId === "studio-user" || auth.isAdmin ? email || auth.actorId : auth.actorId);
 
         try {
-          const provisioner = await import("@/lib/server/pg-provisioner.server");
+          const provisioner = await import("@/services/database/server/pg-provisioner.server");
           if (action === "list_tables") {
             const res = await provisioner.listRealtimeTables(dbName, actor, auth.isAdmin, auth.tenantId);
             return Response.json({ ok: true, ...res }, { headers: { "Cache-Control": "no-store" } });
@@ -330,7 +330,7 @@ export const Route = createFileRoute("/api/db/realtime")({
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         } catch (err) {
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const status =
             err instanceof Error && "statusCode" in err
               ? Number((err as { statusCode: number }).statusCode)

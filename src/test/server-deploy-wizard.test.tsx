@@ -2,14 +2,14 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveEggResourceProfile } from "@/lib/egg-smart-plans";
-import type { EggDetailsView } from "@/lib/portal-types";
+import { resolveEggResourceProfile } from "@/services/game/lib/egg-smart-plans";
+import type { EggDetailsView } from "@/services/game/lib/portal-types";
 import type { EggCatalogItem } from "@/routes/api/game/eggs-catalog";
 
 const mockGetEggConfigDetails = vi.fn();
 const mockDeployPlan = vi.fn();
 
-vi.mock("@/lib/portal.functions", () => ({
+vi.mock("@/services/game/lib/portal.functions", () => ({
   getEggConfigDetails: (...args: unknown[]) => mockGetEggConfigDetails(...args),
   deployPlan: (...args: unknown[]) => mockDeployPlan(...args),
   getDashboard: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("@/lib/portal.functions", () => ({
   getTransactions: vi.fn(),
 }));
 
-import { ServerDeployWizard } from "@/components/dashboard/ServerDeployWizard";
+import { ServerDeployWizard } from "@/services/game/components/ServerDeployWizard";
 
 const FIVEM_EGG: EggCatalogItem = {
   id: "games:fivem-1",

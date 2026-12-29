@@ -11,14 +11,16 @@ import {
   Server,
   Webhook,
 } from "lucide-react";
-import { buildNoIndexHead } from "@/lib/seo-profiles";
+import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { SparrowxFooter } from "@/components/SparrowxFooter";
-import { SparrowxCoinIcon } from "@/components/SparrowxCoinVisuals";
-import { ClientBillingHub } from "@/components/billing/ClientBillingHub";
-import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/components/UpiAutoPayModal";
-import { PurchasePolicyNotice } from "@/components/PurchasePolicyNotice";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
+import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
+import { SparrowxCoinIcon } from "@/services/billing/components/SparrowxCoinVisuals";
+import { ClientBillingHub } from "@/services/billing/components/ClientBillingHub";
+import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/services/billing/components/UpiAutoPayModal";
+import { PurchasePolicyNotice } from "@/services/billing/components/PurchasePolicyNotice";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 
 export const Route = createFileRoute("/billing")({
   head: () =>
@@ -235,6 +237,10 @@ function BillingPage() {
       : BILLING_CATALOG.filter((item) => item.category === activeCategory);
 
   const safeTopup = Math.max(10, Math.min(500_000, Math.round(Number(topupAmount) || 0)));
+
+  if (isServiceTemporarilyDisabled("billing")) {
+    return <ServiceDisabledNotice service="billing" />;
+  }
 
   return (
     <div

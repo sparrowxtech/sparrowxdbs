@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import * as dbAuth from "@/lib/server/db-auth.server";
+import * as dbAuth from "@/services/database/server/db-auth.server";
 import {
   MASTER_SSO_COOKIE_NAME,
   authenticateMasterCredentialsInDb,
   createMasterSsoToken,
-} from "@/lib/server/master-sso.server";
-import * as pgProvisioner from "@/lib/server/pg-provisioner.server";
+} from "@/services/auth/server/master-sso.server";
+import * as pgProvisioner from "@/services/database/server/pg-provisioner.server";
 import { Route as SummaryRoute } from "@/routes/api/db/summary";
 
 type QueryResultShape = { rowCount: number; rows: Array<Record<string, unknown>> };

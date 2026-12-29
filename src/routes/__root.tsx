@@ -11,23 +11,23 @@ import {
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportSparrowxError } from "../lib/sparrowx-error-reporting";
-import { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC } from "@/lib/adsense";
-import { useServiceFavicon } from "../lib/service-favicon";
-import { clearSessionToken } from "../lib/advanced-features";
+import { reportSparrowxError } from "@/services/support/lib/sparrowx-error-reporting";
+import { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC } from "@/services/platform/lib/adsense";
+import { useServiceFavicon } from "@/services/platform/lib/service-favicon";
+import { clearSessionToken } from "@/services/platform/lib/advanced-features";
 import {
   resolveAutoCorrectedPath,
   resolveCanonicalSubdomainRedirect,
-} from "../lib/route-autocorrect";
+} from "@/services/platform/lib/route-autocorrect";
 
 const GlobalEmailVerificationHost = lazy(() =>
-  import("../components/EmailVerificationModal").then((m) => ({
+  import("@/services/auth/components/EmailVerificationModal").then((m) => ({
     default: m.GlobalEmailVerificationHost,
   })),
 );
 
 const RowieSupportAssistant = lazy(() =>
-  import("../components/mascot/RowieSupportAssistant").then((m) => ({
+  import("@/services/support/components/RowieSupportAssistant").then((m) => ({
     default: m.RowieSupportAssistant,
   })),
 );

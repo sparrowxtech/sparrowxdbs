@@ -4,11 +4,11 @@ export const Route = createFileRoute("/api/free-hosting/status")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { extractClientIp } = await import("@/lib/server/db-auth.server");
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
-        const { getFreeHostingPublicStatus } = await import("@/lib/server/free-hosting.server");
-        const { buildSignedDeviceCookieHeader } = await import("@/lib/server/anti-alt.server");
+        const { extractClientIp } = await import("@/services/database/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+        const { getFreeHostingPublicStatus } = await import("@/services/game/server/free-hosting.server");
+        const { buildSignedDeviceCookieHeader } = await import("@/services/auth/server/anti-alt.server");
 
         const ip = extractClientIp(request);
         const ipRate = await checkRedisRateLimit(`free-status:ip:${ip}`, 60, 60_000);

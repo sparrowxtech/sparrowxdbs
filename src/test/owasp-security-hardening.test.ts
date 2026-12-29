@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { resolveRequestOrigin } from "@/lib/server/http.server";
-import { generateSparrowxBackupScript } from "@/lib/server/sparrowx-backup.server";
-import { processUpiAutoWebhook, verifyUpiUtr, createUpiOrder } from "@/lib/server/upi-payments.server";
-import type { ManagedInfraServer } from "@/lib/server/proxmox.server";
+import { resolveRequestOrigin } from "@/services/platform/server/http.server";
+import { generateSparrowxBackupScript } from "@/services/platform/server/sparrowx-backup.server";
+import { processUpiAutoWebhook, verifyUpiUtr, createUpiOrder } from "@/services/billing/server/upi-payments.server";
+import type { ManagedInfraServer } from "@/services/infra/server/proxmox.server";
 
 describe("OWASP Top 10 Platform Security Hardening Verification", () => {
   it("A01/A03: blocks Host Header Injection in resolveRequestOrigin", () => {

@@ -2,19 +2,21 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { Navbar } from "@/components/site/Navbar";
-import { Hero } from "@/components/site/Hero";
-import { GameHostingShowcase } from "@/components/site/GameHostingShowcase";
-import { PlatformFeatures } from "@/components/site/PlatformFeatures";
-import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
-import { Footer } from "@/components/site/Footer";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
-import { SERVICE_IDS, SERVICES, type ServiceId } from "@/lib/services";
-import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
-import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
+import { Navbar } from "@/services/platform/components/site/Navbar";
+import { Hero } from "@/services/platform/components/site/Hero";
+import { GameHostingShowcase } from "@/services/game/components/GameHostingShowcase";
+import { PlatformFeatures } from "@/services/platform/components/site/PlatformFeatures";
+import { SparrowxCoinsMarketingBanner } from "@/services/billing/components/SparrowxCoinVisuals";
+import { Footer } from "@/services/platform/components/site/Footer";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
+import { SERVICE_IDS, SERVICES, type ServiceId } from "@/services/platform/lib/services";
+import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/services/platform/lib/seo-profiles";
+import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/services/security/lib/compliance-mode";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 
 const Performance = lazy(() =>
-  import("@/components/site/Performance").then((m) => ({ default: m.Performance })),
+  import("@/services/platform/components/site/Performance").then((m) => ({ default: m.Performance })),
 );
 
 const GAME_FONT_LINK = {
@@ -72,6 +74,10 @@ function GameIndex() {
       });
     }
   }, [search.auth_error, navigate]);
+
+  if (isServiceTemporarilyDisabled("game")) {
+    return <ServiceDisabledNotice service="game" />;
+  }
 
   return (
     <div

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SparrowxStoryPage } from "@/components/SparrowxStoryPage";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { useDashboardTheme } from "@/lib/dashboard-theme";
+import { SparrowxStoryPage } from "@/services/platform/components/SparrowxStoryPage";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 
 export const Route = createFileRoute("/story")({

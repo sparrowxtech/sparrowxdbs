@@ -6,14 +6,14 @@ import {
   createMasterSsoToken,
   extractAllCookieValues,
   readMasterSsoFromRequest,
-} from "@/lib/server/master-sso.server";
+} from "@/services/auth/server/master-sso.server";
 import {
   clearSessionToken,
   issueSignedSessionToken,
   verifySessionToken,
-} from "@/lib/advanced-features";
-import { checkMasterSsoStatus, clearMasterSsoSession } from "@/lib/developer-connection";
-import { isUnauthenticatedError } from "@/components/dashboard/hooks";
+} from "@/services/platform/lib/advanced-features";
+import { checkMasterSsoStatus, clearMasterSsoSession } from "@/services/gateway/lib/developer-connection";
+import { isUnauthenticatedError } from "@/services/game/components/hooks";
 
 describe("SparrowX Sign-In & Account Session Recovery", () => {
   afterEach(() => {

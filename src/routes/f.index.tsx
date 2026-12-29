@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SparrowxDropEngine } from "@/components/SparrowxDropEngine";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { FreeServiceAdSense } from "@/lib/adsense";
+import { SparrowxDropEngine } from "@/services/drop/components/SparrowxDropEngine";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import { FreeServiceAdSense } from "@/services/platform/lib/adsense";
 
 export const Route = createFileRoute("/f/")({
   head: () => ({

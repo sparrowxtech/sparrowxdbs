@@ -5,7 +5,7 @@ import {
   exportFirewallBlocklist,
   issueSignedSessionToken,
   verifySessionToken,
-} from "@/lib/advanced-features";
+} from "@/services/platform/lib/advanced-features";
 import {
   authenticateAppUserFromBackend,
   fetchAppUserByEmailFromBackend,
@@ -14,13 +14,13 @@ import {
   maskSecretKey,
   persistAppUserToBackend,
   verifyPasswordMatch,
-} from "@/lib/supabase";
-import { generateClientSdkSnippet } from "@/lib/client-sdk-generator";
+} from "@/services/database/lib/supabase";
+import { generateClientSdkSnippet } from "@/services/gateway/lib/client-sdk-generator";
 import {
   collectUnifiedPlatformContext,
   getMaskedBrainKeyStatus,
   harvestTelemetryIntoAiMemory,
-} from "@/lib/sparrowx-ai-brain";
+} from "@/services/ai/lib/sparrowx-ai-brain";
 
 describe("Advanced Security & AI Guardrail Features", () => {
   beforeEach(() => {

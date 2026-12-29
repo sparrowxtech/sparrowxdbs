@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { SparrowxInfraEngine } from "@/components/SparrowxInfraEngine";
-import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
-import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
-import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/lib/compliance-mode";
+import { SparrowxInfraEngine } from "@/services/infra/components/SparrowxInfraEngine";
+import { BackgroundEngineToaster } from "@/services/platform/components/BackgroundEngineToaster";
+import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/services/platform/lib/seo-profiles";
+import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/services/security/lib/compliance-mode";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 
 export const Route = createFileRoute("/infra/")({
   beforeLoad: () => {
@@ -25,6 +27,15 @@ function SparrowxInfraRoute() {
       window.location.replace(`https://infra.sparrowx.net${window.location.search}${window.location.hash}`);
     }
   }, []);
+
+  if (isServiceTemporarilyDisabled("infra")) {
+    return (
+      <>
+        <ServiceDisabledNotice service="infra" />
+        <BackgroundEngineToaster />
+      </>
+    );
+  }
 
   return (
     <>

@@ -7,10 +7,10 @@ export const Route = createFileRoute("/api/auth/github/callback")({
         const {
           githubOAuthCredentials,
           resolveCanonicalGithubRedirectUri,
-        } = await import("@/lib/server/config.server");
-        const { timingSafeEqual } = await import("@/lib/server/crypto.server");
-        const { resolveRequestOrigin } = await import("@/lib/server/http.server");
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        } = await import("@/services/platform/server/config.server");
+        const { timingSafeEqual } = await import("@/services/platform/server/crypto.server");
+        const { resolveRequestOrigin } = await import("@/services/platform/server/http.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const {
           GOOGLE_OAUTH_STATE_COOKIE,
           MASTER_SSO_COOKIE_NAME,
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           sanitizeGoogleNextUrl,
           upsertGoogleSsoUserInDb,
           verifyGoogleOAuthState,
-        } = await import("@/lib/server/master-sso.server");
+        } = await import("@/services/auth/server/master-sso.server");
 
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`github-oauth-cb:${ip}`, 30, 60_000);
@@ -206,7 +206,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           // Connect Mode: user is already signed in to SparrowX and clicked "Connect GitHub" from Deploy.
           // Link the token directly to the active session without requiring /user/emails or switching accounts.
           if (existingClaims && isDeployConnectTarget) {
-            const { saveGithubOAuthToken } = await import("@/lib/server/deploy-store.server");
+            const { saveGithubOAuthToken } = await import("@/services/deploy/server/deploy-store.server");
             try {
               await saveGithubOAuthToken({
                 email: existingClaims.email,
@@ -260,7 +260,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
 
           // Returning GitHub App (Iv...) users who already linked their GitHub ID to a SparrowX account
           if (!verifiedEmail && profile.id) {
-            const { findLinkedGithubUserEmail } = await import("@/lib/server/deploy-store.server");
+            const { findLinkedGithubUserEmail } = await import("@/services/deploy/server/deploy-store.server");
             verifiedEmail = (await findLinkedGithubUserEmail(String(profile.id)).catch(() => null)) || "";
           }
 
@@ -282,7 +282,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           });
 
           // Store AES-256-GCM encrypted GitHub OAuth token for SparrowX Deploy repo import & webhooks
-          await import("@/lib/server/deploy-store.server")
+          await import("@/services/deploy/server/deploy-store.server")
             .then(({ saveGithubOAuthToken }) =>
               saveGithubOAuthToken({
                 email: user.email,
@@ -300,7 +300,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             });
 
           // Proactively provision/link Pterodactyl Game Panel user on sign-in
-          await import("@/lib/server/portal.server")
+          await import("@/services/game/server/portal.server")
             .then(({ syncPteroAccountOnSignIn }) =>
               Promise.race([
                 syncPteroAccountOnSignIn(user),
@@ -314,7 +314,7 @@ export const Route = createFileRoute("/api/auth/github/callback")({
           dest.searchParams.delete("auth_error");
           dest.searchParams.set("google_auth", "1");
 
-          void import("@/lib/server/discord-webhook.server")
+          void import("@/services/platform/server/discord-webhook.server")
             .then(({ sendDiscordTelemetry }) => {
               const fields = {
                 Email: user.email,

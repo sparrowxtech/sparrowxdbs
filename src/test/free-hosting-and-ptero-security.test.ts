@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import * as freeHosting from "@/lib/server/free-hosting.server";
-import * as ptero from "@/lib/server/ptero.server";
+import * as freeHosting from "@/services/game/server/free-hosting.server";
+import * as ptero from "@/services/game/server/ptero.server";
 import {
   DEFAULT_FREE_PLANS,
   HARD_FREE_TIER_RESOURCE_CAPS,
@@ -17,22 +17,22 @@ import {
   shouldAutoStopForLoginInactivity,
   validateFreeServerName,
   type FreeHostingPlan,
-} from "@/lib/server/free-hosting.server";
-import { evaluatePromoEligibility } from "@/lib/server/promo-codes.server";
+} from "@/services/game/server/free-hosting.server";
+import { evaluatePromoEligibility } from "@/services/billing/server/promo-codes.server";
 import {
   DEFAULT_SECURITY_POLICY,
   evaluateFreeServerResourceCapViolation,
   evaluateServerStaticAbuse,
   runPteroSecurityAuditScan,
   sanitizeSecurityError,
-} from "@/lib/server/ptero-security-auditor.server";
+} from "@/services/game/server/ptero-security-auditor.server";
 import {
   evaluateAntiAltSignals,
   extractIpSubnet,
   getDiscordAccountAgeDays,
   isDisposableEmailDomain,
   normalizeCanonicalEmail,
-} from "@/lib/server/anti-alt.server";
+} from "@/services/auth/server/anti-alt.server";
 
 function makePlans(): FreeHostingPlan[] {
   return DEFAULT_FREE_PLANS.map((p) => {
@@ -287,7 +287,7 @@ describe("Free Game Hosting Tier — Allowlist & Caps", () => {
     expect(unauthRes.status).toBe(401);
 
     // Authenticated request with malformed serverId rejected with 400 INVALID_SERVER_ID
-    const { MASTER_SSO_COOKIE_NAME, createMasterSsoToken } = await import("@/lib/server/master-sso.server");
+    const { MASTER_SSO_COOKIE_NAME, createMasterSsoToken } = await import("@/services/auth/server/master-sso.server");
     const token = await createMasterSsoToken({
       id: "user-renew-idor",
       email: "owner@sparrowx.net",
@@ -307,7 +307,7 @@ describe("Free Game Hosting Tier — Allowlist & Caps", () => {
   });
 
   it("rejects resource/startup/env override attempts and shell metacharacters on /api/free-hosting/provision", async () => {
-    const { MASTER_SSO_COOKIE_NAME, createMasterSsoToken } = await import("@/lib/server/master-sso.server");
+    const { MASTER_SSO_COOKIE_NAME, createMasterSsoToken } = await import("@/services/auth/server/master-sso.server");
     const token = await createMasterSsoToken({
       id: "user-override-test",
       email: "tester@sparrowx.net",
@@ -1045,7 +1045,7 @@ describe("Advanced IP & Anti-Alt Account Detection Engine", () => {
 describe("Google AdSense — Free Services Only", () => {
   it("exports the exact AdSense publisher client ID and script URL", async () => {
     const { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC, ADSENSE_HEAD_META, ADSENSE_HEAD_SCRIPTS } = await import(
-      "@/lib/adsense"
+      "@/services/platform/lib/adsense"
     );
     expect(ADSENSE_CLIENT).toBe("ca-pub-5926090831336748");
     expect(ADSENSE_SCRIPT_SRC).toBe(
@@ -1191,7 +1191,7 @@ describe("Free Hosting 12h No-Login Auto-Stop & Empty Server Auto-Hibernate", ()
 
   it("probeMinecraftJavaPlayers parses real MC SLP JSON packets for 0 and 3 online players", async () => {
     const net = await import("node:net");
-    const { probeMinecraftJavaPlayers } = await import("@/lib/server/game-player-probe.server");
+    const { probeMinecraftJavaPlayers } = await import("@/services/game/server/game-player-probe.server");
 
     const encodeVarInt = (value: number): Buffer => {
       const bytes: number[] = [];

@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`razorpay-webhook:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -15,8 +15,8 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
           });
         }
         const raw = await request.text();
-        const { verifyWebhook } = await import("@/lib/server/razorpay.server");
-        const { sendDiscordTelemetry } = await import("@/lib/server/discord-webhook.server");
+        const { verifyWebhook } = await import("@/services/billing/server/razorpay.server");
+        const { sendDiscordTelemetry } = await import("@/services/platform/server/discord-webhook.server");
         if (!(await verifyWebhook(raw, request.headers.get("x-razorpay-signature")))) {
           const alertRate = checkDbRateLimit(`razorpay-webhook-bad-sig:${ip}`, 3, 60_000);
           if (alertRate.allowed) {
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
         // 1. Unified SparrowX service & invoice orders (VPS, VDS, DB, Shield, NetSec, Drop, Deploy, Gateway, Wallet)
         if (p.notes?.sparrowx_order_id) {
           try {
-            const { confirmRazorpayWebhookOrder } = await import("@/lib/server/sparrowx-pay.server");
+            const { confirmRazorpayWebhookOrder } = await import("@/services/billing/server/sparrowx-pay.server");
             const res = await confirmRazorpayWebhookOrder(p.notes.sparrowx_order_id, p.id, p.amount);
             if (res.applied) {
               void sendDiscordTelemetry({
@@ -107,7 +107,7 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
         const clientId = p.notes.client_id;
         if (!/^[0-9a-f-]{36}$/i.test(clientId)) return new Response("bad client", { status: 400 });
         try {
-          const { creditTopup } = await import("@/lib/server/portal.server");
+          const { creditTopup } = await import("@/services/game/server/portal.server");
           const amountInr = Math.floor(p.amount / 100);
           const r = await creditTopup(clientId, amountInr, p.id);
           if (r.applied) {

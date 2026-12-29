@@ -20,8 +20,8 @@ export const Route = createFileRoute("/api/edge-verify")({
             new URL(request.url).hostname;
           const domain = String(body?.domain || reqHost).trim();
           const ua = request.headers.get("user-agent") || "";
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
-          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`edge-verify:${ip}`, 40, 60_000);
           if (!rate.allowed) {
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/edge-verify")({
           }
 
           const { verifyEdgeChallengeAndIssueClearance } = await import(
-            "@/lib/server/edge-waf.server"
+            "@/services/security/server/edge-waf.server"
           );
           const result = verifyEdgeChallengeAndIssueClearance(token, domain, ua, ip, {
             powNonce: typeof body?.powNonce === "string" ? body.powNonce : "",

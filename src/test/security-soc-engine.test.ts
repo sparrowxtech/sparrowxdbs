@@ -9,8 +9,8 @@ import {
   getTenantPlanEntitlements,
   getTenantAuditLogs,
   type ImmutableAuditLogEntry,
-} from "../lib/server/security-soc.server";
-import { SPARROWX_PLANS } from "../lib/sparrowx-plans";
+} from "@/services/security/server/security-soc.server";
+import { SPARROWX_PLANS } from "@/services/billing/lib/sparrowx-plans";
 
 describe("SparrowX Hardened Security & SOC Engine (Cryptographic Chaining & Containment)", () => {
   it("builds an immutable SHA-256 cryptographic audit chain and verifies integrity", () => {

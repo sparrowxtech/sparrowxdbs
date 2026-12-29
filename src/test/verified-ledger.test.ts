@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { summarizeVerifiedLedger } from "@/components/dashboard/Transactions";
-import type { Transaction } from "@/lib/portal-types";
+import { summarizeVerifiedLedger } from "@/services/game/components/Transactions";
+import type { Transaction } from "@/services/game/lib/portal-types";
 
 describe("SparrowCoins Verified Ledger Summary", () => {
   it("excludes rolled-back failed deploy purchase+refund pairs from Credited and Net Spent totals", () => {

@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/pay/upi-ingest")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`pay-upi-ingest:${ip}`, 60, 60_000);
           if (!rate.allowed) {
@@ -21,10 +21,10 @@ export const Route = createFileRoute("/api/pay/upi-ingest")({
 
           const rawBody = await request.text();
           const signature = request.headers.get("x-sparrowx-signature") || "";
-          const mod = await import("@/lib/server/sparrowx-pay.server");
+          const mod = await import("@/services/billing/server/sparrowx-pay.server");
 
           if (!mod.verifyUpiBridgeHmac(rawBody, signature)) {
-            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
             emitServerTelemetry({
               category: "security",
               severity: "high",

@@ -6,7 +6,7 @@ import {
   atomicWriteSecureFile,
   getSelfCareStatus,
   readOrHealJsonFile,
-} from "@/lib/server/self-care.server";
+} from "@/services/platform/server/self-care.server";
 
 const tmpDirs: string[] = [];
 

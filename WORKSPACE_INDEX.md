@@ -11,11 +11,12 @@ Quick map for navigating the repository. Generated output, dependencies, logs, a
 
 ## Application source (`src/`)
 
+- `services/` — domain-isolated service modules (`ai`, `auth`, `billing`, `database`, `deploy`, `drop`, `game`, `gateway`, `infra`, `platform`, `security`, `support`), each organized into `components/`, `lib/`, and `server/`. See [src/services/README.md](src/services/README.md) for the full map.
 - `routes/` — TanStack file-based pages and API endpoints. `index.tsx` is the root landing/dashboard route; `routeTree.gen.ts` is generated routing metadata.
-- `components/` — product UI, service surfaces, shared UI primitives, and site sections.
-- `lib/` — application logic and service integrations. `lib/server/` contains server-only modules; `lib/ai/` contains AI-related code.
+- `components/ui/` — shared Radix/shadcn UI primitives used across services.
+- `lib/` — `utils.ts` (shared styling helper) and `migrated-seed.json` (seed snapshot referenced by `Dockerfile` and `ovh/migrate-from-supabase.mjs`).
 - `hooks/` — shared React hooks.
-- `db/` — database deployment and server helpers.
+- `db/` — database deployment schema and server helpers (`deploy-schema.ts`, `deploy-db.server.ts`).
 - `assets/` — source assets imported by the app.
 - `test/` — Vitest tests and test setup.
 - `styles.css` — global styles.

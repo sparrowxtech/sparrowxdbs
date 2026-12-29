@@ -19,7 +19,7 @@ import {
   sanitizePteroNextPath,
   sanitizePublicErrorMessage,
   validateTenantSlug,
-} from "../lib/server/tenant-security.server";
+} from "@/services/security/server/tenant-security.server";
 
 describe("SparrowX Tenant Slug Validator & Reserved Subdomain Blocklist", () => {
   it("accepts valid lowercase alphanumeric & hyphenated slugs (4–32 chars)", () => {

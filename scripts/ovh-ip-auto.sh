@@ -424,12 +424,17 @@ ensure_forwarding_baseline() {
   sysctl -w net.ipv4.ip_forward=1 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1 || true
   if ip link show "${wg_if}" >/dev/null 2>&1; then
     sysctl -w "net.ipv4.conf.${wg_if}.rp_filter=0" >/dev/null 2>&1 || true
+    ip route replace "${VM_PREFIX}.0/24" dev "${wg_if}" >/dev/null 2>&1 || true
   fi
   if command -v iptables >/dev/null 2>&1; then
     iptables -w -C FORWARD -i "${wg_if}" -o "${wan_if}" -s "${VM_PREFIX}.0/24" -j ACCEPT >/dev/null 2>&1 || \
       iptables -w -I FORWARD 1 -i "${wg_if}" -o "${wan_if}" -s "${VM_PREFIX}.0/24" -j ACCEPT >/dev/null 2>&1 || true
     iptables -w -C FORWARD -i "${wan_if}" -o "${wg_if}" -d "${VM_PREFIX}.0/24" -j ACCEPT >/dev/null 2>&1 || \
       iptables -w -I FORWARD 1 -i "${wan_if}" -o "${wg_if}" -d "${VM_PREFIX}.0/24" -j ACCEPT >/dev/null 2>&1 || true
+    iptables -w -t mangle -C FORWARD -o "${wg_if}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+      iptables -w -t mangle -A FORWARD -o "${wg_if}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
+    iptables -w -t mangle -C FORWARD -i "${wg_if}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || \
+      iptables -w -t mangle -A FORWARD -i "${wg_if}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu >/dev/null 2>&1 || true
   fi
 }
 
@@ -538,8 +543,8 @@ fetch_ovh_api_ips() {
   fi
   printf '%s\n' "${now_ts}" > "${LAST_OVH_POLL_FILE}" 2>/dev/null || true
 
-  python3 - "${OVH_ENDPOINT:-eu}" "${OVH_APP_KEY}" "${OVH_APP_SECRET}" "${OVH_CONSUMER_KEY}" "${OVH_SERVICE_NAME:-}" <<'PY' 2>/dev/null || true
-import hashlib, json, sys, time, urllib.parse, urllib.request
+  python3 - "${OVH_ENDPOINT:-}" "${OVH_APP_KEY}" "${OVH_APP_SECRET}" "${OVH_CONSUMER_KEY}" "${OVH_SERVICE_NAME:-}" <<'PY' 2>/dev/null || true
+import hashlib, ipaddress, json, sys, time, urllib.parse, urllib.request
 
 ep_key, ak, ack_sec, ck, svc = sys.argv[1:6]
 bases = {
@@ -549,57 +554,111 @@ bases = {
     "in": "https://ca.api.ovh.com/1.0",
     "us": "https://api.us.ovhcloud.com/1.0",
 }
-base = bases.get(ep_key.lower(), bases["ca"])
+
+def expand_entry(raw):
+    clean = str(raw or "").strip()
+    if not clean:
+        return []
+    if "/" not in clean:
+        try:
+            addr = ipaddress.IPv4Address(clean)
+            return [str(addr)] if addr.is_global else []
+        except Exception:
+            return []
+    try:
+        net = ipaddress.IPv4Network(clean, strict=False)
+        if net.prefixlen == 32:
+            return [str(net.network_address)] if net.network_address.is_global else []
+        if net.prefixlen < 28:
+            return []
+        out = []
+        for idx, addr in enumerate(net):
+            if idx >= 16:
+                break
+            if addr.is_global:
+                out.append(str(addr))
+        return out
+    except Exception:
+        return []
 
 def raw_get(url, headers=None):
     req = urllib.request.Request(url, headers=headers or {})
     with urllib.request.urlopen(req, timeout=8) as r:
         return json.loads(r.read().decode("utf-8"))
 
-try:
-    ovh_time = int(raw_get(base + "/auth/time"))
-    delta = ovh_time - int(time.time())
-except Exception:
-    delta = 0
-
-def ovh_get(path):
-    ts = str(int(time.time()) + delta)
-    url = base + path
-    sig_raw = "+".join([ack_sec, ck, "GET", url, "", ts])
-    sig = "$1$" + hashlib.sha1(sig_raw.encode("utf-8")).hexdigest()
-    headers = {
-        "X-Ovh-Application": ak,
-        "X-Ovh-Timestamp": ts,
-        "X-Ovh-Signature": sig,
-        "X-Ovh-Consumer": ck,
-    }
-    return raw_get(url, headers)
+order = []
+ek = (ep_key or "").strip().lower()
+if ek in ("ap", "in"):
+    ek = "ca"
+if ek in bases:
+    order.append(ek)
+for cand in ("ca", "eu", "us"):
+    if cand not in order:
+        order.append(cand)
 
 ips = set()
-services = [svc] if svc else []
-if not services:
+for candidate_ep in order:
+    base = bases[candidate_ep]
     try:
-        services = ovh_get("/vps") or []
+        ovh_time = int(raw_get(base + "/auth/time"))
+        delta = ovh_time - int(time.time())
     except Exception:
-        services = []
+        delta = 0
 
-for s in services:
+    def ovh_get(path):
+        ts = str(int(time.time()) + delta)
+        url = base + path
+        sig_raw = "+".join([ack_sec, ck, "GET", url, "", ts])
+        sig = "$1$" + hashlib.sha1(sig_raw.encode("utf-8")).hexdigest()
+        headers = {
+            "X-Ovh-Application": ak,
+            "X-Ovh-Timestamp": ts,
+            "X-Ovh-Signature": sig,
+            "X-Ovh-Consumer": ck,
+        }
+        return raw_get(url, headers)
+
+    ep_ok = False
+    services = set([svc]) if svc else set()
     try:
-        for entry in (ovh_get(f"/vps/{urllib.parse.quote(s)}/ips") or []):
-            ip = entry.split("/")[0].strip()
-            if ip.count(".") == 3:
-                ips.add(ip)
+        for s in (ovh_get("/vps") or []):
+            if s:
+                services.add(s)
+        ep_ok = True
     except Exception:
         pass
 
-# Always query /ip too so standalone Additional/Failover IPs attached to the VPS are discovered
-try:
-    for entry in (ovh_get("/ip") or []):
-        ip = entry.split("/")[0].strip()
-        if ip.count(".") == 3:
-            ips.add(ip)
-except Exception:
-    pass
+    for s in list(services)[:12]:
+        try:
+            for entry in (ovh_get(f"/vps/{urllib.parse.quote(s)}/ips") or []):
+                for ip in expand_entry(entry):
+                    ips.add(ip)
+            ep_ok = True
+        except Exception:
+            pass
+
+    try:
+        for s in (ovh_get("/dedicated/server") or [])[:12]:
+            try:
+                for entry in (ovh_get(f"/dedicated/server/{urllib.parse.quote(s)}/ips") or []):
+                    for ip in expand_entry(entry):
+                        ips.add(ip)
+                ep_ok = True
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    try:
+        for entry in (ovh_get("/ip") or []):
+            for ip in expand_entry(entry):
+                ips.add(ip)
+        ep_ok = True
+    except Exception:
+        pass
+
+    if ep_ok:
+        break
 
 for ip in sorted(ips):
     print(ip)

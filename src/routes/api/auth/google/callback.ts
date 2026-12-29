@@ -7,10 +7,10 @@ export const Route = createFileRoute("/api/auth/google/callback")({
         const {
           googleOAuthCredentials,
           resolveCanonicalGoogleRedirectUri,
-        } = await import("@/lib/server/config.server");
-        const { timingSafeEqual } = await import("@/lib/server/crypto.server");
-        const { resolveRequestOrigin } = await import("@/lib/server/http.server");
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        } = await import("@/services/platform/server/config.server");
+        const { timingSafeEqual } = await import("@/services/platform/server/crypto.server");
+        const { resolveRequestOrigin } = await import("@/services/platform/server/http.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const {
           GOOGLE_OAUTH_STATE_COOKIE,
           MASTER_SSO_COOKIE_NAME,
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/auth/google/callback")({
           sanitizeGoogleNextUrl,
           upsertGoogleSsoUserInDb,
           verifyGoogleOAuthState,
-        } = await import("@/lib/server/master-sso.server");
+        } = await import("@/services/auth/server/master-sso.server");
 
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`google-oauth-cb:${ip}`, 30, 60_000);
@@ -156,7 +156,7 @@ export const Route = createFileRoute("/api/auth/google/callback")({
           });
 
           // Proactively provision/link Pterodactyl Game Panel user on sign-in
-          await import("@/lib/server/portal.server")
+          await import("@/services/game/server/portal.server")
             .then(({ syncPteroAccountOnSignIn }) =>
               Promise.race([
                 syncPteroAccountOnSignIn(user),
@@ -170,7 +170,7 @@ export const Route = createFileRoute("/api/auth/google/callback")({
           dest.searchParams.delete("auth_error");
           dest.searchParams.set("google_auth", "1");
 
-          void import("@/lib/server/discord-webhook.server")
+          void import("@/services/platform/server/discord-webhook.server")
             .then(({ sendDiscordTelemetry }) => {
               const fields = {
                 Email: user.email,

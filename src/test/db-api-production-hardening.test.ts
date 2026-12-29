@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import * as dbAuth from "@/lib/server/db-auth.server";
-import * as redisRl from "@/lib/server/redis-rate-limit.server";
-import * as pgProvisioner from "@/lib/server/pg-provisioner.server";
+import * as dbAuth from "@/services/database/server/db-auth.server";
+import * as redisRl from "@/services/platform/server/redis-rate-limit.server";
+import * as pgProvisioner from "@/services/database/server/pg-provisioner.server";
 import { Route as SummaryRoute } from "@/routes/api/db/summary";
 import { Route as QueryRoute } from "@/routes/api/db/query";
 import { Route as LifecycleRoute } from "@/routes/api/db/lifecycle";

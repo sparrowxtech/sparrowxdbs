@@ -4,11 +4,11 @@ export const Route = createFileRoute("/api/free-hosting/renew/$serverId")({
   server: {
     handlers: {
       POST: async ({ request, params }) => {
-        const { extractClientIp } = await import("@/lib/server/db-auth.server");
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
-        const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+        const { extractClientIp } = await import("@/services/database/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
+        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
         const { isValidFreeServerIdentifier, renewFreeServerForUser, wakeFreeServerForUser } = await import(
-          "@/lib/server/free-hosting.server"
+          "@/services/game/server/free-hosting.server"
         );
 
         const ip = extractClientIp(request);

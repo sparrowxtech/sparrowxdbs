@@ -7,11 +7,11 @@ import {
   SPARROWX_XDP_PROTECTED_PROFILES,
   generateSparrowxXdpProgram,
   sanitizeStrictIpv4List,
-} from "@/lib/xdp-ddos-layer";
-import { exportFirewallBlocklist } from "@/lib/advanced-features";
-import { generateClientSdkSnippet } from "@/lib/client-sdk-generator";
-import { FirewallRuleExporter } from "@/components/FirewallRuleExporter";
-import { XdpDdosLayerCard } from "@/components/XdpDdosLayerCard";
+} from "@/services/security/lib/xdp-ddos-layer";
+import { exportFirewallBlocklist } from "@/services/platform/lib/advanced-features";
+import { generateClientSdkSnippet } from "@/services/gateway/lib/client-sdk-generator";
+import { FirewallRuleExporter } from "@/services/security/components/FirewallRuleExporter";
+import { XdpDdosLayerCard } from "@/services/security/components/XdpDdosLayerCard";
 
 afterEach(() => {
   cleanup();

@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   buildVerificationEmailTemplate,
   sendSmtpEmail,
-} from "@/lib/server/email.server";
+} from "@/services/platform/server/email.server";
 import {
   isEmailVerifiedInDb,
   issueAndSendEmailVerification,
   resetEmailVerificationMemoryForTests,
   verifyEmailCodeOrToken,
-} from "@/lib/server/email-verification.server";
+} from "@/services/auth/server/email-verification.server";
 
 function startMockSmtpServer() {
   const receivedData: string[] = [];

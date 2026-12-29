@@ -7,13 +7,13 @@ import {
   isBenignTelemetryNoise,
   resetDiscordPipelineStateForTests,
   sanitizeTelemetryFields,
-} from "@/lib/server/discord-webhook.server";
+} from "@/services/platform/server/discord-webhook.server";
 import {
   clearInfraServerStoreForTests,
   inferOsKeyFromTemplateName,
   matchTemplateVmidForOs,
   type ProxmoxTemplateSummary,
-} from "@/lib/server/proxmox.server";
+} from "@/services/infra/server/proxmox.server";
 import { enrichEggCatalogWithLivePanel, type EggCatalogPayload } from "@/routes/api/game/eggs-catalog";
 
 describe("SparrowX Discord Diagnostic Pipeline, Proxmox Cloud-Init Templates & Pterodactyl Catalog Sync", () => {

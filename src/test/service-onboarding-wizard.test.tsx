@@ -1,7 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { ServiceOnboardingWizard } from "@/components/ServiceOnboardingWizard";
+import { ServiceOnboardingWizard } from "@/services/platform/components/ServiceOnboardingWizard";
 
 describe("ServiceOnboardingWizard Contextual Setup Flow", () => {
   it("renders Step 1 with four isolated asset categories", () => {

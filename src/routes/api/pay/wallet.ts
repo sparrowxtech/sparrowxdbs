@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/pay/wallet")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`pay-wallet-get:${ip}`, 60, 60_000);
           if (!rate.allowed) {
@@ -15,10 +15,10 @@ export const Route = createFileRoute("/api/pay/wallet")({
             );
           }
 
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
           const claims = await readMasterSsoFromRequest(request);
           const { SPARROWX_COIN_BONUS_TIERS, getUnifiedWalletForEmail } = await import(
-            "@/lib/server/sparrowx-wallet.server"
+            "@/services/billing/server/sparrowx-wallet.server"
           );
 
           if (!claims?.email) {
@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api/pay/wallet")({
 
       POST: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`pay-wallet-post:${ip}`, 20, 60_000);
           if (!rate.allowed) {
@@ -74,7 +74,7 @@ export const Route = createFileRoute("/api/pay/wallet")({
             );
           }
 
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
           const claims = await readMasterSsoFromRequest(request);
           if (!claims?.email) {
             return Response.json(
@@ -92,7 +92,7 @@ export const Route = createFileRoute("/api/pay/wallet")({
             );
           }
 
-          const { payOrderWithSparrowxCoins } = await import("@/lib/server/sparrowx-pay.server");
+          const { payOrderWithSparrowxCoins } = await import("@/services/billing/server/sparrowx-pay.server");
           const res = await payOrderWithSparrowxCoins({
             orderId,
             callerEmail: claims.email,

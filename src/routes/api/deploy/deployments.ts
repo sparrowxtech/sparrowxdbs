@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/deploy/deployments")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { requireDeployActor } = await import("@/lib/server/deploy-auth.server");
+          const { requireDeployActor } = await import("@/services/deploy/server/deploy-auth.server");
           const auth = await requireDeployActor(request);
           if (!auth.authorized) {
             return Response.json(
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/deploy/deployments")({
               { status: 401, headers: { "Cache-Control": "no-store" } },
             );
           }
-          const { listGlobalDeploymentsForActor } = await import("@/lib/server/deploy-store.server");
+          const { listGlobalDeploymentsForActor } = await import("@/services/deploy/server/deploy-store.server");
           const deployments = await listGlobalDeploymentsForActor(auth.actor);
           return Response.json(
             { ok: true, deployments },

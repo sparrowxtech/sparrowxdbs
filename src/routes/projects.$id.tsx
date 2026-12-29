@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
+import { sanitizePublicUiError } from "@/services/platform/lib/sanitize-public-error";
 import {
   Activity,
   ArrowLeft,
@@ -30,19 +30,19 @@ import {
 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
-import { DeployAppShell } from "@/components/deploy/DeployAppShell";
-import { buildGithubLoginHref } from "@/components/GoogleSignInButton";
+import { DeployAppShell } from "@/services/deploy/components/DeployAppShell";
+import { buildGithubLoginHref } from "@/services/auth/components/GoogleSignInButton";
 import {
   formatRelativeTime,
   FrameworkIcon,
   StatusBadge,
   useDeploySession,
-} from "@/components/deploy/deploy-ui";
+} from "@/services/deploy/components/deploy-ui";
 import { useVisibilityAwareInterval } from "@/hooks/useVisibilityAwareInterval";
 
-import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
-import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
-import { buildNoIndexHead } from "@/lib/seo-profiles";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
+import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
 
 function BuildElapsedTicker({
   startRef,

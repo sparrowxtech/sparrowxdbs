@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/deploy/site")({
             return new Response("Missing or invalid slug", { status: 400 });
           }
           const file = rawFile.replace(/^\/+/, "");
-          const { getDeploySiteDir } = await import("@/lib/server/deploy.server");
+          const { getDeploySiteDir } = await import("@/services/deploy/server/deploy.server");
           const siteDir = path.resolve(getDeploySiteDir(slug));
           if (!fs.existsSync(siteDir)) {
             return new Response("Deployed site artifact not found", { status: 404 });

@@ -5,12 +5,12 @@ export const Route = createFileRoute("/api/client-protect/generate")({
     handlers: {
       POST: async ({ request }) => {
         const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
-        const { env } = await import("@/lib/server/config.server");
-        const { timingSafeEqual } = await import("@/lib/server/crypto.server");
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
-        const { createBoundClientVpsBundle } = await import("@/lib/server/client-protect.server");
+        const { env } = await import("@/services/platform/server/config.server");
+        const { timingSafeEqual } = await import("@/services/platform/server/crypto.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
+        const { createBoundClientVpsBundle } = await import("@/services/security/server/client-protect.server");
 
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`client-protect-gen:${ip}`, 20, 60_000);

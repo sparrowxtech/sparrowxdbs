@@ -2,7 +2,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EggCatalogSection } from "@/components/dashboard/EggCatalogSection";
+import { EggCatalogSection } from "@/services/game/components/EggCatalogSection";
 
 const MOCK_CATALOG = {
   ok: true,

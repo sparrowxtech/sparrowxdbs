@@ -6,7 +6,7 @@ import type {
   PaymenterServiceStatus,
   PaymenterTicketDepartment,
   PaymenterTicketStatus,
-} from "@/lib/server/paymenter-engine.server";
+} from "@/services/billing/server/paymenter-engine.server";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -90,8 +90,8 @@ const AdminActionSchema = z.discriminatedUnion("action", [
 ]);
 
 async function requireAdmin(request: Request) {
-  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
-  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
   const isAdminKey = hasValidAdminKey(request);
   const claims = await readMasterSsoFromRequest(request);
   if (!isAdminKey && !claims) {
@@ -121,7 +121,7 @@ export const Route = createFileRoute("/api/admin/members")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`admin-members-get:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -140,7 +140,7 @@ export const Route = createFileRoute("/api/admin/members")({
         const department = sp.get("department") || "all";
 
         try {
-          const eng = await import("@/lib/server/paymenter-engine.server");
+          const eng = await import("@/services/billing/server/paymenter-engine.server");
           const [members, services, invoices, tickets, gateways] = await Promise.all([
             eng.listAdminMembers(
               view === "members" || view === "overview" ? q : undefined,
@@ -184,7 +184,7 @@ export const Route = createFileRoute("/api/admin/members")({
       },
 
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`admin-members-post:${ip}`, 40, 60_000);
         if (!rate.allowed) {
@@ -211,7 +211,7 @@ export const Route = createFileRoute("/api/admin/members")({
         }
 
         try {
-          const eng = await import("@/lib/server/paymenter-engine.server");
+          const eng = await import("@/services/billing/server/paymenter-engine.server");
           const input = parsed.data;
 
           switch (input.action) {
@@ -222,13 +222,13 @@ export const Route = createFileRoute("/api/admin/members")({
                 adminNotes: input.adminNotes,
               });
               if (input.role) {
-                const { setUserAdminRoleInDb } = await import("@/lib/server/master-sso.server");
+                const { setUserAdminRoleInDb } = await import("@/services/auth/server/master-sso.server");
                 await setUserAdminRoleInDb({
                   email: input.email,
                   fullName: input.fullName ?? null,
                   makeAdmin: input.role === "admin",
                 }).catch(() => {});
-                const { syncPteroAdminRoleForEmail } = await import("@/lib/server/portal.server");
+                const { syncPteroAdminRoleForEmail } = await import("@/services/game/server/portal.server");
                 await syncPteroAdminRoleForEmail(input.email, {
                   forceAdmin: input.role === "admin",
                 }).catch(() => {});
@@ -261,7 +261,7 @@ export const Route = createFileRoute("/api/admin/members")({
                 }
                 // Mirror ban to PostgreSQL clients + Pterodactyl game servers
                 try {
-                  const sec = await import("@/lib/server/ptero-security-auditor.server");
+                  const sec = await import("@/services/game/server/ptero-security-auditor.server");
                   const banRes = await sec.banClientAccount({
                     email: input.email,
                     reason: input.reason || "Banned via Master Admin Console",
@@ -276,10 +276,10 @@ export const Route = createFileRoute("/api/admin/members")({
                 }
               } else if (input.status === "active" && previousProfile.status === "banned") {
                 try {
-                  const db = await import("@/lib/server/db.server");
+                  const db = await import("@/services/database/server/db.server");
                   const client = await db.findClientByEmail(input.email).catch(() => null);
                   if (client) {
-                    const sec = await import("@/lib/server/ptero-security-auditor.server");
+                    const sec = await import("@/services/game/server/ptero-security-auditor.server");
                     const unbanRes = await sec.unbanClientAccount({
                       clientId: client.id,
                       unsuspendServers: true,
@@ -298,7 +298,7 @@ export const Route = createFileRoute("/api/admin/members")({
                 notes.length > 0
                   ? notes.join(" ")
                   : `Member status updated to ${input.status}.`;
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: input.status === "active" ? "audit" : "security",
                 severity: input.status === "banned" ? "high" : input.status === "suspended" ? "medium" : "info",
@@ -319,7 +319,7 @@ export const Route = createFileRoute("/api/admin/members")({
             }
             case "adjust_member_coins": {
               const { adminAdjustUserCoinsByUidOrEmail } = await import(
-                "@/lib/server/sparrowx-wallet.server"
+                "@/services/billing/server/sparrowx-wallet.server"
               );
               const result = await adminAdjustUserCoinsByUidOrEmail({
                 email: input.email,
@@ -351,7 +351,7 @@ export const Route = createFileRoute("/api/admin/members")({
                   autoRenew: input.autoRenew,
                   actorEmail: auth.actorEmail,
                 });
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "audit",
                 severity: "info",
@@ -379,7 +379,7 @@ export const Route = createFileRoute("/api/admin/members")({
                   cancellationReason: input.cancellationReason,
                   actorEmail: auth.actorEmail,
                 });
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "audit",
                 severity: input.status === "terminated" ? "medium" : "info",
@@ -408,7 +408,7 @@ export const Route = createFileRoute("/api/admin/members")({
                   autoRenew: false,
                   actorEmail: auth.actorEmail,
                 });
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "audit",
                 severity: "medium",
@@ -436,7 +436,7 @@ export const Route = createFileRoute("/api/admin/members")({
                 dueDate,
                 items: [{ description: input.description, quantity: 1, unitPriceInr: input.amountInr }],
               });
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "audit",
                 severity: "info",
@@ -490,7 +490,7 @@ export const Route = createFileRoute("/api/admin/members")({
             }
             case "run_billing_cron": {
               const report = await eng.runBillingAutomationCycle();
-              const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+              const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
               emitServerTelemetry({
                 category: "audit",
                 severity: "info",
@@ -504,7 +504,7 @@ export const Route = createFileRoute("/api/admin/members")({
           }
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const raw = err instanceof Error ? err.message : "";
           const status = /not found/i.test(raw) ? 404 : 400;

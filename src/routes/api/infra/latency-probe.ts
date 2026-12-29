@@ -3,7 +3,7 @@ import {
   SPARROWX_PRIMARY_REGIONS,
   estimateFiberLatency,
   type ClientGeoLocation,
-} from "@/lib/latency-probe";
+} from "@/services/infra/lib/latency-probe";
 
 function buildProbeCorsHeaders(request: Request): Record<string, string> {
   const origin = (request.headers.get("origin") || "").trim();
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/api/infra/latency-probe")({
       },
       GET: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`latency-probe:${ip}`, 60, 60_000);
           if (!rate.allowed) {

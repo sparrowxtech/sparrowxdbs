@@ -5,7 +5,7 @@ import {
   buildUpdateRowSql,
   quotePgIdent,
   sanitizePgObjectName,
-} from "@/lib/studio-sql";
+} from "@/services/database/lib/studio-sql";
 
 async function resolveGatewayContext(
   request: Request,
@@ -21,7 +21,7 @@ async function resolveGatewayContext(
   | { ok: false; response: Response }
 > {
   const { authorizeDbRequest, checkDbRateLimit, extractClientIp } = await import(
-    "@/lib/server/db-auth.server"
+    "@/services/database/server/db-auth.server"
   );
   const ip = extractClientIp(request);
   const rate = checkDbRateLimit(`gw-v1:${ip}`, 120, 60_000);
@@ -40,7 +40,7 @@ async function resolveGatewayContext(
     request.headers.get("apikey") ||
     request.headers.get("authorization");
 
-  const { authenticateGatewayApiKey } = await import("@/lib/server/gateway-api.server");
+  const { authenticateGatewayApiKey } = await import("@/services/gateway/server/gateway-api.server");
   const keyMatch = await authenticateGatewayApiKey(rawKey);
   if (keyMatch) {
     if (!keyMatch.scopes.includes(requiredScope)) {
@@ -75,7 +75,7 @@ async function resolveGatewayContext(
   const url = new URL(request.url);
   let dbName = url.searchParams.get("dbName")?.trim() || "";
   if (!dbName) {
-    const { listProvisionedDatabases } = await import("@/lib/server/pg-provisioner.server");
+    const { listProvisionedDatabases } = await import("@/services/database/server/pg-provisioner.server");
     const summary = await listProvisionedDatabases({
       userEmail: auth.actorEmail,
       ...(auth.tenantId ? { tenantId: auth.tenantId } : {}),
@@ -109,7 +109,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
         const ctx = await resolveGatewayContext(request, "read");
         if (!ctx.ok) return ctx.response;
         const url = new URL(request.url);
-        const { executeTenantSqlQuery } = await import("@/lib/server/pg-provisioner.server");
+        const { executeTenantSqlQuery } = await import("@/services/database/server/pg-provisioner.server");
 
         try {
           if (url.searchParams.get("meta") === "tables") {
@@ -173,7 +173,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
           );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const status =
             err instanceof Error && "statusCode" in err
@@ -207,7 +207,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
         try {
           const table = sanitizePgObjectName(rawTable);
           const sql = buildInsertRowSql(table, body);
-          const { executeTenantSqlQuery } = await import("@/lib/server/pg-provisioner.server");
+          const { executeTenantSqlQuery } = await import("@/services/database/server/pg-provisioner.server");
           const res = await executeTenantSqlQuery(
             ctx.dbName,
             sql,
@@ -221,7 +221,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
           );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const status =
             err instanceof Error && "statusCode" in err
@@ -260,7 +260,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
         try {
           const table = sanitizePgObjectName(rawTable);
           const sql = buildUpdateRowSql(table, pkCol, pkVal, body);
-          const { executeTenantSqlQuery } = await import("@/lib/server/pg-provisioner.server");
+          const { executeTenantSqlQuery } = await import("@/services/database/server/pg-provisioner.server");
           const res = await executeTenantSqlQuery(
             ctx.dbName,
             sql,
@@ -274,7 +274,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
           );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const status =
             err instanceof Error && "statusCode" in err
@@ -309,7 +309,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
         try {
           const table = sanitizePgObjectName(rawTable);
           const sql = buildDeleteRowSql(table, pkCol, pkVal);
-          const { executeTenantSqlQuery } = await import("@/lib/server/pg-provisioner.server");
+          const { executeTenantSqlQuery } = await import("@/services/database/server/pg-provisioner.server");
           const res = await executeTenantSqlQuery(
             ctx.dbName,
             sql,
@@ -323,7 +323,7 @@ export const Route = createFileRoute("/api/gateway/v1")({
           );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const status =
             err instanceof Error && "statusCode" in err

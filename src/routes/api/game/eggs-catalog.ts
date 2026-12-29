@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createFileRoute } from "@tanstack/react-router";
-import type { LivePteroEggSummary } from "@/lib/server/ptero.server";
+import type { LivePteroEggSummary } from "@/services/game/server/ptero.server";
 
 export interface EggSectionSummary {
   id: "games" | "applications" | "generic";
@@ -185,7 +185,7 @@ export const Route = createFileRoute("/api/game/eggs-catalog")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`game-eggs-catalog:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -227,7 +227,7 @@ export const Route = createFileRoute("/api/game/eggs-catalog")({
         let liveEggs: LivePteroEggSummary[] = [];
         if (process.env.PTERO_APPLICATION_API_KEY?.trim()) {
           try {
-            const { listLiveEggsCached } = await import("@/lib/server/ptero.server");
+            const { listLiveEggsCached } = await import("@/services/game/server/ptero.server");
             liveEggs = await listLiveEggsCached();
           } catch {
             // Gracefully serve static catalog if Panel API is unreachable

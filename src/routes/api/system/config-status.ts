@@ -6,9 +6,9 @@ export const Route = createFileRoute("/api/system/config-status")({
       GET: async ({ request }) => {
         const [{ isActiveAdminClaims, readMasterSsoFromRequest }, { checkDbRateLimit, extractClientIp, hasValidAdminKey }, { getSystemConfigStatus }] =
           await Promise.all([
-            import("@/lib/server/master-sso.server"),
-            import("@/lib/server/db-auth.server"),
-            import("@/lib/server/system-config-status.server"),
+            import("@/services/auth/server/master-sso.server"),
+            import("@/services/database/server/db-auth.server"),
+            import("@/services/platform/server/system-config-status.server"),
           ]);
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`system-config-status:${ip}`, 40, 60_000);

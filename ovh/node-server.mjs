@@ -1,4 +1,6 @@
 import { createServer, request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { lookup as dnsLookup } from "node:dns/promises";
 import { createHash, createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, readFileSync } from "node:fs";
 import { readFile, stat, writeFile, mkdir, unlink, rename, readdir } from "node:fs/promises";
@@ -34,6 +36,10 @@ const POSTGREST_PORT = Number(process.env.POSTGREST_PORT || 3001);
 const PUBLIC_DIR = resolve(process.cwd(), ".output/public");
 const STORAGE_DIR = resolve(process.cwd(), "data/storage");
 const STORAGE_INDEX_FILE = resolve(STORAGE_DIR, "index.json");
+const TARGET_JOBS_FILE = resolve(STORAGE_DIR, "target-jobs.json");
+const MAX_CONCURRENT_TARGET_JOBS = 2;
+const TARGET_JOB_RETRY_DELAYS_MS = [5000, 15000, 30000, 60000, 120000];
+const MAX_TARGET_JOB_HISTORY = 100;
 const SAFE_STORAGE_ID_RE = /^[a-zA-Z0-9_-]{3,96}$/;
 const MAX_EPHEMERAL_DROPS = 500;
 const MAX_EPHEMERAL_TOTAL_BYTES = 256 * 1024 * 1024; // 256 MB total RAM budget against OOM DoS
@@ -339,6 +345,589 @@ async function saveStoredFiles(files) {
   await writeFile(tmp, JSON.stringify(files, null, 2), { encoding: "utf-8", mode: 0o600 });
   const { rename } = await import("node:fs/promises");
   await rename(tmp, STORAGE_INDEX_FILE);
+}
+
+// ============================================================================
+// BACKGROUND TARGET DELIVERY ENGINE (Server-side, survives tab close & restart)
+// ============================================================================
+let targetJobsQueueLock = Promise.resolve();
+function withTargetJobsLock(fn) {
+  const run = targetJobsQueueLock.then(fn, fn);
+  targetJobsQueueLock = run.catch(() => {});
+  return run;
+}
+
+const runningTargetJobs = new Map(); // jobId -> { abortController }
+
+async function getTargetJobs() {
+  try {
+    const raw = await readFile(TARGET_JOBS_FILE, "utf-8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveTargetJobs(jobs) {
+  const tmp = `${TARGET_JOBS_FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  await writeFile(tmp, JSON.stringify(jobs, null, 2), { encoding: "utf-8", mode: 0o600 });
+  await rename(tmp, TARGET_JOBS_FILE);
+}
+
+function isBlockedIpv4(ip) {
+  const parts = String(ip).split(".").map((p) => Number(p));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true; // 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a >= 224) return true; // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved
+  return false;
+}
+
+function isBlockedIpAddress(rawIp) {
+  const ip = String(rawIp || "").trim().toLowerCase();
+  if (!ip) return true;
+  if (ip.includes(".")) {
+    // Handle IPv4-mapped IPv6 like ::ffff:127.0.0.1
+    const v4Part = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v4Part)) return isBlockedIpv4(v4Part);
+  }
+  if (ip === "::1" || ip === "::" || ip === "0:0:0:0:0:0:0:1" || ip === "0:0:0:0:0:0:0:0") return true;
+  // IPv6 fc00::/7 (unique local) and fe80::/10 (link-local) and ff00::/8 (multicast)
+  if (/^(fc|fd|fe[89ab]|ff)[0-9a-f]{2}:/.test(ip) || /^fe[89ab][0-9a-f]?:/.test(ip)) return true;
+  // IPv4-mapped hex form ::ffff:7f00:1
+  const v4MappedHex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (v4MappedHex) {
+    const hi = parseInt(v4MappedHex[1], 16);
+    const lo = parseInt(v4MappedHex[2], 16);
+    return isBlockedIpv4(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
+  }
+  return false;
+}
+
+async function validateSafeTargetUrl(rawUrl) {
+  let urlObj;
+  try {
+    urlObj = new URL(String(rawUrl || "").trim());
+  } catch {
+    return { ok: false, error: "Invalid target URL format." };
+  }
+  if (urlObj.protocol !== "http:" && urlObj.protocol !== "https:") {
+    return { ok: false, error: "Only http:// and https:// target URLs are supported." };
+  }
+  const hostname = urlObj.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!hostname) {
+    return { ok: false, error: "Target URL must include a valid hostname." };
+  }
+  const blockedExact = new Set([
+    "localhost",
+    "sparrowx-postgres",
+    "sparrowx-postgrest",
+    "sparrowx-redis",
+    "postgres",
+    "postgrest",
+    "redis",
+    "metadata.google.internal",
+  ]);
+  if (
+    blockedExact.has(hostname) ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal") ||
+    hostname.endsWith(".localhost")
+  ) {
+    return { ok: false, error: "Private or internal target hosts are blocked for security." };
+  }
+  // Literal IP check
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(":")) {
+    if (isBlockedIpAddress(hostname)) {
+      return { ok: false, error: "Private, loopback, or link-local IP addresses are blocked." };
+    }
+    return { ok: true, url: urlObj, resolvedAddress: hostname };
+  }
+  try {
+    const records = await dnsLookup(hostname, { all: true, verbatim: true });
+    if (!records || records.length === 0) {
+      return { ok: false, error: "Target hostname could not be resolved." };
+    }
+    for (const rec of records) {
+      if (isBlockedIpAddress(rec.address)) {
+        return { ok: false, error: "Target hostname resolves to a blocked private/internal IP address." };
+      }
+    }
+    return { ok: true, url: urlObj, resolvedAddress: records[0].address, resolvedFamily: records[0].family };
+  } catch {
+    return { ok: false, error: "Failed to resolve target hostname via DNS." };
+  }
+}
+
+function sanitizeTargetJob(job) {
+  let targetHost = "";
+  try {
+    targetHost = new URL(job.targetUrl).host;
+  } catch {
+    targetHost = "";
+  }
+  return {
+    id: job.id,
+    fileId: job.fileId,
+    filename: job.filename,
+    fileSize: job.fileSize,
+    mode: job.mode,
+    targetHost,
+    label: job.label || "",
+    status: job.status,
+    bytesSent: job.bytesSent || 0,
+    totalBytes: job.totalBytes || job.fileSize || 0,
+    percent: job.percent || 0,
+    speedBps: job.speedBps || 0,
+    etaSec: job.etaSec || 0,
+    attempts: job.attempts || 0,
+    maxAttempts: job.maxAttempts || TARGET_JOB_RETRY_DELAYS_MS.length,
+    httpStatus: job.httpStatus ?? null,
+    error: job.error || null,
+    createdAt: job.createdAt,
+    startedAt: job.startedAt || null,
+    completedAt: job.completedAt || null,
+    updatedAt: job.updatedAt || job.createdAt,
+    hasAuthHeader: Boolean(job.authHeader),
+  };
+}
+
+async function updateTargetJobRecord(jobId, updater) {
+  let updatedJob = null;
+  await withTargetJobsLock(async () => {
+    const jobs = await getTargetJobs();
+    const idx = jobs.findIndex((j) => j.id === jobId);
+    if (idx === -1) return;
+    const next = updater(jobs[idx]);
+    if (!next) return;
+    next.updatedAt = new Date().toISOString();
+    jobs[idx] = next;
+    updatedJob = next;
+    await saveTargetJobs(jobs);
+  });
+  return updatedJob;
+}
+
+function trimTargetJobHistory(jobs) {
+  if (jobs.length <= MAX_TARGET_JOB_HISTORY) return jobs;
+  const active = jobs.filter((j) => j.status === "queued" || j.status === "running");
+  const finished = jobs
+    .filter((j) => j.status !== "queued" && j.status !== "running")
+    .slice(0, Math.max(0, MAX_TARGET_JOB_HISTORY - active.length));
+  return [...active, ...finished].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+}
+
+function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal) {
+  return new Promise((resolveAttempt, rejectAttempt) => {
+    const urlObj = validation.url;
+    const isHttps = urlObj.protocol === "https:";
+    const requester = isHttps ? httpsRequest : httpRequest;
+    const isWebhook = job.mode === "webhook_json";
+    const method = job.mode === "http_put" ? "PUT" : "POST";
+
+    let bodyBuffer = null;
+    const headers = {
+      "User-Agent": "SparrowX-Drop-TargetDelivery/1.0",
+    };
+    if (job.authHeader && String(job.authHeader).trim()) {
+      headers["Authorization"] = String(job.authHeader).trim();
+    }
+
+    if (isWebhook) {
+      const origin = `https://file.${SPARROWX_DOMAIN}`;
+      const payload = {
+        event: "sparrowx.file.delivered",
+        jobId: job.id,
+        fileId: fileRecord.id,
+        filename: fileRecord.name,
+        size: job.totalBytes,
+        type: fileRecord.type || "application/octet-stream",
+        sha256: fileRecord.sha256 || null,
+        downloadUrl: `${origin}/f/${fileRecord.id}`,
+        directDownloadUrl: `${origin}/api/storage/download/${fileRecord.id}`,
+        label: job.label || undefined,
+        deliveredAt: new Date().toISOString(),
+      };
+      bodyBuffer = Buffer.from(JSON.stringify(payload), "utf-8");
+      headers["Content-Type"] = "application/json";
+      headers["Content-Length"] = bodyBuffer.byteLength;
+    } else {
+      headers["Content-Type"] = fileRecord.type || "application/octet-stream";
+      headers["Content-Length"] = job.totalBytes;
+      headers["X-SparrowX-Filename"] = encodeURIComponent(String(fileRecord.name || "file"));
+      if (fileRecord.sha256) {
+        headers["X-SparrowX-SHA256"] = String(fileRecord.sha256);
+      }
+    }
+
+    let settled = false;
+    const safeReject = (err) => {
+      if (settled) return;
+      settled = true;
+      rejectAttempt(err);
+    };
+    const safeResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      resolveAttempt(val);
+    };
+
+    const req = requester(
+      {
+        protocol: urlObj.protocol,
+        hostname: urlObj.hostname,
+        port: urlObj.port ? Number(urlObj.port) : isHttps ? 443 : 80,
+        path: `${urlObj.pathname}${urlObj.search}`,
+        method,
+        headers,
+        timeout: 60_000,
+        // Pin lookup to pre-validated IP to prevent DNS rebinding SSRF
+        ...(validation.resolvedAddress
+          ? {
+              lookup: (_host, opts, cb) => {
+                const family = validation.resolvedFamily || (validation.resolvedAddress.includes(":") ? 6 : 4);
+                if (opts && opts.all) {
+                  cb(null, [{ address: validation.resolvedAddress, family }]);
+                } else {
+                  cb(null, validation.resolvedAddress, family);
+                }
+              },
+            }
+          : {}),
+      },
+      (resp) => {
+        const statusCode = resp.statusCode || 0;
+        const errChunks = [];
+        resp.on("data", (c) => {
+          if (errChunks.length < 4) errChunks.push(c);
+        });
+        resp.on("end", () => {
+          if (statusCode >= 200 && statusCode < 300) {
+            safeResolve({ statusCode });
+          } else {
+            const snippet = Buffer.concat(errChunks).toString("utf-8").slice(0, 180).replace(/\s+/g, " ").trim();
+            const err = new Error(
+              `Target returned HTTP ${statusCode}${snippet ? `: ${snippet}` : ""}`,
+            );
+            err.httpStatus = statusCode;
+            err.retryable = statusCode >= 500 || statusCode === 408 || statusCode === 429;
+            safeReject(err);
+          }
+        });
+        resp.on("error", safeReject);
+      },
+    );
+
+    const onAbort = () => {
+      const abortErr = new Error("Job cancelled by user");
+      abortErr.cancelled = true;
+      req.destroy(abortErr);
+      safeReject(abortErr);
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    req.on("timeout", () => {
+      const tErr = new Error("Connection to target timed out");
+      tErr.retryable = true;
+      req.destroy(tErr);
+    });
+    req.on("error", (err) => {
+      signal.removeEventListener("abort", onAbort);
+      if (!err.cancelled && err.retryable === undefined) err.retryable = true;
+      safeReject(err);
+    });
+    req.on("close", () => {
+      signal.removeEventListener("abort", onAbort);
+    });
+
+    if (isWebhook) {
+      req.end(bodyBuffer);
+      return;
+    }
+
+    // Stream file from NVMe through Smart Mode throttle + live progress meter
+    const startedAtMs = Date.now();
+    let bytesSent = 0;
+    let lastSampleMs = startedAtMs;
+    let lastSampleBytes = 0;
+    let smoothedBps = 0;
+    let lastPersistMs = startedAtMs;
+
+    const progressMeter = new Transform({
+      transform(chunk, _encoding, callback) {
+        bytesSent += chunk.byteLength;
+        const now = Date.now();
+        const dtSec = (now - lastSampleMs) / 1000;
+        if (dtSec >= 0.8) {
+          const instBps = (bytesSent - lastSampleBytes) / dtSec;
+          smoothedBps = smoothedBps === 0 ? instBps : smoothedBps * 0.6 + instBps * 0.4;
+          lastSampleMs = now;
+          lastSampleBytes = bytesSent;
+          const total = Math.max(1, job.totalBytes);
+          const percent = Math.min(99, Math.round((bytesSent / total) * 100));
+          const remaining = Math.max(0, job.totalBytes - bytesSent);
+          const etaSec = smoothedBps > 0 ? Math.ceil(remaining / smoothedBps) : 0;
+          if (now - lastPersistMs >= 1800) {
+            lastPersistMs = now;
+            void updateTargetJobRecord(job.id, (cur) => ({
+              ...cur,
+              bytesSent,
+              percent,
+              speedBps: Math.round(smoothedBps),
+              etaSec,
+            }));
+          }
+        }
+        callback(null, chunk);
+      },
+    });
+
+    const rs = createReadStream(filePath);
+    const throttle = createSmartThrottleStream("download");
+    const cleanupStreams = () => {
+      rs.destroy();
+      throttle.destroy();
+      progressMeter.destroy();
+    };
+    signal.addEventListener("abort", cleanupStreams, { once: true });
+    rs.on("error", (err) => {
+      req.destroy(err);
+      safeReject(err);
+    });
+    throttle.on("error", (err) => {
+      req.destroy(err);
+      safeReject(err);
+    });
+    progressMeter.on("error", (err) => {
+      req.destroy(err);
+      safeReject(err);
+    });
+    rs.pipe(throttle).pipe(progressMeter).pipe(req);
+  });
+}
+
+async function runTargetJob(jobId) {
+  const abortController = new AbortController();
+  runningTargetJobs.set(jobId, { abortController });
+  let downloadCounted = false;
+
+  try {
+    const jobs = await getTargetJobs();
+    const initialJob = jobs.find((j) => j.id === jobId);
+    if (!initialJob || initialJob.status === "cancelled" || initialJob.status === "completed") {
+      return;
+    }
+
+    const files = await getStoredFiles();
+    const fileRecord = files.find((f) => f.id === initialJob.fileId);
+    const filePath = fileRecord ? resolveSafeStoragePath(fileRecord.id) : null;
+    if (!fileRecord || !filePath) {
+      await updateTargetJobRecord(jobId, (cur) => ({
+        ...cur,
+        status: "failed",
+        error: "Source file was deleted or is no longer available on disk.",
+        speedBps: 0,
+        etaSec: 0,
+      }));
+      return;
+    }
+
+    let fileSize = 0;
+    try {
+      const info = await stat(filePath);
+      fileSize = info.size;
+    } catch {
+      await updateTargetJobRecord(jobId, (cur) => ({
+        ...cur,
+        status: "failed",
+        error: "Source file missing from NVMe storage.",
+        speedBps: 0,
+        etaSec: 0,
+      }));
+      return;
+    }
+
+    await updateTargetJobRecord(jobId, (cur) => ({
+      ...cur,
+      status: "running",
+      totalBytes: fileSize,
+      fileSize,
+      startedAt: cur.startedAt || new Date().toISOString(),
+      error: null,
+    }));
+
+    if (initialJob.mode !== "webhook_json") {
+      smartTransferState.activeDownloads += 1;
+      downloadCounted = true;
+    }
+
+    const maxAttempts = initialJob.maxAttempts || TARGET_JOB_RETRY_DELAYS_MS.length;
+    for (let attempt = (initialJob.attempts || 0) + 1; attempt <= maxAttempts; attempt += 1) {
+      if (abortController.signal.aborted) {
+        await updateTargetJobRecord(jobId, (cur) => ({
+          ...cur,
+          status: "cancelled",
+          authHeader: "",
+          speedBps: 0,
+          etaSec: 0,
+        }));
+        return;
+      }
+
+      const validation = await validateSafeTargetUrl(initialJob.targetUrl);
+      if (!validation.ok) {
+        await updateTargetJobRecord(jobId, (cur) => ({
+          ...cur,
+          status: "failed",
+          attempts: attempt,
+          error: validation.error,
+          speedBps: 0,
+          etaSec: 0,
+        }));
+        return;
+      }
+
+      const currentJobState = await updateTargetJobRecord(jobId, (cur) => ({
+        ...cur,
+        status: "running",
+        attempts: attempt,
+        bytesSent: 0,
+        percent: 0,
+        totalBytes: fileSize,
+        error: null,
+      }));
+      if (!currentJobState || currentJobState.status === "cancelled") return;
+
+      try {
+        const res = await sendTargetHttpAttempt(
+          currentJobState,
+          fileRecord,
+          filePath,
+          validation,
+          abortController.signal,
+        );
+        await updateTargetJobRecord(jobId, (cur) => ({
+          ...cur,
+          status: "completed",
+          httpStatus: res.statusCode,
+          bytesSent: cur.mode === "webhook_json" ? cur.totalBytes : fileSize,
+          percent: 100,
+          speedBps: 0,
+          etaSec: 0,
+          error: null,
+          authHeader: "", // Clear sensitive auth header once delivered
+          completedAt: new Date().toISOString(),
+        }));
+        return;
+      } catch (err) {
+        if (abortController.signal.aborted || err?.cancelled) {
+          await updateTargetJobRecord(jobId, (cur) => ({
+            ...cur,
+            status: "cancelled",
+            authHeader: "",
+            speedBps: 0,
+            etaSec: 0,
+          }));
+          return;
+        }
+        const retryable = err?.retryable !== false;
+        const msg = err instanceof Error ? err.message : "Delivery failed.";
+        if (!retryable || attempt >= maxAttempts) {
+          await updateTargetJobRecord(jobId, (cur) => ({
+            ...cur,
+            status: "failed",
+            httpStatus: err?.httpStatus ?? null,
+            error: msg,
+            speedBps: 0,
+            etaSec: 0,
+          }));
+          return;
+        }
+        const waitMs = TARGET_JOB_RETRY_DELAYS_MS[Math.min(attempt - 1, TARGET_JOB_RETRY_DELAYS_MS.length - 1)];
+        await updateTargetJobRecord(jobId, (cur) => ({
+          ...cur,
+          httpStatus: err?.httpStatus ?? null,
+          error: `${msg} — retrying automatically in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/${maxAttempts})`,
+          speedBps: 0,
+          etaSec: 0,
+        }));
+        await new Promise((resolveWait) => {
+          const timer = setTimeout(resolveWait, waitMs);
+          abortController.signal.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(timer);
+              resolveWait();
+            },
+            { once: true },
+          );
+        });
+      }
+    }
+  } finally {
+    if (downloadCounted) {
+      smartTransferState.activeDownloads = Math.max(0, smartTransferState.activeDownloads - 1);
+    }
+    runningTargetJobs.delete(jobId);
+    setImmediate(() => {
+      void processTargetJobQueue();
+    });
+  }
+}
+
+async function processTargetJobQueue() {
+  if (runningTargetJobs.size >= MAX_CONCURRENT_TARGET_JOBS) return;
+  try {
+    const jobs = await getTargetJobs();
+    const queued = jobs
+      .filter((j) => j.status === "queued" && !runningTargetJobs.has(j.id))
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    for (const job of queued) {
+      if (runningTargetJobs.size >= MAX_CONCURRENT_TARGET_JOBS) break;
+      void runTargetJob(job.id);
+    }
+  } catch {
+    // Ignore transient disk read errors
+  }
+}
+
+async function recoverTargetJobsOnStartup() {
+  try {
+    await ensureStorageDir();
+    let changed = false;
+    await withTargetJobsLock(async () => {
+      const jobs = await getTargetJobs();
+      for (const job of jobs) {
+        if (job.status === "running") {
+          job.status = "queued";
+          job.bytesSent = 0;
+          job.percent = 0;
+          job.speedBps = 0;
+          job.etaSec = 0;
+          job.error = "Server restarted — resuming target delivery automatically.";
+          job.updatedAt = new Date().toISOString();
+          changed = true;
+        }
+      }
+      if (changed) {
+        await saveTargetJobs(jobs);
+      }
+    });
+    void processTargetJobQueue();
+  } catch {
+    // Non-fatal
+  }
 }
 
 // In-Memory Ephemeral Drop Store (15-min RAM Burn, Zero Disk)
@@ -1530,6 +2119,12 @@ const server = createServer(async (req, res) => {
           res.end(JSON.stringify({ error: "Chunk or storage quota limit exceeded" }));
           return;
         }
+        console.error("[SparrowX Chunk Upload]", err);
+        if (err?.code === "ENOSPC") {
+          res.writeHead(507, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Server disk is full (ENOSPC)" }));
+          return;
+        }
         res.writeHead(500, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Failed to write upload chunk" }));
         return;
@@ -1566,11 +2161,11 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: "Forbidden" }));
         return;
       }
-      pendingChunkUploads.delete(uploadId);
-      await removeChunkUploadMeta(uploadId);
       const fileId = `spx_f_${randomBytes(12).toString("hex")}`;
       const safePath = resolveSafeStoragePath(fileId);
       if (!safePath) {
+        pendingChunkUploads.delete(uploadId);
+        await removeChunkUploadMeta(uploadId);
         await unlink(session.tempPath).catch(() => {});
         res.writeHead(500, { "Content-Type": "application/json", ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Failed to finalize storage path" }));
@@ -1579,7 +2174,7 @@ const server = createServer(async (req, res) => {
       try {
         await rename(session.tempPath, safePath);
         const info = await stat(safePath);
-        const sha256 = session.hash ? session.hash.digest("hex") : await computeFileSha256(safePath);
+        const initialSha256 = session.hash ? session.hash.digest("hex") : null;
         const rawProto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim().toLowerCase();
         const proto = rawProto === "http" ? "http" : "https";
         const fileDomain = host.includes("file.") ? host : "file.sparrowx.net";
@@ -1589,7 +2184,7 @@ const server = createServer(async (req, res) => {
           name: session.filename,
           size: info.size,
           type: session.type,
-          sha256,
+          sha256: initialSha256,
           createdAt: new Date().toISOString(),
           downloads: 0,
           unlimitedDownloads: true,
@@ -1602,6 +2197,25 @@ const server = createServer(async (req, res) => {
           files.unshift(record);
           await saveStoredFiles(files);
         });
+        pendingChunkUploads.delete(uploadId);
+        await removeChunkUploadMeta(uploadId);
+        if (!initialSha256) {
+          // Compute SHA-256 asynchronously so huge files finalize in milliseconds without hitting proxy timeouts
+          void computeFileSha256(safePath)
+            .then((digest) =>
+              withStorageLock(async () => {
+                const latestFiles = await getStoredFiles();
+                const target = latestFiles.find((f) => f.id === fileId);
+                if (target) {
+                  target.sha256 = digest;
+                  await saveStoredFiles(latestFiles);
+                }
+              }),
+            )
+            .catch((hashErr) => {
+              console.error("[SparrowX Background SHA-256]", hashErr);
+            });
+        }
         res.writeHead(201, {
           "Content-Type": "application/json",
           "Cache-Control": "no-store",
@@ -1610,8 +2224,8 @@ const server = createServer(async (req, res) => {
         });
         res.end(JSON.stringify({ success: true, file: record }));
         return;
-      } catch {
-        await unlink(session.tempPath).catch(() => {});
+      } catch (err) {
+        console.error("[SparrowX Complete Upload]", err);
         res.writeHead(500, { "Content-Type": "application/json", ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Failed to finalize uploaded file" }));
         return;
@@ -1799,6 +2413,317 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: "Invalid file identifier" }));
         return;
       }
+    }
+
+    // =========================================================================
+    // BACKGROUND TARGET DELIVERY ROUTES (/api/storage/target-jobs)
+    // =========================================================================
+    // GET /api/storage/target-jobs
+    if (pathname === "/api/storage/target-jobs" && req.method === "GET") {
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const jobs = await getTargetJobs();
+      const visible =
+        isAdmin || claims?.role === "admin"
+          ? jobs
+          : jobs.filter((j) => j.ownerEmail && String(j.ownerEmail).toLowerCase() === claims.email);
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({ jobs: visible.map(sanitizeTargetJob) }));
+      return;
+    }
+
+    // POST /api/storage/target-jobs
+    if (pathname === "/api/storage/target-jobs" && req.method === "POST") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const clientIp = getEdgeClientIp(req);
+      const jobRate = checkEdgeRateLimit(`target-job:${clientIp}`, 20, 60_000);
+      if (!jobRate.allowed) {
+        res.writeHead(429, {
+          "Content-Type": "application/json",
+          "Retry-After": String(jobRate.retryAfterSec),
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({ error: `Rate limit exceeded. Retry in ${jobRate.retryAfterSec}s.` }));
+        return;
+      }
+      const chunks = [];
+      let totalBytes = 0;
+      for await (const chunk of req) {
+        const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        totalBytes += buf.byteLength;
+        if (totalBytes > 64 * 1024) {
+          res.writeHead(413, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Request body too large" }));
+          return;
+        }
+        chunks.push(buf);
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+      } catch {
+        res.writeHead(400, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Invalid JSON payload" }));
+        return;
+      }
+      const fileId = String(parsed.fileId || "").trim();
+      const targetUrl = String(parsed.targetUrl || "").trim();
+      const rawMode = String(parsed.mode || "http_put").trim();
+      const allowedModes = new Set(["http_put", "http_post", "webhook_json"]);
+      const mode = allowedModes.has(rawMode) ? rawMode : null;
+      const label = String(parsed.label || "").trim().slice(0, 100);
+      const authHeader = String(parsed.authHeader || "").trim().slice(0, 2048);
+
+      if (!fileId || !SAFE_STORAGE_ID_RE.test(fileId)) {
+        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Valid fileId is required." }));
+        return;
+      }
+      if (!mode) {
+        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Delivery mode must be http_put, http_post, or webhook_json." }));
+        return;
+      }
+      if (/[\r\n]/.test(authHeader)) {
+        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Invalid Authorization header." }));
+        return;
+      }
+
+      const files = await getStoredFiles();
+      const fileRecord = files.find((f) => f.id === fileId);
+      if (!fileRecord) {
+        res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Source file not found." }));
+        return;
+      }
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      const isOwner =
+        isAdmin ||
+        claims?.role === "admin" ||
+        (fileRecord.ownerEmail && String(fileRecord.ownerEmail).toLowerCase() === ownerKey);
+      if (!isOwner) {
+        res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Forbidden: cannot deliver another user's file." }));
+        return;
+      }
+
+      const validation = await validateSafeTargetUrl(targetUrl);
+      if (!validation.ok) {
+        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: validation.error }));
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const newJob = {
+        id: `spx_job_${randomBytes(8).toString("hex")}`,
+        ownerEmail: ownerKey,
+        fileId: fileRecord.id,
+        filename: String(fileRecord.name || "file").slice(0, 240),
+        fileSize: Number(fileRecord.size) || 0,
+        mode,
+        targetUrl: validation.url.toString(),
+        label,
+        authHeader,
+        status: "queued",
+        bytesSent: 0,
+        totalBytes: Number(fileRecord.size) || 0,
+        percent: 0,
+        speedBps: 0,
+        etaSec: 0,
+        attempts: 0,
+        maxAttempts: TARGET_JOB_RETRY_DELAYS_MS.length,
+        httpStatus: null,
+        error: null,
+        createdAt: nowIso,
+        startedAt: null,
+        completedAt: null,
+        updatedAt: nowIso,
+      };
+
+      await withTargetJobsLock(async () => {
+        const jobs = await getTargetJobs();
+        jobs.unshift(newJob);
+        await saveTargetJobs(trimTargetJobHistory(jobs));
+      });
+      void processTargetJobQueue();
+
+      res.writeHead(201, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({ success: true, job: sanitizeTargetJob(newJob) }));
+      return;
+    }
+
+    // POST /api/storage/target-jobs/:jobId/retry
+    const retryTargetJobMatch = pathname.match(/^\/api\/storage\/target-jobs\/(spx_job_[a-f0-9]+)\/retry$/);
+    if (retryTargetJobMatch && req.method === "POST") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const jobId = retryTargetJobMatch[1];
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      let outcome = "not_found";
+      let retriedJob = null;
+      await withTargetJobsLock(async () => {
+        const jobs = await getTargetJobs();
+        const idx = jobs.findIndex((j) => j.id === jobId);
+        if (idx === -1) return;
+        const job = jobs[idx];
+        const isOwner =
+          isAdmin ||
+          claims?.role === "admin" ||
+          (job.ownerEmail && String(job.ownerEmail).toLowerCase() === ownerKey);
+        if (!isOwner) {
+          outcome = "forbidden";
+          return;
+        }
+        if (job.status === "running" || job.status === "queued") {
+          outcome = "already_active";
+          retriedJob = job;
+          return;
+        }
+        job.status = "queued";
+        job.attempts = 0;
+        job.bytesSent = 0;
+        job.percent = 0;
+        job.speedBps = 0;
+        job.etaSec = 0;
+        job.httpStatus = null;
+        job.error = null;
+        job.completedAt = null;
+        job.updatedAt = new Date().toISOString();
+        jobs[idx] = job;
+        retriedJob = job;
+        outcome = "ok";
+        await saveTargetJobs(jobs);
+      });
+      if (outcome === "not_found") {
+        res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Target job not found." }));
+        return;
+      }
+      if (outcome === "forbidden") {
+        res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return;
+      }
+      if (outcome === "ok") {
+        void processTargetJobQueue();
+      }
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({ success: true, job: sanitizeTargetJob(retriedJob) }));
+      return;
+    }
+
+    // DELETE /api/storage/target-jobs/:jobId
+    const deleteTargetJobMatch = pathname.match(/^\/api\/storage\/target-jobs\/(spx_job_[a-f0-9]+)$/);
+    if (deleteTargetJobMatch && req.method === "DELETE") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const jobId = deleteTargetJobMatch[1];
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      let outcome = "not_found";
+      let wasRunning = false;
+      await withTargetJobsLock(async () => {
+        const jobs = await getTargetJobs();
+        const idx = jobs.findIndex((j) => j.id === jobId);
+        if (idx === -1) return;
+        const job = jobs[idx];
+        const isOwner =
+          isAdmin ||
+          claims?.role === "admin" ||
+          (job.ownerEmail && String(job.ownerEmail).toLowerCase() === ownerKey);
+        if (!isOwner) {
+          outcome = "forbidden";
+          return;
+        }
+        if (runningTargetJobs.has(jobId) || job.status === "running") {
+          wasRunning = true;
+          job.status = "cancelled";
+          job.authHeader = "";
+          job.speedBps = 0;
+          job.etaSec = 0;
+          job.updatedAt = new Date().toISOString();
+          jobs[idx] = job;
+          await saveTargetJobs(jobs);
+        } else {
+          jobs.splice(idx, 1);
+          await saveTargetJobs(jobs);
+        }
+        outcome = "ok";
+      });
+      if (outcome === "not_found") {
+        res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Target job not found." }));
+        return;
+      }
+      if (outcome === "forbidden") {
+        res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return;
+      }
+      if (wasRunning) {
+        const handle = runningTargetJobs.get(jobId);
+        handle?.abortController?.abort();
+      }
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({ success: true, cancelled: wasRunning }));
+      return;
     }
 
     const acceptsHtml = (req.headers.accept || "").includes("text/html");
@@ -2393,6 +3318,8 @@ server.listen(PORT, HOST, () => {
   console.log(
     `[SparrowX Sovereign Server] Listening on http://${HOST}:${PORT} (Self-Hosted OVH Mode)`,
   );
+  // Resume any interrupted background target delivery jobs from disk
+  void recoverTargetJobsOnStartup();
   // Security (C-01): Legacy static seed import is disabled by default so static hashes are never re-inserted on boot.
   if (process.env.SPARROWX_ENABLE_LEGACY_SEED_MIGRATION === "true") {
     migrateCloudSupabaseToLocal().catch(() => {});

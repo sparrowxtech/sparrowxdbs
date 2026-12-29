@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Activity, CheckCircle2, GitBranch, Rocket, Search, Terminal, XCircle } from "lucide-react";
-import { DeployAppShell } from "@/components/deploy/DeployAppShell";
+import { DeployAppShell } from "@/services/deploy/components/DeployAppShell";
 import {
   formatRelativeTime,
   FrameworkIcon,
   StatusBadge,
   useDeploySession,
-} from "@/components/deploy/deploy-ui";
-import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
-import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
-import { buildNoIndexHead } from "@/lib/seo-profiles";
+} from "@/services/deploy/components/deploy-ui";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
+import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
 
 export const Route = createFileRoute("/deployments")({
   head: () =>

@@ -1,28 +1,28 @@
 import React from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hashSecretPassword, verifyPasswordMatch } from "@/lib/password-digest";
-import { IAAS_ONLY_REVIEW_MODE } from "@/lib/compliance-mode";
-import { hashPasswordScrypt, verifyPasswordScrypt } from "@/lib/server/crypto.server";
+import { hashSecretPassword, verifyPasswordMatch } from "@/services/auth/lib/password-digest";
+import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
+import { hashPasswordScrypt, verifyPasswordScrypt } from "@/services/platform/server/crypto.server";
 import {
   buildDiscordTelemetryPayload,
   resolveDiscordChannel,
   resolveDiscordWebhookUrl,
   sanitizeTelemetryFields,
-} from "@/lib/server/discord-webhook.server";
+} from "@/services/platform/server/discord-webhook.server";
 import {
   clearEntitlementGrantsForTests,
   resolveEntitlementsForEmail,
   upsertEntitlementGrant,
-} from "@/lib/server/entitlements.server";
+} from "@/services/billing/server/entitlements.server";
 import {
   buildDiscordSupportUrl,
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
-} from "@/lib/whatsapp-support";
-import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
-import { invalidateEntitlementsCache, ServiceDemoGate } from "@/components/support/ServiceDemoGate";
-import { getClientActiveSubscription } from "@/lib/sparrowx-plans";
+} from "@/services/support/lib/whatsapp-support";
+import { SupportChannelButtons } from "@/services/support/components/SupportChannelButtons";
+import { invalidateEntitlementsCache, ServiceDemoGate } from "@/services/support/components/ServiceDemoGate";
+import { getClientActiveSubscription } from "@/services/billing/lib/sparrowx-plans";
 
 describe("SparrowX Security Hardening, Webhooks, Entitlements & Support Desk", () => {
   afterEach(() => {

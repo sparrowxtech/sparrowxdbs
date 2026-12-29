@@ -5,10 +5,10 @@ async function requireAdmin(request: Request): Promise<
   | { ok: false; response: Response }
 > {
   const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-    "@/lib/server/master-sso.server"
+    "@/services/auth/server/master-sso.server"
   );
   const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-    "@/lib/server/db-auth.server"
+    "@/services/database/server/db-auth.server"
   );
   const ip = extractClientIp(request);
   const rate = checkDbRateLimit(`infra-ip-pool:${ip}`, 30, 60_000);
@@ -46,12 +46,12 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
         const auth = await requireAdmin(request);
         if (!auth.ok) return auth.response;
         try {
-          const { getOvhIpPoolSummary } = await import("@/lib/server/ovh-ip-pool.server");
+          const { getOvhIpPoolSummary } = await import("@/services/infra/server/ovh-ip-pool.server");
           const { listProxmoxTemplates, listQueuedAwaitingIpServers } = await import(
-            "@/lib/server/proxmox.server"
+            "@/services/infra/server/proxmox.server"
           );
           const { getInfraMaintainerStatus } = await import(
-            "@/lib/server/infra-maintainer.server"
+            "@/services/infra/server/infra-maintainer.server"
           );
           const [summary, templates] = await Promise.all([
             getOvhIpPoolSummary(),
@@ -76,7 +76,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
         if (!auth.ok) return auth.response;
         try {
           const body = (await request.json()) as Record<string, unknown>;
-          const mod = await import("@/lib/server/ovh-ip-pool.server");
+          const mod = await import("@/services/infra/server/ovh-ip-pool.server");
 
           if (body.action === "set_priority") {
             const serverId = String(body.serverId || "").trim();
@@ -88,7 +88,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               );
             }
             const { setQueuedServerPriority, listQueuedAwaitingIpServers } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             const updated = setQueuedServerPriority(serverId, priority);
             if (!updated) {
@@ -111,10 +111,10 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
 
           if (body.action === "test_connections") {
             const { getProxmoxConnectionHealth, probeProxmoxClusterHealth } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             const { getInfraMaintainerStatus } = await import(
-              "@/lib/server/infra-maintainer.server"
+              "@/services/infra/server/infra-maintainer.server"
             );
             const [pveRes, ovhRes] = await Promise.all([
               probeProxmoxClusterHealth().catch((err) => ({
@@ -147,7 +147,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
 
           if (body.action === "maintainer_toggle") {
             const { pauseInfraMaintainer, resumeInfraMaintainer } = await import(
-              "@/lib/server/infra-maintainer.server"
+              "@/services/infra/server/infra-maintainer.server"
             );
             const maintainer =
               body.paused === true ? pauseInfraMaintainer() : resumeInfraMaintainer();
@@ -159,9 +159,9 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
 
           if (body.action === "admin_maintain") {
             const { runInfraMaintainerCycle } = await import(
-              "@/lib/server/infra-maintainer.server"
+              "@/services/infra/server/infra-maintainer.server"
             );
-            const { listQueuedAwaitingIpServers } = await import("@/lib/server/proxmox.server");
+            const { listQueuedAwaitingIpServers } = await import("@/services/infra/server/proxmox.server");
             const cycle = await runInfraMaintainerCycle({
               trigger: "manual",
               forceAdoptCrossRegion: true,
@@ -192,7 +192,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             let autoDeployTriggered = 0;
             let triggeredServerIds: string[] = [];
             const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             if (geoRes.updatedCount > 0) {
               const affectedRegions = Array.from(
@@ -238,7 +238,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               drainAwaitingIpServers,
               getProxmoxConfigStatus,
               listQueuedAwaitingIpServers,
-            } = await import("@/lib/server/proxmox.server");
+            } = await import("@/services/infra/server/proxmox.server");
             const cfg = getProxmoxConfigStatus();
             const regionFilter =
               typeof body.region === "string" && body.region.trim()
@@ -281,7 +281,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               return Response.json({ ok: false, error: "IP entry not found." }, { status: 404 });
             }
             const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             const drain = await drainAwaitingIpServers({ region: released.region });
             const summary = await mod.getOvhIpPoolSummary();
@@ -313,7 +313,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             let autoDeployTriggered = 0;
             let triggeredServerIds: string[] = [];
             const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             if (result.added.length > 0) {
               const affectedRegions = Array.from(
@@ -357,7 +357,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               );
             }
             const { listQueuedAwaitingIpServers, swapServerIp } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             const swapRes = await swapServerIp({
               serverId,
@@ -394,10 +394,59 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                 { status: 404, headers: { "Cache-Control": "no-store" } },
               );
             }
-            const { listQueuedAwaitingIpServers } = await import("@/lib/server/proxmox.server");
+            const { listQueuedAwaitingIpServers } = await import("@/services/infra/server/proxmox.server");
             const summary = await mod.getOvhIpPoolSummary();
             return Response.json(
               { ok: true, entry, queuedServers: listQueuedAwaitingIpServers(), ...summary },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          }
+
+          if (body.action === "tune_network") {
+            const {
+              drainAwaitingIpServers,
+              listQueuedAwaitingIpServers,
+              tuneFleetProxmoxNetwork,
+            } = await import("@/services/infra/server/proxmox.server");
+            const [ovhSync, tuneResult] = await Promise.all([
+              mod
+                .syncOvhApiAdditionalIps({
+                  region: "auto",
+                  adaptRegionByGeo: true,
+                  force: true,
+                })
+                .catch((err) => ({
+                  ok: false,
+                  configured: false,
+                  discoveredCount: 0,
+                  added: [],
+                  updated: [],
+                  geoAdaptedCount: 0,
+                  skipped: [],
+                  error: err instanceof Error ? err.message : "OVH API sync failed",
+                })),
+              tuneFleetProxmoxNetwork({ email: auth.email, isAdmin: true }),
+            ]);
+            const drain = await drainAwaitingIpServers({ includeFailed: true });
+            const summary = await mod.getOvhIpPoolSummary();
+            return Response.json(
+              {
+                ok: true,
+                ovhSync: {
+                  ok: ovhSync.ok,
+                  discoveredCount: ovhSync.discoveredCount,
+                  addedCount: ovhSync.added.length,
+                  updatedCount: ovhSync.updated.length,
+                  geoAdaptedCount: ovhSync.geoAdaptedCount,
+                  ...(ovhSync.endpointUsed ? { endpointUsed: ovhSync.endpointUsed } : {}),
+                  ...(ovhSync.error ? { error: ovhSync.error } : {}),
+                },
+                tuneResult,
+                autoDeployTriggered: drain.triggeredIds.length,
+                triggeredServerIds: drain.triggeredIds,
+                queuedServers: listQueuedAwaitingIpServers(),
+                ...summary,
+              },
               { headers: { "Cache-Control": "no-store" } },
             );
           }
@@ -415,7 +464,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
             let autoDeployTriggered = 0;
             let triggeredServerIds: string[] = [];
             const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             const changedEntries = [...syncRes.added, ...syncRes.updated];
             if (changedEntries.length > 0) {
@@ -481,7 +530,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
           }
 
           const { drainAwaitingIpServers, listQueuedAwaitingIpServers } = await import(
-            "@/lib/server/proxmox.server"
+            "@/services/infra/server/proxmox.server"
           );
           const drain = await drainAwaitingIpServers(
             added.entry?.region ? { region: added.entry.region } : undefined,
@@ -521,7 +570,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
           if (!id) {
             return Response.json({ ok: false, error: "Missing id query parameter." }, { status: 400 });
           }
-          const mod = await import("@/lib/server/ovh-ip-pool.server");
+          const mod = await import("@/services/infra/server/ovh-ip-pool.server");
           const res = await mod.deleteOvhTunnelIp(id);
           if (!res.ok) {
             return Response.json(
@@ -529,7 +578,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
               { status: 400, headers: { "Cache-Control": "no-store" } },
             );
           }
-          const { listQueuedAwaitingIpServers } = await import("@/lib/server/proxmox.server");
+          const { listQueuedAwaitingIpServers } = await import("@/services/infra/server/proxmox.server");
           const summary = await mod.getOvhIpPoolSummary();
           return Response.json(
             { ok: true, queuedServers: listQueuedAwaitingIpServers(), ...summary },

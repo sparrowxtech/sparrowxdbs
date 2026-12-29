@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 async function requireAdmin(request: Request) {
-  const { extractClientIp, hasValidAdminKey } = await import("@/lib/server/db-auth.server");
-  const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+  const { extractClientIp, hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
+  const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
   const ip = extractClientIp(request);
   const rate = await checkRedisRateLimit(`admin-ptero-sec:${ip}`, 30, 60_000);
   if (!rate.allowed) {
@@ -18,7 +18,7 @@ async function requireAdmin(request: Request) {
       ),
     };
   }
-  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
 
   const isAdminKey = hasValidAdminKey(request);
   const claims = await readMasterSsoFromRequest(request);
@@ -110,8 +110,8 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
         const auth = await requireAdmin(request);
         if (!auth.ok) return auth.response;
 
-        const sec = await import("@/lib/server/ptero-security-auditor.server");
-        const { integrations } = await import("@/lib/server/config.server");
+        const sec = await import("@/services/game/server/ptero-security-auditor.server");
+        const { integrations } = await import("@/services/platform/server/config.server");
         const [policy, logs, bannedClients, unbannedHistory] = await Promise.all([
           sec.getPteroSecurityPolicy(),
           sec.listPteroSecurityAuditLogs(120),
@@ -145,8 +145,8 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
           );
         }
 
-        const sec = await import("@/lib/server/ptero-security-auditor.server");
-        const ptero = await import("@/lib/server/ptero.server");
+        const sec = await import("@/services/game/server/ptero-security-auditor.server");
+        const ptero = await import("@/services/game/server/ptero.server");
         try {
           const d = parsed.data;
           if (d.action === "update_policy") {
@@ -186,7 +186,7 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
             const targetEmail =
               d.email || bannedClients.find((c) => c.id === res.clientId)?.email || null;
             if (targetEmail) {
-              const eng = await import("@/lib/server/paymenter-engine.server");
+              const eng = await import("@/services/billing/server/paymenter-engine.server");
               await eng.setMemberStatus(targetEmail, "banned", d.reason).catch(() => {});
             }
             return Response.json({ ...res, bannedClients, logs }, { headers: { "Cache-Control": "no-store" } });
@@ -205,7 +205,7 @@ export const Route = createFileRoute("/api/admin/ptero-security")({
             const unbannedEmail =
               unbannedHistory.find((u) => u.clientId === d.clientId)?.email || null;
             if (unbannedEmail) {
-              const eng = await import("@/lib/server/paymenter-engine.server");
+              const eng = await import("@/services/billing/server/paymenter-engine.server");
               await eng.setMemberStatus(unbannedEmail, "active").catch(() => {});
             }
             return Response.json(

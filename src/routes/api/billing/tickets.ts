@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/billing/tickets")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`billing-tickets-get:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -41,14 +41,14 @@ export const Route = createFileRoute("/api/billing/tickets")({
           );
         }
         const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
         const claims = await readMasterSsoFromRequest(request);
         if (!claims?.email) {
           return Response.json({ ok: false, error: "Authentication required." }, { status: 401, headers: NO_STORE });
         }
         try {
-          const eng = await import("@/lib/server/paymenter-engine.server");
+          const eng = await import("@/services/billing/server/paymenter-engine.server");
           const id = new URL(request.url).searchParams.get("id")?.trim();
           if (id) {
             const ticket = await eng.getTicketById(id);
@@ -69,7 +69,7 @@ export const Route = createFileRoute("/api/billing/tickets")({
       },
 
       POST: async ({ request }) => {
-        const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
+        const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`billing-tickets-post:${ip}`, 25, 60_000);
         if (!rate.allowed) {
@@ -79,7 +79,7 @@ export const Route = createFileRoute("/api/billing/tickets")({
           );
         }
         const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
         const claims = await readMasterSsoFromRequest(request);
         if (!claims?.email) {
@@ -101,7 +101,7 @@ export const Route = createFileRoute("/api/billing/tickets")({
         }
 
         try {
-          const eng = await import("@/lib/server/paymenter-engine.server");
+          const eng = await import("@/services/billing/server/paymenter-engine.server");
           const isAdmin = await isActiveAdminClaims(claims);
           const input = parsed.data;
           if (input.action === "create") {
@@ -114,7 +114,7 @@ export const Route = createFileRoute("/api/billing/tickets")({
               ...(input.serviceId ? { serviceId: input.serviceId } : {}),
               message: input.message,
             });
-            const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+            const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
             emitServerTelemetry({
               category: input.department === "abuse" ? "security" : "account",
               severity: input.priority === "urgent" || input.department === "abuse" ? "high" : "info",
@@ -148,7 +148,7 @@ export const Route = createFileRoute("/api/billing/tickets")({
           );
           return Response.json({ ok: true, ticket }, { headers: NO_STORE });
         } catch (err) {
-          const { sanitizePublicErrorMessage } = await import("@/lib/server/tenant-security.server");
+          const { sanitizePublicErrorMessage } = await import("@/services/security/server/tenant-security.server");
           const raw = err instanceof Error ? err.message : "";
           const status = /forbidden/i.test(raw) ? 403 : /not found/i.test(raw) ? 404 : 400;
           const msg = sanitizePublicErrorMessage(

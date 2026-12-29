@@ -6,10 +6,10 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
       POST: async ({ request }) => {
         try {
           const { isActiveAdminClaims, readMasterSsoFromRequest } = await import(
-            "@/lib/server/master-sso.server"
+            "@/services/auth/server/master-sso.server"
           );
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`infra-provision:${ip}`, 10, 60_000);
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
           const orderId = String(body.orderId || "").trim().toUpperCase();
 
           const { isInfraOrderProvisioned, provisionServerFromPaidOrder } = await import(
-            "@/lib/server/proxmox.server"
+            "@/services/infra/server/proxmox.server"
           );
 
           let boundPlanId = String(body.planId || "vps-starter");
@@ -69,8 +69,8 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
                 { status: 409, headers: { "Cache-Control": "no-store" } },
               );
             }
-            const { getSparrowxPayOrder } = await import("@/lib/server/sparrowx-pay.server");
-            const { getUpiOrder } = await import("@/lib/server/upi-payments.server");
+            const { getSparrowxPayOrder } = await import("@/services/billing/server/sparrowx-pay.server");
+            const { getUpiOrder } = await import("@/services/billing/server/upi-payments.server");
             const payOrder = getSparrowxPayOrder(orderId);
             const upiOrder = getUpiOrder(orderId);
             const verifiedOrder = payOrder?.status === "PAID" ? payOrder : upiOrder?.status === "PAID" ? upiOrder : null;
@@ -110,6 +110,10 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
             boundBandwidthQuotaTb = verifiedOrder.metadata?.bandwidthQuotaTb;
           }
 
+          const preferredIpId =
+            isAdmin && typeof body.preferredIpId === "string" && body.preferredIpId.trim()
+              ? body.preferredIpId.trim()
+              : undefined;
           const server = provisionServerFromPaidOrder({
             orderId: orderId || `SPX-${Date.now().toString(36).toUpperCase()}`,
             ownerEmail: boundOwnerEmail,
@@ -117,17 +121,18 @@ export const Route = createFileRoute("/api/infra/servers/provision")({
             planName: boundPlanName,
             category: boundCategory,
             hostname: String(body.hostname || "node-01.sparrowx.net"),
-            region: String(body.region || "sg-sin"),
+            region: String(body.region || "in-mum"),
             os: String(body.os || "Ubuntu 24.04 LTS"),
             ...(boundOsId ? { osId: boundOsId } : {}),
             ...(boundSshKey ? { sshPublicKey: boundSshKey } : {}),
+            ...(preferredIpId ? { preferredIpId } : {}),
             ...(boundCpuCores ? { cpuCores: boundCpuCores } : {}),
             ...(boundRamTotalGb ? { ramTotalGb: boundRamTotalGb } : {}),
             ...(boundDiskTotalGb ? { diskTotalGb: boundDiskTotalGb } : {}),
             ...(boundBandwidthQuotaTb ? { bandwidthQuotaTb: boundBandwidthQuotaTb } : {}),
             monthlyPriceInr: boundPriceInr,
           });
-          void import("@/lib/server/discord-webhook.server")
+          void import("@/services/platform/server/discord-webhook.server")
             .then(({ sendDiscordTelemetry }) =>
               sendDiscordTelemetry({
                 category: "deploy",

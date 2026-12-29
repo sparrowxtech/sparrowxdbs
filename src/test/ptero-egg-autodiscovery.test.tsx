@@ -2,12 +2,12 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EGG_RESOURCE_PROFILES } from "@/lib/egg-smart-plans";
+import { EGG_RESOURCE_PROFILES } from "@/services/game/lib/egg-smart-plans";
 
 const mockDeployPlan = vi.fn();
 const mockGetEggConfigDetails = vi.fn();
 
-vi.mock("@/lib/portal.functions", () => ({
+vi.mock("@/services/game/lib/portal.functions", () => ({
   deployPlan: (...args: unknown[]) => mockDeployPlan(...args),
   getEggConfigDetails: (...args: unknown[]) => mockGetEggConfigDetails(...args),
   getDashboard: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock("@/lib/portal.functions", () => ({
   getTransactions: vi.fn(),
 }));
 
-import { ServerDeployWizard } from "@/components/dashboard/ServerDeployWizard";
+import { ServerDeployWizard } from "@/services/game/components/ServerDeployWizard";
 import {
   PteroError,
   formatPteroError,
@@ -24,7 +24,7 @@ import {
   resolveDefaultEggForServiceLive,
   resolveDeployLocationIds,
   writeServerFile,
-} from "@/lib/server/ptero.server";
+} from "@/services/game/server/ptero.server";
 
 describe("Pterodactyl live egg/location auto-discovery & ServerDeployWizard inline errors", () => {
   const savedEnv: Record<string, string | undefined> = {};

@@ -2,8 +2,8 @@ import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SparrowxLoginPage } from "@/routes/login";
-import { DeployAppShell } from "@/components/deploy/DeployAppShell";
-import { resolveLoginServiceProfile } from "@/lib/login-service-profiles";
+import { DeployAppShell } from "@/services/deploy/components/DeployAppShell";
+import { resolveLoginServiceProfile } from "@/services/auth/lib/login-service-profiles";
 
 describe("Unified SparrowX Login Branding & Service Context", () => {
   beforeAll(() => {

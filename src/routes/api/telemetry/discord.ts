@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type {
   DiscordTelemetryCategory,
   DiscordTelemetrySeverity,
-} from "@/lib/server/discord-webhook.server";
+} from "@/services/platform/server/discord-webhook.server";
 
 const ALLOWED_CATEGORIES = new Set<DiscordTelemetryCategory>([
   "emergency",
@@ -28,13 +28,13 @@ export const Route = createFileRoute("/api/telemetry/discord")({
     handlers: {
       POST: async ({ request }) => {
         const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
         const { readMasterSsoFromRequest } = await import(
-          "@/lib/server/master-sso.server"
+          "@/services/auth/server/master-sso.server"
         );
         const { sendDiscordTelemetry } = await import(
-          "@/lib/server/discord-webhook.server"
+          "@/services/platform/server/discord-webhook.server"
         );
 
         const ip = extractClientIp(request);

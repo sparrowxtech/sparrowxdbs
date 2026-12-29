@@ -5,7 +5,7 @@ import {
   handleContactRequest,
   validateContactPayload,
   type ContactInquiryRecord,
-} from "@/lib/contact-inquiry";
+} from "@/services/support/lib/contact-inquiry";
 
 const valid = {
   name: "Alex Rivera",

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 async function requireAdmin(request: Request) {
   const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-    "@/lib/server/db-auth.server"
+    "@/services/database/server/db-auth.server"
   );
   const ip = extractClientIp(request);
   const rate = checkDbRateLimit(`admin-promos:${ip}`, 30, 60_000);
@@ -19,7 +19,7 @@ async function requireAdmin(request: Request) {
       ),
     };
   }
-  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
 
   const isAdminKey = hasValidAdminKey(request);
   const claims = await readMasterSsoFromRequest(request);
@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/admin/promos")({
         if (!auth.ok) return auth.response;
 
         const { listPromoCodes, listPromoRedemptions } = await import(
-          "@/lib/server/promo-codes.server"
+          "@/services/billing/server/promo-codes.server"
         );
         const [promos, redemptions] = await Promise.all([
           listPromoCodes(),
@@ -97,14 +97,14 @@ export const Route = createFileRoute("/api/admin/promos")({
           );
         }
 
-        const { listPromoCodes, upsertPromoCode } = await import("@/lib/server/promo-codes.server");
+        const { listPromoCodes, upsertPromoCode } = await import("@/services/billing/server/promo-codes.server");
         try {
           const promo = await upsertPromoCode({ ...parsed.data, createdBy: auth.actor });
           const promos = await listPromoCodes();
           return Response.json({ ok: true, promo, promos }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             { ok: false, error: sanitizePublicErrorMessage(err, "Failed to save promo code.") },
@@ -127,7 +127,7 @@ export const Route = createFileRoute("/api/admin/promos")({
         }
 
         const { listPromoCodes, togglePromoCodeActive } = await import(
-          "@/lib/server/promo-codes.server"
+          "@/services/billing/server/promo-codes.server"
         );
         try {
           const promo = await togglePromoCodeActive(parsed.data.code, parsed.data.active);
@@ -135,7 +135,7 @@ export const Route = createFileRoute("/api/admin/promos")({
           return Response.json({ ok: true, promo, promos }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             { ok: false, error: sanitizePublicErrorMessage(err, "Failed to update promo code.") },
@@ -157,14 +157,14 @@ export const Route = createFileRoute("/api/admin/promos")({
           );
         }
 
-        const { deletePromoCode, listPromoCodes } = await import("@/lib/server/promo-codes.server");
+        const { deletePromoCode, listPromoCodes } = await import("@/services/billing/server/promo-codes.server");
         try {
           await deletePromoCode(code);
           const promos = await listPromoCodes();
           return Response.json({ ok: true, promos }, { headers: { "Cache-Control": "no-store" } });
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             { ok: false, error: sanitizePublicErrorMessage(err, "Failed to delete promo code.") },

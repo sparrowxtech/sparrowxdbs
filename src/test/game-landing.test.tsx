@@ -2,12 +2,12 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildCardDestination, GameHostingShowcase } from "@/components/site/GameHostingShowcase";
-import { PlatformFeatures } from "@/components/site/PlatformFeatures";
+import { buildCardDestination, GameHostingShowcase } from "@/services/game/components/GameHostingShowcase";
+import { PlatformFeatures } from "@/services/platform/components/site/PlatformFeatures";
 
 const mockUseSessionSummary = vi.fn();
 
-vi.mock("@/components/site/Navbar", () => ({
+vi.mock("@/services/platform/components/site/Navbar", () => ({
   useSessionSummary: () => mockUseSessionSummary(),
   LOGIN_HREF: "/login?next=%2Fgame%2Fdashboard",
 }));

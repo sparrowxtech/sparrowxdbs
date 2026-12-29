@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { PayService, SparrowxPayOrder } from "@/lib/server/sparrowx-pay.server";
+import type { PayService, SparrowxPayOrder } from "@/services/billing/server/sparrowx-pay.server";
 
 function sanitizeOrderForCaller(
   order: SparrowxPayOrder,
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api/pay/order")({
       GET: async ({ request }) => {
         try {
           const { checkDbRateLimit, extractClientIp, hasValidAdminKey } = await import(
-            "@/lib/server/db-auth.server"
+            "@/services/database/server/db-auth.server"
           );
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`pay-order-get:${ip}`, 40, 60_000);
@@ -35,9 +35,9 @@ export const Route = createFileRoute("/api/pay/order")({
           }
 
           const url = new URL(request.url);
-          const mod = await import("@/lib/server/sparrowx-pay.server");
-          const { razorpayCredentials } = await import("@/lib/server/config.server");
-          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const mod = await import("@/services/billing/server/sparrowx-pay.server");
+          const { razorpayCredentials } = await import("@/services/platform/server/config.server");
+          const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
           const claims = await readMasterSsoFromRequest(request);
           const isAdmin = hasValidAdminKey(request) || (await isActiveAdminClaims(claims));
 
@@ -106,8 +106,8 @@ export const Route = createFileRoute("/api/pay/order")({
 
       POST: async ({ request }) => {
         try {
-          const { checkDbRateLimit, extractClientIp } = await import("@/lib/server/db-auth.server");
-          const { emitServerTelemetry } = await import("@/lib/server/discord-webhook.server");
+          const { checkDbRateLimit, extractClientIp } = await import("@/services/database/server/db-auth.server");
+          const { emitServerTelemetry } = await import("@/services/platform/server/discord-webhook.server");
           const ip = extractClientIp(request);
           const rate = checkDbRateLimit(`pay-order-post:${ip}`, 15, 60_000);
           if (!rate.allowed) {
@@ -118,8 +118,8 @@ export const Route = createFileRoute("/api/pay/order")({
           }
 
           const body = (await request.json()) as Record<string, unknown>;
-          const mod = await import("@/lib/server/sparrowx-pay.server");
-          const { readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+          const mod = await import("@/services/billing/server/sparrowx-pay.server");
+          const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
           const claims = await readMasterSsoFromRequest(request);
           if (!claims?.email) {
             return Response.json(
@@ -187,7 +187,7 @@ export const Route = createFileRoute("/api/pay/order")({
             typeof rawMeta.invoiceId === "string" ? rawMeta.invoiceId.trim().slice(0, 80) : "";
 
           if (requestedInvoiceId) {
-            const { getInvoiceById } = await import("@/lib/server/paymenter-engine.server");
+            const { getInvoiceById } = await import("@/services/billing/server/paymenter-engine.server");
             const invoice = await getInvoiceById(requestedInvoiceId);
             if (!invoice) {
               return Response.json(
@@ -228,7 +228,7 @@ export const Route = createFileRoute("/api/pay/order")({
               INFRA_OS_IMAGES,
               INFRA_PLANS,
               parsePlanHardwareSpecs,
-            } = await import("@/lib/infra-plans");
+            } = await import("@/services/infra/lib/infra-plans");
             const matchedPlan = INFRA_PLANS.find((p) => p.id === planId);
             if (!matchedPlan) {
               return Response.json(
@@ -250,7 +250,7 @@ export const Route = createFileRoute("/api/pay/order")({
               );
             }
             const { listProxmoxTemplates, matchTemplateVmidForOs } = await import(
-              "@/lib/server/proxmox.server"
+              "@/services/infra/server/proxmox.server"
             );
             const templates = await listProxmoxTemplates();
             if (!matchTemplateVmidForOs(templates, requestedOsId)) {
@@ -286,7 +286,7 @@ export const Route = createFileRoute("/api/pay/order")({
             const computed = computePlanPrice(matchedPlan, "INR", billingCycle, addonMonthlyUsd, addonMonthlyInr);
             amountInr = Math.max(matchedPlan.priceMonthlyInr, Math.round(computed.totalAmount));
           } else if (service === "db") {
-            const { SPARROWX_DB_PLANS } = await import("@/lib/sparrowx-db-plans");
+            const { SPARROWX_DB_PLANS } = await import("@/services/database/lib/sparrowx-db-plans");
             const matchedDb = Object.values(SPARROWX_DB_PLANS).find((p) => p.id === planId);
             if (!matchedDb || matchedDb.priceInrMonthly <= 0) {
               return Response.json(
@@ -298,7 +298,7 @@ export const Route = createFileRoute("/api/pay/order")({
             const multiplier = billingCycle === "annual" ? 12 * 0.8 : billingCycle === "quarterly" ? 3 * 0.85 : 1;
             amountInr = Math.max(matchedDb.priceInrMonthly, Math.round(matchedDb.priceInrMonthly * multiplier));
           } else if (service === "shield" || service === "netsec") {
-            const { SPARROWX_PLANS } = await import("@/lib/sparrowx-plans");
+            const { SPARROWX_PLANS } = await import("@/services/billing/lib/sparrowx-plans");
             const matchedShield = SPARROWX_PLANS.find((p) => p.id === planId);
             if (!matchedShield) {
               return Response.json(
@@ -436,7 +436,7 @@ export const Route = createFileRoute("/api/pay/order")({
           let finalOrder = order;
           if (order.method === "razorpay") {
             try {
-              const { createServiceOrder } = await import("@/lib/server/razorpay.server");
+              const { createServiceOrder } = await import("@/services/billing/server/razorpay.server");
               const rz = await createServiceOrder({
                 sparrowxOrderId: order.orderId,
                 amountInr: order.amountInr,
@@ -453,7 +453,7 @@ export const Route = createFileRoute("/api/pay/order")({
                 ) || { ...order, razorpayOrderId: rz.razorpayOrderId, razorpayKeyId: rz.keyId };
             } catch (rzErr) {
               const { sanitizePublicErrorMessage } = await import(
-                "@/lib/server/tenant-security.server"
+                "@/services/security/server/tenant-security.server"
               );
               const msg = sanitizePublicErrorMessage(
                 rzErr,
@@ -483,7 +483,7 @@ export const Route = createFileRoute("/api/pay/order")({
             },
           });
 
-          const { razorpayCredentials } = await import("@/lib/server/config.server");
+          const { razorpayCredentials } = await import("@/services/platform/server/config.server");
           const baseConfig = mod.getSparrowxPayPublicConfig();
           const rzCreds = razorpayCredentials();
           return Response.json(
@@ -503,7 +503,7 @@ export const Route = createFileRoute("/api/pay/order")({
           );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           const message = sanitizePublicErrorMessage(
             err,

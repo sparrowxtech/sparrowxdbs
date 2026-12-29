@@ -4,7 +4,7 @@ import {
   recordClientVpsHeartbeat,
   sanitizeClientUsername,
   sanitizePortsCsv,
-} from "@/lib/server/client-protect.server";
+} from "@/services/security/server/client-protect.server";
 
 describe("Client VPS Protection Bundle & Heartbeat Security Hardening", () => {
   it("sanitizes usernames and port lists against shell metacharacters", () => {
@@ -60,8 +60,8 @@ describe("Client VPS Protection Bundle & Heartbeat Security Hardening", () => {
     const {
       googleOAuthCredentials,
       resolveCanonicalGoogleRedirectUri,
-    } = await import("@/lib/server/config.server");
-    const { buildGoogleStateCookieHeader } = await import("@/lib/server/master-sso.server");
+    } = await import("@/services/platform/server/config.server");
+    const { buildGoogleStateCookieHeader } = await import("@/services/auth/server/master-sso.server");
 
     const creds = googleOAuthCredentials();
     expect(creds.clientId).toContain(".apps.googleusercontent.com");
@@ -93,7 +93,7 @@ describe("Client VPS Protection Bundle & Heartbeat Security Hardening", () => {
   it("resolves canonical GitHub OAuth callback URI across all subdomains and handles GitHub App login redirects", async () => {
     const {
       resolveCanonicalGithubRedirectUri,
-    } = await import("@/lib/server/config.server");
+    } = await import("@/services/platform/server/config.server");
     const { Route: GithubLoginRoute } = await import("@/routes/api/auth/github/login");
 
     const prevId = process.env.GITHUB_CLIENT_ID;

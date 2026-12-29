@@ -2,14 +2,14 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ServerConfigView, ServerView } from "@/lib/portal-types";
+import type { ServerConfigView, ServerView } from "@/services/game/lib/portal-types";
 
 const mockGetLiveServerConfig = vi.fn();
 const mockSaveLiveServerConfig = vi.fn();
 const mockReinstallLiveServer = vi.fn();
 const mockGetEggConfigDetails = vi.fn();
 
-vi.mock("@/lib/portal.functions", () => ({
+vi.mock("@/services/game/lib/portal.functions", () => ({
   getLiveServerConfig: (...args: unknown[]) => mockGetLiveServerConfig(...args),
   saveLiveServerConfig: (...args: unknown[]) => mockSaveLiveServerConfig(...args),
   reinstallLiveServer: (...args: unknown[]) => mockReinstallLiveServer(...args),
@@ -20,7 +20,7 @@ vi.mock("@/lib/portal.functions", () => ({
   getTransactions: vi.fn(),
 }));
 
-import { ServerConfigModal } from "@/components/dashboard/ServerConfigModal";
+import { ServerConfigModal } from "@/services/game/components/ServerConfigModal";
 
 const MOCK_SERVER: ServerView = {
   id: "42",

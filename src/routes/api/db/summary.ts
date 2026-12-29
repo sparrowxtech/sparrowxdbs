@@ -8,8 +8,8 @@ export const Route = createFileRoute("/api/db/summary")({
         const queryEmail = url.searchParams.get("email")?.trim().toLowerCase() || undefined;
         const queryTenant = url.searchParams.get("tenantId")?.trim() || undefined;
 
-        const { authorizeDbRequest, extractClientIp } = await import("@/lib/server/db-auth.server");
-        const { checkRedisRateLimit } = await import("@/lib/server/redis-rate-limit.server");
+        const { authorizeDbRequest, extractClientIp } = await import("@/services/database/server/db-auth.server");
+        const { checkRedisRateLimit } = await import("@/services/platform/server/redis-rate-limit.server");
         const ip = extractClientIp(request);
         const rate = await checkRedisRateLimit(`db-summary:${ip}`, 60, 60_000);
         if (!rate.allowed) {
@@ -88,7 +88,7 @@ export const Route = createFileRoute("/api/db/summary")({
 
         try {
           const { listProvisionedDatabases } = await import(
-            "@/lib/server/pg-provisioner.server"
+            "@/services/database/server/pg-provisioner.server"
           );
           const summary = await listProvisionedDatabases({
             isAdmin: Boolean(auth.isAdmin),

@@ -3,30 +3,30 @@ import {
   createMasterSsoToken,
   MASTER_SSO_COOKIE_NAME,
   sanitizeGoogleNextUrl,
-} from "@/lib/server/master-sso.server";
+} from "@/services/auth/server/master-sso.server";
 import {
   clearPayLedgerForTests,
   createSparrowxPayOrder,
   payOrderWithSparrowxCoins,
-} from "@/lib/server/sparrowx-pay.server";
-import { validateTenantSqlSafety } from "@/lib/server/pg-provisioner.server";
+} from "@/services/billing/server/sparrowx-pay.server";
+import { validateTenantSqlSafety } from "@/services/database/server/pg-provisioner.server";
 import {
   executeSocContainment,
   getTenantAuditLogs,
   getTenantFirewallRules,
-} from "@/lib/server/security-soc.server";
-import { analyzeGameDiagnosticSnapshot } from "@/lib/server/game-autofix.server";
+} from "@/services/security/server/security-soc.server";
+import { analyzeGameDiagnosticSnapshot } from "@/services/game/server/game-autofix.server";
 import {
   authenticateGatewayApiKey,
   clearGatewayKeysForTests,
   createGatewayApiKey,
   revokeGatewayApiKey,
-} from "@/lib/server/gateway-api.server";
+} from "@/services/gateway/server/gateway-api.server";
 import {
   buildCreateTableSql,
   buildEnableExtensionSql,
   buildRlsPolicySql,
-} from "@/lib/studio-sql";
+} from "@/services/database/lib/studio-sql";
 
 async function makeSsoCookie(email: string, role: "admin" | "client" = "client"): Promise<string> {
   const token = await createMasterSsoToken({
@@ -327,8 +327,8 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
   it("Server Sync: GitHub callback env fallback, Compose symlink project lock, Nginx hardening & Proxmox node resolution", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const { resolveCanonicalGithubRedirectUri } = await import("@/lib/server/config.server");
-    const { resolveRealProxmoxNode } = await import("@/lib/server/proxmox.server");
+    const { resolveCanonicalGithubRedirectUri } = await import("@/services/platform/server/config.server");
+    const { resolveRealProxmoxNode } = await import("@/services/infra/server/proxmox.server");
 
     const prevRedirect = process.env.GITHUB_REDIRECT_URI;
     const prevCallback = process.env.GITHUB_CALLBACK_URL;
@@ -381,7 +381,7 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
       clearSavedProxmoxCredentialsForTests,
       getProxmoxConfigStatus,
       saveVerifiedProxmoxCredentials,
-    } = await import("@/lib/server/proxmox.server");
+    } = await import("@/services/infra/server/proxmox.server");
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "spx-pve-creds-"));
     const prevDir = process.env.SPARROWX_DATA_DIR;
     process.env.SPARROWX_DATA_DIR = tmpDir;
@@ -421,7 +421,7 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     expect(deployRoute).toContain('pathname.startsWith("/deploy/")');
 
     const deployDash = fs.readFileSync(
-      path.resolve(process.cwd(), "src/components/SparrowxDeployDashboard.tsx"),
+      path.resolve(process.cwd(), "src/services/deploy/components/SparrowxDeployDashboard.tsx"),
       "utf8",
     );
     expect(deployDash).not.toContain("OVH Mumbai Edge");
@@ -433,7 +433,7 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     const path = await import("node:path");
 
     const loginLayout = fs.readFileSync(
-      path.resolve(process.cwd(), "src/components/auth/SparrowxLoginLayout.tsx"),
+      path.resolve(process.cwd(), "src/services/auth/components/SparrowxLoginLayout.tsx"),
       "utf8",
     );
     expect(loginLayout).not.toContain("One SparrowX SSO Account");
@@ -510,7 +510,7 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const os = await import("node:os");
-    const { getProjectTrafficAnalytics } = await import("@/lib/server/deploy-analytics.server");
+    const { getProjectTrafficAnalytics } = await import("@/services/deploy/server/deploy-analytics.server");
 
     // Clean zeroed analytics when no log exists yet (zero mock data)
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "spx-deploy-logs-"));

@@ -5,12 +5,12 @@ import {
   GlobalTrafficMeshGlobe,
   PRESET_ORIGINS,
   sanitizeDomainName,
-} from "../components/GlobalTrafficMeshGlobe";
+} from "@/services/security/components/GlobalTrafficMeshGlobe";
 import {
   fetchVerificationProofsFromBackend,
   type ClientTenant,
   type ProtectedService,
-} from "../lib/supabase";
+} from "@/services/database/lib/supabase";
 import {
   buildTenantDatabaseName,
   getTenantDatabaseConfig,
@@ -25,8 +25,8 @@ import {
   removeTenantDatabaseIp,
   probeTenantDatabaseIp,
   resetTenantApiCredentials,
-} from "../lib/tenant-database";
-import { DashboardSettingsAndConnector } from "../components/DashboardSettingsAndConnector";
+} from "@/services/database/lib/tenant-database";
+import { DashboardSettingsAndConnector } from "@/services/platform/components/DashboardSettingsAndConnector";
 
 beforeAll(() => {
   HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(null);

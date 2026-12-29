@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { normalizeFiveDigitUid } from "@/lib/user-uid";
+import { normalizeFiveDigitUid } from "@/services/auth/lib/user-uid";
 
 const AdminCoinMutationSchema = z.object({
   uid: z.string().trim().optional(),
@@ -11,8 +11,8 @@ const AdminCoinMutationSchema = z.object({
 });
 
 async function requireAdminSession(request: Request) {
-  const { hasValidAdminKey } = await import("@/lib/server/db-auth.server");
-  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/lib/server/master-sso.server");
+  const { hasValidAdminKey } = await import("@/services/database/server/db-auth.server");
+  const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
 
   const isAdminKey = hasValidAdminKey(request);
   const claims = await readMasterSsoFromRequest(request);
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/api/admin/coins")({
     handlers: {
       GET: async ({ request }) => {
         const { checkDbRateLimit, extractClientIp } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`admin-coins-get:${ip}`, 45, 60_000);
@@ -69,7 +69,7 @@ export const Route = createFileRoute("/api/admin/coins")({
         const url = new URL(request.url);
         const search = url.searchParams.get("q") || undefined;
 
-        const { adminListUsersWithCoins } = await import("@/lib/server/sparrowx-wallet.server");
+        const { adminListUsersWithCoins } = await import("@/services/billing/server/sparrowx-wallet.server");
         const users = await adminListUsersWithCoins(search);
 
         return Response.json(
@@ -85,7 +85,7 @@ export const Route = createFileRoute("/api/admin/coins")({
 
       POST: async ({ request }) => {
         const { checkDbRateLimit, extractClientIp } = await import(
-          "@/lib/server/db-auth.server"
+          "@/services/database/server/db-auth.server"
         );
         const ip = extractClientIp(request);
         const rate = checkDbRateLimit(`admin-coins-post:${ip}`, 30, 60_000);
@@ -133,9 +133,9 @@ export const Route = createFileRoute("/api/admin/coins")({
         }
 
         const { adminAdjustUserCoinsByUidOrEmail, adminListUsersWithCoins } = await import(
-          "@/lib/server/sparrowx-wallet.server"
+          "@/services/billing/server/sparrowx-wallet.server"
         );
-        const { sendDiscordTelemetry } = await import("@/lib/server/discord-webhook.server");
+        const { sendDiscordTelemetry } = await import("@/services/platform/server/discord-webhook.server");
 
         try {
           const result = await adminAdjustUserCoinsByUidOrEmail({
@@ -179,7 +179,7 @@ export const Route = createFileRoute("/api/admin/coins")({
           );
         } catch (err) {
           const { sanitizePublicErrorMessage } = await import(
-            "@/lib/server/tenant-security.server"
+            "@/services/security/server/tenant-security.server"
           );
           return Response.json(
             {

@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createMasterSsoToken, MASTER_SSO_COOKIE_NAME } from "@/lib/server/master-sso.server";
-import { extractClientIp } from "@/lib/server/db-auth.server";
+import { createMasterSsoToken, MASTER_SSO_COOKIE_NAME } from "@/services/auth/server/master-sso.server";
+import { extractClientIp } from "@/services/database/server/db-auth.server";
 import {
   clearInfraServerStoreForTests,
   provisionServerFromPaidOrder,
-} from "@/lib/server/proxmox.server";
+} from "@/services/infra/server/proxmox.server";
 
 async function makeSsoCookie(email: string, role: "admin" | "client" = "client"): Promise<string> {
   const token = await createMasterSsoToken({
@@ -39,7 +39,7 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
     const { Route: actionRoute } = await import("@/routes/api/infra/servers/action");
     const { Route: consoleRoute } = await import("@/routes/api/infra/servers/console");
 
-    const { upsertEntitlementGrant } = await import("@/lib/server/entitlements.server");
+    const { upsertEntitlementGrant } = await import("@/services/billing/server/entitlements.server");
     // Reset any persisted grant from prior test runs so the unentitled check is deterministic
     upsertEntitlementGrant({
       email: "attacker@other.in",
@@ -216,7 +216,7 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
 
     // 6. Hard-scan regression guards: no unverified unified-cookie auth bypass in portal.server.ts,
     //    no hardcoded Redis/NetSec secrets, PostgREST v12 PGRST_DB_SCHEMAS, Dockerfile drizzle+worker, /shield-check route
-    const portalSrv = read("src/lib/server/portal.server.ts");
+    const portalSrv = read("src/services/game/server/portal.server.ts");
     expect(portalSrv).not.toContain("UNIFIED_CLIENT_SESSION_COOKIE_NAME");
 
     const dockerfile = read("Dockerfile");
@@ -449,7 +449,7 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
   });
 
   it("rejects revoked or stale admin role claims on infra admin APIs", async () => {
-    const { setUserAdminRoleInDb } = await import("@/lib/server/master-sso.server");
+    const { setUserAdminRoleInDb } = await import("@/services/auth/server/master-sso.server");
     await setUserAdminRoleInDb({
       email: "revoked-admin-test@sparrowx.net",
       makeAdmin: false,
@@ -505,7 +505,7 @@ describe("Full-Platform Security Audit & Regression Guards", () => {
 
   it("generates high-entropy CSPRNG tenant API keys and client IDs", async () => {
     const { generateTenantApiClientId, generateTenantApiKey } = await import(
-      "@/lib/tenant-database"
+      "@/services/database/lib/tenant-database"
     );
     const key = generateTenantApiKey("acme1234");
     const cid = generateTenantApiClientId("acme1234");
