@@ -1,7 +1,7 @@
 import { createServer, request as httpRequest } from "node:http";
 import { createHash, createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, readFileSync } from "node:fs";
-import { readFile, stat, writeFile, mkdir, unlink, rename } from "node:fs/promises";
+import { readFile, stat, writeFile, mkdir, unlink, rename, readdir } from "node:fs/promises";
 import { Transform } from "node:stream";
 import { extname, join, resolve, sep } from "node:path";
 
@@ -40,7 +40,7 @@ const MAX_EPHEMERAL_TOTAL_BYTES = 256 * 1024 * 1024; // 256 MB total RAM budget 
 const MAX_EPHEMERAL_ITEM_BYTES = 25 * 1024 * 1024; // 25 MB per ephemeral RAM drop
 const MAX_STORAGE_FILE_BYTES = 100 * 1024 * 1024;
 const SMART_CHUNK_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB binary chunks for unlimited-size uploads (bypasses 150M proxy limit)
-const SMART_MODE_CONCURRENCY_THRESHOLD = 2; // <= 2 concurrent transfers = full speed; > 2 = Smart Mode fair-share pacing
+const SMART_MODE_CONCURRENCY_THRESHOLD = 1; // Single upload/download = 100% full speed; 2+ concurrent transfers = Smart Mode fair-share pacing
 const SMART_SERVER_BANDWIDTH_BPS = Math.max(
   10 * 1024 * 1024,
   (Number(process.env.SPARROWX_MAX_BANDWIDTH_MBPS) || 640) * 1024 * 1024 / 8,
@@ -1285,6 +1285,89 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: "Invalid init upload payload" }));
         return;
       }
+    }
+
+    //     GET /api/storage/upload/active (list unfinished uploads for this user straight from disk)
+    if (pathname === "/api/storage/upload/active" && req.method === "GET") {
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      const active = [];
+      try {
+        const entries = await readdir(STORAGE_DIR);
+        for (const name of entries) {
+          if (!name.startsWith(".upload_") || !name.endsWith(".json")) continue;
+          const uploadId = name.slice(".upload_".length, -".json".length);
+          if (!/^upl_[a-f0-9]+$/.test(uploadId)) continue;
+          const session = await loadChunkUploadSession(uploadId);
+          if (!session) continue;
+          if (!isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) continue;
+          if (session.receivedBytes < session.expectedSize) {
+            active.push({
+              uploadId: session.uploadId,
+              filename: session.filename,
+              expectedSize: session.expectedSize,
+              receivedBytes: session.receivedBytes,
+              chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+              updatedAt: session.updatedAt,
+            });
+          }
+        }
+        active.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      } catch {
+        // Storage dir missing or empty
+      }
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({ uploads: active }));
+      return;
+    }
+
+    //     DELETE /api/storage/upload/:uploadId (cleanly cancel an unfinished upload session)
+    const cancelUploadMatch = pathname.match(/^\/api\/storage\/upload\/(upl_[a-f0-9]+)$/);
+    if (cancelUploadMatch && req.method === "DELETE") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const uploadId = cancelUploadMatch[1];
+      const session = await loadChunkUploadSession(uploadId);
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      if (session && !isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return;
+      }
+      pendingChunkUploads.delete(uploadId);
+      await removeChunkUploadMeta(uploadId);
+      if (session?.tempPath) {
+        await unlink(session.tempPath).catch(() => {});
+      }
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({ success: true, cancelledId: uploadId }));
+      return;
     }
 
     //     GET /api/storage/upload/status/:uploadId (for accurate resume after refresh)

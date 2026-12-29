@@ -308,22 +308,66 @@ export function SparrowxDropEngine() {
   const persistentInputRef = useRef<HTMLInputElement | null>(null);
   const resumeInputRef = useRef<HTMLInputElement | null>(null);
   const originalTitleRef = useRef<string>("");
+  const pauseRequestedRef = useRef<boolean>(false);
+  const activeXhrRef = useRef<XMLHttpRequest | null>(null);
 
-  // Check on mount if a previous Vault upload was interrupted by refresh/reload
+  // Check on mount (and when signing in) for ANY unfinished upload on the server or in localStorage
+  // Survives tab close, browser restart, cache clear, and even switching devices!
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try {
-      const raw = sessionStorage.getItem("spx_active_vault_upload");
-      if (!raw) return;
-      const saved = JSON.parse(raw) as { uploadId?: string; filename?: string; size?: number };
-      if (!saved?.uploadId || !saved?.filename || !saved?.size) return;
-      void fetch(`/api/storage/upload/status/${encodeURIComponent(saved.uploadId)}`, {
-        credentials: "include",
-        cache: "no-store",
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data: { uploadId?: string; filename?: string; expectedSize?: number; receivedBytes?: number; chunkSizeBytes?: number } | null) => {
-          if (data?.uploadId && typeof data.receivedBytes === "number" && typeof data.expectedSize === "number" && data.receivedBytes < data.expectedSize) {
+    let cancelled = false;
+    const recoverActiveUpload = async () => {
+      try {
+        // 1. Prefer server-side truth: list unfinished uploads owned by this account straight from disk
+        const activeRes = await fetch("/api/storage/upload/active", {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (activeRes.ok) {
+          const payload = (await activeRes.json()) as {
+            uploads?: Array<{
+              uploadId: string;
+              filename: string;
+              expectedSize: number;
+              receivedBytes: number;
+              chunkSizeBytes: number;
+            }>;
+          };
+          const first = payload.uploads?.[0];
+          if (!cancelled && first && first.receivedBytes < first.expectedSize) {
+            setResumableUpload({
+              uploadId: first.uploadId,
+              filename: first.filename,
+              size: first.expectedSize,
+              receivedBytes: first.receivedBytes,
+              chunkSizeBytes: first.chunkSizeBytes || 8 * 1024 * 1024,
+            });
+            return;
+          }
+        }
+      } catch {
+        // Fall through to localStorage check
+      }
+
+      // 2. Fallback: check localStorage pointer against /api/storage/upload/status/:uploadId
+      try {
+        const raw = localStorage.getItem("spx_active_vault_upload");
+        if (!raw) return;
+        const saved = JSON.parse(raw) as { uploadId?: string; filename?: string; size?: number };
+        if (!saved?.uploadId || !saved?.filename || !saved?.size) return;
+        const r = await fetch(`/api/storage/upload/status/${encodeURIComponent(saved.uploadId)}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (r.ok) {
+          const data = (await r.json()) as {
+            uploadId?: string;
+            filename?: string;
+            expectedSize?: number;
+            receivedBytes?: number;
+            chunkSizeBytes?: number;
+          };
+          if (!cancelled && data?.uploadId && typeof data.receivedBytes === "number" && typeof data.expectedSize === "number" && data.receivedBytes < data.expectedSize) {
             setResumableUpload({
               uploadId: data.uploadId,
               filename: data.filename || saved.filename || "file",
@@ -332,14 +376,20 @@ export function SparrowxDropEngine() {
               chunkSizeBytes: data.chunkSizeBytes || 8 * 1024 * 1024,
             });
           } else {
-            sessionStorage.removeItem("spx_active_vault_upload");
+            localStorage.removeItem("spx_active_vault_upload");
           }
-        })
-        .catch(() => {});
-    } catch {
-      // ignore malformed sessionStorage
-    }
-  }, []);
+        } else if (r.status === 404) {
+          localStorage.removeItem("spx_active_vault_upload");
+        }
+      } catch {
+        // ignore malformed localStorage
+      }
+    };
+    void recoverActiveUpload();
+    return () => {
+      cancelled = true;
+    };
+  }, [isVaultAuthenticated]);
 
   // Warn before accidentally closing/refreshing tab while upload is running
   useEffect(() => {
@@ -412,21 +462,27 @@ export function SparrowxDropEngine() {
     return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   };
 
-  // Upload one binary chunk via XHR for real-time byte-level progress, accurate Mbps, and tab-background resilience
+  // Upload one binary chunk via XHR for real-time byte-level progress, timeout protection, accurate Mbps, and tab-background resilience
   const uploadChunkWithProgress = (
     url: string,
     blob: Blob,
     onBytesSent: (loadedInChunk: number) => void,
-  ): Promise<{ smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number } }> =>
+  ): Promise<{
+    receivedBytes?: number;
+    smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number };
+  }> =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      activeXhrRef.current = xhr;
       xhr.open("PUT", url, true);
       xhr.withCredentials = true;
+      xhr.timeout = 120_000; // 2 min per chunk so silently hung sockets never freeze forever
       xhr.setRequestHeader("Content-Type", "application/octet-stream");
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable) onBytesSent(ev.loaded);
       };
       xhr.onload = () => {
+        if (activeXhrRef.current === xhr) activeXhrRef.current = null;
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             resolve(JSON.parse(xhr.responseText || "{}"));
@@ -434,18 +490,39 @@ export function SparrowxDropEngine() {
             resolve({});
           }
         } else {
-          let errMsg = `Chunk upload failed (HTTP ${xhr.status}).`;
+          let errMsg = `HTTP ${xhr.status}`;
+          let serverReceived: number | undefined;
           try {
-            const parsed = JSON.parse(xhr.responseText || "{}") as { error?: string };
+            const parsed = JSON.parse(xhr.responseText || "{}") as { error?: string; receivedBytes?: number };
             if (parsed.error) errMsg = parsed.error;
+            if (typeof parsed.receivedBytes === "number") serverReceived = parsed.receivedBytes;
           } catch {
             // keep fallback
           }
-          reject(new Error(errMsg));
+          const err = new Error(errMsg) as Error & { status?: number; receivedBytes?: number };
+          err.status = xhr.status;
+          err.receivedBytes = serverReceived;
+          reject(err);
         }
       };
-      xhr.onerror = () => reject(new Error("Network connection dropped during chunk upload."));
-      xhr.onabort = () => reject(new Error("Upload was aborted."));
+      xhr.onerror = () => {
+        if (activeXhrRef.current === xhr) activeXhrRef.current = null;
+        const err = new Error("Network connection dropped") as Error & { status?: number };
+        err.status = 0;
+        reject(err);
+      };
+      xhr.ontimeout = () => {
+        if (activeXhrRef.current === xhr) activeXhrRef.current = null;
+        const err = new Error("Chunk request timed out") as Error & { status?: number };
+        err.status = 408;
+        reject(err);
+      };
+      xhr.onabort = () => {
+        if (activeXhrRef.current === xhr) activeXhrRef.current = null;
+        const err = new Error("UPLOAD_PAUSED") as Error & { status?: number };
+        err.status = -1;
+        reject(err);
+      };
       xhr.send(blob);
     });
 
@@ -546,13 +623,14 @@ export function SparrowxDropEngine() {
       }
 
       try {
-        sessionStorage.setItem(
+        localStorage.setItem(
           "spx_active_vault_upload",
           JSON.stringify({ uploadId, filename: rawFile.name, size: rawFile.size }),
         );
       } catch {
         // ignore storage errors
       }
+      pauseRequestedRef.current = false;
       setResumableUpload(null);
 
       // 3. Stream raw binary chunks directly to disk with rolling EWMA speed & ETA tracking
@@ -590,12 +668,28 @@ export function SparrowxDropEngine() {
         });
       };
 
-      const retryDelaysMs = [1000, 2000, 4000, 8000, 15000, 20000];
+      const maxAttempts = 20;
       let lastConfirmedOffset = offset;
       let hadError = false;
 
+      const waitForOnline = () =>
+        new Promise<void>((resolveOnline) => {
+          if (typeof navigator === "undefined" || navigator.onLine !== false) {
+            resolveOnline();
+            return;
+          }
+          const done = () => {
+            window.removeEventListener("online", done);
+            resolveOnline();
+          };
+          window.addEventListener("online", done);
+        });
+
       try {
         while (offset < rawFile.size || (rawFile.size === 0 && chunkIdx === 0)) {
+          if (pauseRequestedRef.current) {
+            throw new Error("UPLOAD_PAUSED");
+          }
           const end = Math.min(rawFile.size, offset + chunkSize);
           const blob = rawFile.slice(offset, end);
           const chunkUrl = `/api/storage/upload/chunk/${encodeURIComponent(uploadId)}?index=${chunkIdx}&offset=${offset}`;
@@ -603,8 +697,19 @@ export function SparrowxDropEngine() {
             receivedBytes?: number;
             smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number };
           } = {};
-          let lastErr: Error | null = null;
-          for (let attempt = 0; attempt < retryDelaysMs.length; attempt += 1) {
+          let lastErr: (Error & { status?: number; receivedBytes?: number }) | null = null;
+          for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+            if (pauseRequestedRef.current) {
+              throw new Error("UPLOAD_PAUSED");
+            }
+            if (typeof navigator !== "undefined" && navigator.onLine === false) {
+              setSmartUploadStatus({
+                mode: "smart_mode",
+                message: "Internet disconnected — paused safely, will auto-resume when back online...",
+              });
+              await waitForOnline();
+              if (pauseRequestedRef.current) throw new Error("UPLOAD_PAUSED");
+            }
             try {
               const baseOffset = offset;
               chunkData = await uploadChunkWithProgress(chunkUrl, blob, (loadedInChunk) => {
@@ -613,14 +718,32 @@ export function SparrowxDropEngine() {
               lastErr = null;
               break;
             } catch (err) {
-              lastErr = err instanceof Error ? err : new Error("Chunk upload failed.");
-              if (attempt < retryDelaysMs.length - 1) {
-                const waitSec = Math.round((retryDelaysMs[attempt] ?? 2000) / 1000);
+              const typedErr = err as Error & { status?: number; receivedBytes?: number };
+              if (pauseRequestedRef.current || typedErr.message === "UPLOAD_PAUSED") {
+                throw new Error("UPLOAD_PAUSED");
+              }
+              // Auto-sync immediately on HTTP 409 offset conflict
+              if (typedErr.status === 409 && typeof typedErr.receivedBytes === "number") {
+                chunkData = { receivedBytes: typedErr.receivedBytes };
+                lastErr = null;
+                break;
+              }
+              // Fatal non-retryable client errors (auth/quota/expired session)
+              if (typedErr.status === 401 || typedErr.status === 403 || typedErr.status === 404 || typedErr.status === 413 || typedErr.status === 507) {
+                throw typedErr;
+              }
+              lastErr = typedErr;
+              if (attempt < maxAttempts - 1) {
+                const baseDelayMs = Math.min(30_000, 1000 * Math.pow(1.6, attempt));
+                const jitterMs = Math.floor(Math.random() * 800);
+                const delayMs = Math.round(baseDelayMs + jitterMs);
+                const waitSec = Math.max(1, Math.round(delayMs / 1000));
                 setSmartUploadStatus({
                   mode: "smart_mode",
-                  message: `Connection hiccup (${lastErr.message}) — retrying chunk ${chunkIdx + 1} in ${waitSec}s (${attempt + 1}/${retryDelaysMs.length})...`,
+                  message: `Connection hiccup (${typedErr.message}) — auto-retrying chunk ${chunkIdx + 1} in ${waitSec}s (${attempt + 1}/${maxAttempts}). Progress is safe.`,
                 });
-                await new Promise((r) => setTimeout(r, retryDelaysMs[attempt] ?? 2000));
+                await new Promise((r) => setTimeout(r, delayMs));
+                if (pauseRequestedRef.current) throw new Error("UPLOAD_PAUSED");
                 // Check real server progress after a transient 502/network blip before resending
                 try {
                   const stRes = await fetch(`/api/storage/upload/status/${encodeURIComponent(uploadId)}`, {
@@ -643,9 +766,11 @@ export function SparrowxDropEngine() {
           }
           if (lastErr) throw lastErr;
 
-          offset = typeof chunkData.receivedBytes === "number" && chunkData.receivedBytes > end
-            ? chunkData.receivedBytes
-            : end;
+          if (typeof chunkData.receivedBytes === "number" && chunkData.receivedBytes !== end) {
+            offset = chunkData.receivedBytes;
+          } else {
+            offset = end;
+          }
           lastConfirmedOffset = offset;
           chunkIdx = Math.floor(offset / chunkSize);
           updateTelemetry(offset);
@@ -701,7 +826,7 @@ export function SparrowxDropEngine() {
         setPersistentFiles((prev) => [json.file!, ...prev]);
       }
       try {
-        sessionStorage.removeItem("spx_active_vault_upload");
+        localStorage.removeItem("spx_active_vault_upload");
       } catch {
         // ignore
       }
@@ -731,8 +856,13 @@ export function SparrowxDropEngine() {
       }, 600);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Upload paused due to a network error.";
-      setUploadError(`${msg} Click Resume to continue from where it stopped.`);
+      if (msg === "UPLOAD_PAUSED") {
+        setUploadError(null);
+      } else {
+        setUploadError(`${msg} Your progress is saved — click Resume to continue from where it stopped.`);
+      }
     } finally {
+      activeXhrRef.current = null;
       if (wakeLock?.release) {
         void wakeLock.release().catch(() => {});
       }
@@ -2032,16 +2162,23 @@ export function SparrowxDropEngine() {
                           <button
                             type="button"
                             onClick={() => {
+                              const toCancel = resumableUpload?.uploadId;
                               try {
-                                sessionStorage.removeItem("spx_active_vault_upload");
+                                localStorage.removeItem("spx_active_vault_upload");
                               } catch {
                                 // ignore
+                              }
+                              if (toCancel) {
+                                void fetch(`/api/storage/upload/${encodeURIComponent(toCancel)}`, {
+                                  method: "DELETE",
+                                  credentials: "include",
+                                }).catch(() => {});
                               }
                               setResumableUpload(null);
                             }}
                             className="h-7 px-2 rounded-md border border-amber-400/30 hover:bg-amber-500/20 text-amber-200 text-[11px] cursor-pointer"
                           >
-                            Dismiss
+                            Cancel
                           </button>
                         </div>
                       </div>
@@ -2064,9 +2201,21 @@ export function SparrowxDropEngine() {
                             </span>
                           )}
                         </div>
-                        <span className="block text-[10px] text-zinc-400">
-                          Safe to switch tabs — upload keeps running in this browser tab.
-                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-zinc-400">
+                            Safe to switch tabs — progress is saved on server after every chunk.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              pauseRequestedRef.current = true;
+                              activeXhrRef.current?.abort();
+                            }}
+                            className="h-6 px-2.5 rounded-md border border-white/[0.15] hover:bg-white/[0.08] text-[11px] text-zinc-200 font-medium cursor-pointer shrink-0"
+                          >
+                            Pause
+                          </button>
+                        </div>
                         {smartUploadStatus && (
                           <span
                             className={`inline-flex items-center gap-1.5 text-[11px] font-mono ${
