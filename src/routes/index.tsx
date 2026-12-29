@@ -13,6 +13,8 @@ import {
   registerGlobalDocsNavigator,
 } from "@/lib/feedback";
 import { SparrowxMasterLanding } from "@/components/SparrowxMasterLanding";
+import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/lib/dashboard-theme";
 import { SERVICE_MODULES } from "@/lib/service-modules";
@@ -2124,6 +2126,14 @@ function Dashboard() {
   if (!showAuthLogin) {
     // 1. If visiting db.sparrowx.net or ?db=1 -> Direct to Sovereign DB Studio
     if (isStudioDomainOrParam) {
+      if (isServiceTemporarilyDisabled("db")) {
+        return (
+          <>
+            <ServiceDisabledNotice service="db" />
+            <BackgroundEngineToaster />
+          </>
+        );
+      }
       return (
         <Suspense fallback={lazyEngineFallback}>
           <SovereignDatabaseStudio
@@ -2140,6 +2150,14 @@ function Dashboard() {
 
     // 2. If visiting api.sparrowx.net or ?api=1 -> Direct to REST API Gateway Portal & Documentation
     if (isApiDomainOrParam) {
+      if (isServiceTemporarilyDisabled("gateway")) {
+        return (
+          <>
+            <ServiceDisabledNotice service="gateway" />
+            <BackgroundEngineToaster />
+          </>
+        );
+      }
       return (
         <Suspense fallback={lazyEngineFallback}>
           <SparrowxApiGatewayPortal />
@@ -2169,6 +2187,14 @@ function Dashboard() {
       );
     }
     if (isDeployDomain) {
+      if (isServiceTemporarilyDisabled("deploy")) {
+        return (
+          <>
+            <ServiceDisabledNotice service="deploy" />
+            <BackgroundEngineToaster />
+          </>
+        );
+      }
       return (
         <Suspense fallback={lazyEngineFallback}>
           <SparrowxDeployDashboard />
@@ -2343,6 +2369,14 @@ function Dashboard() {
     activeNav === "Database Studio" ||
     activeNav === "SparrowX DB"
   ) {
+    if (isServiceTemporarilyDisabled("db")) {
+      return (
+        <>
+          <ServiceDisabledNotice service="db" homeHref="/" />
+          <BackgroundEngineToaster />
+        </>
+      );
+    }
     return (
       <Suspense fallback={lazyEngineFallback}>
         <SovereignDatabaseStudio

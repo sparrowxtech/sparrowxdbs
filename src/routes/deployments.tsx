@@ -8,6 +8,8 @@ import {
   StatusBadge,
   useDeploySession,
 } from "@/components/deploy/deploy-ui";
+import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
 import { buildNoIndexHead } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/deployments")({
@@ -36,6 +38,13 @@ interface GlobalDeploymentItem {
 }
 
 function GlobalDeploymentsPage() {
+  if (isServiceTemporarilyDisabled("deploy")) {
+    return <ServiceDisabledNotice service="deploy" />;
+  }
+  return <GlobalDeploymentsPageContent />;
+}
+
+function GlobalDeploymentsPageContent() {
   const { user, checking } = useDeploySession(true);
   const [deployments, setDeployments] = useState<GlobalDeploymentItem[]>([]);
   const [loading, setLoading] = useState(true);

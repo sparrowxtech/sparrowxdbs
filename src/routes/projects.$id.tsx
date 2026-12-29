@@ -40,6 +40,8 @@ import {
 } from "@/components/deploy/deploy-ui";
 import { useVisibilityAwareInterval } from "@/hooks/useVisibilityAwareInterval";
 
+import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
 import { buildNoIndexHead } from "@/lib/seo-profiles";
 
 function BuildElapsedTicker({
@@ -251,6 +253,13 @@ const BUILD_STAGES = [
 ] as const;
 
 function ProjectControlPlanePage() {
+  if (isServiceTemporarilyDisabled("deploy")) {
+    return <ServiceDisabledNotice service="deploy" />;
+  }
+  return <ProjectControlPlanePageContent />;
+}
+
+function ProjectControlPlanePageContent() {
   const { id } = Route.useParams();
   const { user, checking } = useDeploySession(true);
   const [tab, setTab] = useState<ControlTab>(() => {

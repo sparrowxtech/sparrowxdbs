@@ -4,6 +4,8 @@ import { Activity, Cpu, HardDrive, Network, Plus } from "lucide-react";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { StatusBadge, useDeploySession } from "@/components/deploy/deploy-ui";
 import { SparrowxCoinsMarketingBanner } from "@/components/SparrowxCoinVisuals";
+import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
 import { buildNoIndexHead } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/usage")({
@@ -56,6 +58,13 @@ interface UsageResponse {
 }
 
 function UsageAndQuotasPage() {
+  if (isServiceTemporarilyDisabled("deploy")) {
+    return <ServiceDisabledNotice service="deploy" />;
+  }
+  return <UsageAndQuotasPageContent />;
+}
+
+function UsageAndQuotasPageContent() {
   const { user, checking } = useDeploySession(true);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [loading, setLoading] = useState(true);

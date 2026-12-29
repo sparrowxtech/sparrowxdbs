@@ -3,6 +3,8 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { SparrowxDeployDashboard } from "@/components/SparrowxDeployDashboard";
 import { BackgroundEngineToaster } from "@/components/BackgroundEngineToaster";
 import { ServiceDemoGate } from "@/components/support/ServiceDemoGate";
+import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
 import { buildRouteHeadFromProfile, SEO_PROFILES } from "@/lib/seo-profiles";
 
 export const Route = createFileRoute("/deploy")({
@@ -22,6 +24,15 @@ function SparrowxDeployRoute() {
       );
     }
   }, []);
+
+  if (isServiceTemporarilyDisabled("deploy")) {
+    return (
+      <>
+        <ServiceDisabledNotice service="deploy" />
+        <BackgroundEngineToaster />
+      </>
+    );
+  }
 
   return (
     <>

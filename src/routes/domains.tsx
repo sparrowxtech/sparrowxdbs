@@ -14,6 +14,8 @@ import {
 import { toast } from "sonner";
 import { DeployAppShell } from "@/components/deploy/DeployAppShell";
 import { StatusBadge, useDeploySession } from "@/components/deploy/deploy-ui";
+import { ServiceDisabledNotice } from "@/components/support/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
 import { buildNoIndexHead } from "@/lib/seo-profiles";
 import { sanitizePublicUiError } from "@/lib/sanitize-public-error";
 
@@ -39,6 +41,13 @@ interface DomainRow {
 }
 
 function GlobalDomainsPage() {
+  if (isServiceTemporarilyDisabled("deploy")) {
+    return <ServiceDisabledNotice service="deploy" />;
+  }
+  return <GlobalDomainsPageContent />;
+}
+
+function GlobalDomainsPageContent() {
   const { user, checking } = useDeploySession(true);
   const [domains, setDomains] = useState<DomainRow[]>([]);
   const [cnameTarget, setCnameTarget] = useState("deploy.sparrowx.net");
