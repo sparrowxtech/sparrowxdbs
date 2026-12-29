@@ -252,19 +252,196 @@ async function computeFileSha256(filePath) {
   });
 }
 
-// Periodically clean up abandoned chunk uploads older than 24 hours
-setInterval(() => {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-  for (const [uploadId, session] of pendingChunkUploads.entries()) {
-    if (session.updatedAt < cutoff) {
-      pendingChunkUploads.delete(uploadId);
-      void removeChunkUploadMeta(uploadId);
-      if (session.tempPath) {
-        void unlink(session.tempPath).catch(() => {});
+// ============================================================================
+// AUTOMATIC STORAGE GARBAGE COLLECTOR (purges failed/abandoned/orphan files)
+// ============================================================================
+const ABANDONED_UPLOAD_TTL_MS = Math.max(
+  30 * 60 * 1000,
+  (Number(process.env.SPARROWX_UPLOAD_GC_HOURS) || 2) * 60 * 60 * 1000,
+); // Default: 2 hours of inactivity for paused/failed chunked uploads
+const ORPHAN_GARBAGE_GRACE_MS = 10 * 60 * 1000; // 10 min grace so in-flight writes are never touched
+let storageGcRunning = false;
+
+async function sweepStorageGarbage() {
+  if (storageGcRunning) {
+    return { skipped: true, deletedFiles: 0, freedBytes: 0 };
+  }
+  storageGcRunning = true;
+  let deletedFiles = 0;
+  let freedBytes = 0;
+  const now = Date.now();
+  const abandonedCutoff = now - ABANDONED_UPLOAD_TTL_MS;
+  const orphanCutoff = now - ORPHAN_GARBAGE_GRACE_MS;
+
+  const deleteFileCounted = async (fullPath, knownSize = null) => {
+    try {
+      const size = knownSize !== null ? knownSize : (await stat(fullPath)).size;
+      await unlink(fullPath);
+      deletedFiles += 1;
+      freedBytes += Number(size) || 0;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  try {
+    let entries;
+    try {
+      entries = await readdir(STORAGE_DIR);
+    } catch {
+      return { deletedFiles: 0, freedBytes: 0 };
+    }
+
+    const entrySet = new Set(entries);
+    const liveIds = new Set();
+    try {
+      const storedFiles = await getStoredFiles();
+      for (const rec of storedFiles) {
+        if (rec && typeof rec.id === "string") liveIds.add(rec.id);
+      }
+    } catch {
+      // Keep liveIds empty? Safer: skip orphan spx_f_* sweep if index.json failed to parse
+      liveIds.add("__INDEX_UNREADABLE__");
+    }
+    const indexReadable = !liveIds.has("__INDEX_UNREADABLE__");
+
+    // Protect any file currently being streamed by a background target job
+    const activeTargetFileIds = new Set();
+    if (runningTargetJobs.size > 0) {
+      try {
+        const jobs = await getTargetJobs();
+        for (const job of jobs) {
+          if (runningTargetJobs.has(job.id) && job.fileId) {
+            activeTargetFileIds.add(job.fileId);
+          }
+        }
+      } catch {
+        // Non-fatal
       }
     }
+
+    for (const name of entries) {
+      if (name === "index.json" || name === "target-jobs.json") continue;
+      const fullPath = resolve(STORAGE_DIR, name);
+
+      // 1. Metadata files for chunked uploads (.upload_upl_<hex>.json)
+      if (name.startsWith(".upload_") && name.endsWith(".json")) {
+        const uploadId = name.slice(".upload_".length, -".json".length);
+        const tmpName = `.tmp_${uploadId}`;
+        const tmpPath = resolve(STORAGE_DIR, tmpName);
+        const hasTmp = entrySet.has(tmpName);
+
+        let metaStat;
+        try {
+          metaStat = await stat(fullPath);
+        } catch {
+          continue;
+        }
+        let sessionUpdatedAt = metaStat.mtimeMs;
+        try {
+          const raw = await readFile(fullPath, "utf-8");
+          const meta = JSON.parse(raw);
+          if (meta && Number.isFinite(Number(meta.updatedAt))) {
+            sessionUpdatedAt = Math.max(sessionUpdatedAt, Number(meta.updatedAt));
+          }
+        } catch {
+          // Corrupted JSON metadata: treat as orphan if old enough
+          if (metaStat.mtimeMs < orphanCutoff) {
+            pendingChunkUploads.delete(uploadId);
+            await deleteFileCounted(fullPath, metaStat.size);
+          }
+          continue;
+        }
+
+        const cached = pendingChunkUploads.get(uploadId);
+        if (cached && Number.isFinite(Number(cached.updatedAt))) {
+          sessionUpdatedAt = Math.max(sessionUpdatedAt, Number(cached.updatedAt));
+        }
+
+        if (!hasTmp) {
+          // Orphan metadata with no matching .tmp file
+          if (sessionUpdatedAt < orphanCutoff) {
+            pendingChunkUploads.delete(uploadId);
+            await deleteFileCounted(fullPath, metaStat.size);
+          }
+          continue;
+        }
+
+        // Both meta and .tmp exist: delete permanently only if BOTH are older than ABANDONED_UPLOAD_TTL_MS
+        let tmpStat;
+        try {
+          tmpStat = await stat(tmpPath);
+        } catch {
+          continue;
+        }
+        const lastActivity = Math.max(sessionUpdatedAt, tmpStat.mtimeMs);
+        if (lastActivity < abandonedCutoff) {
+          pendingChunkUploads.delete(uploadId);
+          await deleteFileCounted(tmpPath, tmpStat.size);
+          await deleteFileCounted(fullPath, metaStat.size);
+        }
+        continue;
+      }
+
+      // 2. Orphan temp upload payloads (.tmp_upl_<hex> with no matching .upload_<id>.json)
+      if (name.startsWith(".tmp_upl_")) {
+        const uploadId = name.slice(".tmp_".length);
+        const metaName = `.upload_${uploadId}.json`;
+        if (entrySet.has(metaName)) continue; // Handled alongside its metadata file above
+        try {
+          const st = await stat(fullPath);
+          if (st.mtimeMs < orphanCutoff) {
+            pendingChunkUploads.delete(uploadId);
+            await deleteFileCounted(fullPath, st.size);
+          }
+        } catch {
+          // Ignore vanished file
+        }
+        continue;
+      }
+
+      // 3. Leftover atomic rename temp files (index.json.*.tmp, target-jobs.json.*.tmp, etc.)
+      if (name.endsWith(".tmp")) {
+        try {
+          const st = await stat(fullPath);
+          if (st.mtimeMs < orphanCutoff) {
+            await deleteFileCounted(fullPath, st.size);
+          }
+        } catch {
+          // Ignore vanished file
+        }
+        continue;
+      }
+
+      // 4. Orphaned spx_f_* blobs on disk no longer referenced in index.json
+      if (indexReadable && name.startsWith("spx_f_") && !liveIds.has(name) && !activeTargetFileIds.has(name)) {
+        try {
+          const st = await stat(fullPath);
+          if (st.mtimeMs < orphanCutoff) {
+            await deleteFileCounted(fullPath, st.size);
+          }
+        } catch {
+          // Ignore vanished file
+        }
+      }
+    }
+
+    if (deletedFiles > 0) {
+      const freedMb = (freedBytes / (1024 * 1024)).toFixed(2);
+      console.log(
+        `[SparrowX Storage GC] Permanently deleted ${deletedFiles} garbage file(s), freed ${freedMb} MB`,
+      );
+    }
+    return { deletedFiles, freedBytes };
+  } finally {
+    storageGcRunning = false;
   }
-}, 15 * 60 * 1000).unref();
+}
+
+setInterval(() => {
+  void sweepStorageGarbage();
+}, 10 * 60 * 1000).unref();
 
 const edgeRateBuckets = new Map();
 
@@ -1921,6 +2098,36 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    //     POST /api/storage/gc (admin-only manual trigger for permanent garbage cleanup)
+    if (pathname === "/api/storage/gc" && req.method === "POST") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && claims?.role !== "admin") {
+        res.writeHead(claims ? 403 : 401, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          ...corsHeaders,
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({ error: claims ? "Admin access required" : "Authentication required" }));
+        return;
+      }
+      const result = await sweepStorageGarbage();
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({ success: true, ...result }));
+      return;
+    }
+
     //     DELETE /api/storage/upload/:uploadId (cleanly cancel an unfinished upload session)
     const cancelUploadMatch = pathname.match(/^\/api\/storage\/upload\/(upl_[a-f0-9]+)$/);
     if (cancelUploadMatch && req.method === "DELETE") {
@@ -2121,6 +2328,7 @@ const server = createServer(async (req, res) => {
         }
         console.error("[SparrowX Chunk Upload]", err);
         if (err?.code === "ENOSPC") {
+          void sweepStorageGarbage();
           res.writeHead(507, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
           res.end(JSON.stringify({ error: "Server disk is full (ENOSPC)" }));
           return;
@@ -3320,6 +3528,8 @@ server.listen(PORT, HOST, () => {
   );
   // Resume any interrupted background target delivery jobs from disk
   void recoverTargetJobsOnStartup();
+  // Purge any abandoned/failed temp uploads and orphan garbage blobs on boot
+  void sweepStorageGarbage();
   // Security (C-01): Legacy static seed import is disabled by default so static hashes are never re-inserted on boot.
   if (process.env.SPARROWX_ENABLE_LEGACY_SEED_MIGRATION === "true") {
     migrateCloudSupabaseToLocal().catch(() => {});
