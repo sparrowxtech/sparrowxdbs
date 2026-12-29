@@ -43,6 +43,8 @@ import {
   formatTroubleshootingText,
 } from "@/lib/error-registry";
 import { recordDocFeedback, getDocFeedback, submitProblemReport } from "@/lib/diagnostics";
+import { SupportChannelButtons } from "@/components/support/SupportChannelButtons";
+import { isServiceTemporarilyDisabled } from "@/lib/service-availability";
 
 export interface ErrorDocumentationCenterProps {
   initialCode?: string | null | undefined;
@@ -53,21 +55,16 @@ export interface ErrorDocumentationCenterProps {
   showToast: (msg: string, type?: "success" | "error" | "info" | "cooking") => void;
 }
 
-type FrameworkId = "express" | "nextjs" | "python_fastapi" | "cloudflare_worker" | "nginx";
-
 export function ErrorDocumentationCenter({
   initialCode,
   initialReferenceId,
   initialSection,
   onNavigateBack,
-  onNavigateToGlobe,
   showToast,
 }: ErrorDocumentationCenterProps) {
   const [activeSection, setActiveSection] = useState<"sdk_install" | "errors" | "dns_verification">(
-    initialSection ?? (initialCode ? "errors" : "sdk_install"),
+    initialSection ?? "errors",
   );
-  const [selectedFramework, setSelectedFramework] = useState<FrameworkId>("express");
-  const [copiedFrameworkCode, setCopiedFrameworkCode] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<ErrorCategoryId | "all">("all");
@@ -102,22 +99,9 @@ export function ErrorDocumentationCenter({
     }
   }, [initialSection]);
 
-  const handleDownloadFile = (filename: string, content: string) => {
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Downloaded standalone ${filename}`, "success");
-  };
-
-  const copySnippet = (text: string, id: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedFrameworkCode(id);
-    showToast("Copied code snippet to clipboard", "info");
-    setTimeout(() => setCopiedFrameworkCode(null), 2000);
+  const handleCopyCommand = (cmd: string, label: string) => {
+    navigator.clipboard?.writeText(cmd);
+    showToast(`Copied ${label} command`, "info");
   };
 
   // Filtered error codes based on search, category, and severity
@@ -191,36 +175,22 @@ export function ErrorDocumentationCenter({
         <div className="pointer-events-none absolute -right-20 -top-20 size-80 rounded-full bg-primary/10 blur-[100px]" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/15 px-3 py-1 font-mono text-xs font-semibold text-primary">
-                <BookOpen className="size-3.5" />
-                <span>SparrowX Documentation</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-foreground">
+              <span className="font-semibold uppercase tracking-wider text-zinc-300">
+                Client Area · Documentation
               </span>
-              <span className="text-xs text-muted-foreground font-mono">
-                {ERROR_CODES.length} Verified Error Signatures
-              </span>
+              <span>{ERROR_CODES.length} Verified Error Signatures</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Troubleshooting & Error Center
             </h1>
             <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
-              Find out what went wrong, why it happened, and exactly how to fix it. Every error
-              includes evidence-based causes, step-by-step repair guides, and prevention tips.
+              Look up error codes, follow quick-fix checklists for your services, and reach
+              SparrowX support directly.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {onNavigateToGlobe && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onNavigateToGlobe}
-                className="h-9 px-3.5 text-xs font-semibold border-primary/40 text-primary hover:bg-primary/10"
-              >
-                <Globe2 className="size-3.5 mr-1.5" />
-                3D Global Traffic Mesh
-              </Button>
-            )}
             {onNavigateBack && (
               <Button
                 variant="outline"
@@ -243,25 +213,12 @@ export function ErrorDocumentationCenter({
           </div>
         </div>
 
-        {/* 3 Main Documentation Tabs */}
+        {/* 3 Client-Area Documentation Tabs */}
         <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
           <button
             type="button"
-            onClick={() => setActiveSection("sdk_install")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
-              activeSection === "sdk_install"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "border border-white/10 bg-white/5 text-muted-foreground hover:text-white"
-            }`}
-          >
-            <Terminal className="size-3.5" />
-            <span>How-To: SDK & Middleware Installation (Zero-Dependency)</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setActiveSection("errors")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeSection === "errors"
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "border border-white/10 bg-white/5 text-muted-foreground hover:text-white"
@@ -273,484 +230,266 @@ export function ErrorDocumentationCenter({
 
           <button
             type="button"
+            onClick={() => setActiveSection("sdk_install")}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+              activeSection === "sdk_install"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "border border-white/10 bg-white/5 text-muted-foreground hover:text-white"
+            }`}
+          >
+            <Server className="size-3.5" />
+            <span>Client Quick Help & Service Status</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveSection("dns_verification")}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeSection === "dns_verification"
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "border border-white/10 bg-white/5 text-muted-foreground hover:text-white"
             }`}
           >
             <Globe2 className="size-3.5" />
-            <span>Real DNS & Host IP Resolution Guide</span>
+            <span>DNS & Verification Guide</span>
           </button>
         </div>
       </div>
 
       {/* ======================================================================== */}
-      {/* SECTION 1: HOW-TO INSTALL & INTEGRATE SPARROWX SHIELD (SDK DOCS)          */}
+      {/* SECTION 1: CLIENT QUICK HELP & SERVICE STATUS                             */}
       {/* ======================================================================== */}
       {activeSection === "sdk_install" && (
         <div className="space-y-6">
-          {/* Top Notice: Zero npm install */}
-          <div className="rounded-xl border border-primary/40 bg-gradient-to-r from-primary/15 via-card to-card p-5 shadow-lg">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary">
-                  <CheckCircle2 className="size-3.5" />
-                  Zero npm install required
-                </span>
-                <h2 className="mt-2 text-xl font-bold text-foreground">
-                  How to Install & Integrate SparrowX Shield into Any Server or Webapp
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
-                  SparrowX Shield is distributed as a self-contained, zero-dependency standalone drop-in
-                  middleware file. You do <strong>not</strong> need to install anything from public npmjs.org.
-                  Drop the file into your project, attach 3 lines of middleware, and traffic streams directly to your 3D Global Traffic Mesh Globe!
-                </p>
-              </div>
+          {/* Active & Temporarily Disabled Services */}
+          <div className="rounded-xl border border-white/10 bg-card p-5 sm:p-6 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold text-foreground">Service Access &amp; Status</h2>
+              <p className="text-xs text-muted-foreground">
+                Quick links to your SparrowX Client Area portals and current web console availability.
+              </p>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const code = `/**
- * SparrowX Edge Shield - Zero-Dependency Drop-in Middleware
- * Works in Express, Node.js, Fastify, and Next.js (No npm install needed!)
- */
-export function sparrowxShield(options = {}) {
-  const apiKey = options.apiKey || "spx_live_948201a";
-  const originIp = options.originIp || "64.29.17.65";
-  const siteDomain = options.siteDomain || "sparrowx.net";
-
-  return function (req, res, next) {
-    const clientIp =
-      (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-      req.socket?.remoteAddress ||
-      "127.0.0.1";
-    const path = req.url || "/";
-
-    // 1. Edge WAF Autonomous Pattern Filter
-    const isThreat =
-      /(' OR '1'='1|union select|drop table|<script|eval\\(|etc\\/passwd|\\.env|wp-login)/i.test(
-        path + JSON.stringify(req.body || {}),
-      );
-
-    if (isThreat) {
-      if (res.status && res.json) {
-        return res.status(403).json({
-          error: "Forbidden: Intercepted by SparrowX Autonomous WAF Shield",
-          clientIp,
-          rule: "SPX-WAF-942100",
-        });
-      }
-      res.writeHead(403, { "Content-Type": "application/json" });
-      return res.end(
-        JSON.stringify({
-          error: "Forbidden: Intercepted by SparrowX Autonomous WAF Shield",
-          clientIp,
-          rule: "SPX-WAF-942100",
-        }),
-      );
-    }
-
-    if (typeof next === "function") next();
-  };
-}
-export default sparrowxShield;
-`;
-                    handleDownloadFile("sparrowx-shield.js", code);
-                  }}
-                  className="h-9 gap-1.5 bg-primary text-xs font-semibold text-primary-foreground"
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[
+                {
+                  name: "Cloud Infra (VPS / Dedicated)",
+                  href: "https://infra.sparrowx.net/infra/dashboard",
+                  disabled: false,
+                  desc: "Manage VMs, power actions, console, and backups.",
+                },
+                {
+                  name: "Game Hosting",
+                  href: "https://sparrowx.net/game/dashboard",
+                  disabled: false,
+                  desc: "Launch panel SSO, manage game servers, and renew slots.",
+                },
+                {
+                  name: "Billing & Invoices",
+                  href: "/billing",
+                  disabled: false,
+                  desc: "View invoices, active subscriptions, and payment status.",
+                },
+                {
+                  name: "SparrowX Cloud DB",
+                  href: "https://db.sparrowx.net",
+                  disabled: isServiceTemporarilyDisabled("db"),
+                  desc: "Managed PostgreSQL web studio.",
+                },
+                {
+                  name: "SparrowX API Gateway",
+                  href: "https://api.sparrowx.net",
+                  disabled: isServiceTemporarilyDisabled("gateway"),
+                  desc: "API Gateway web portal and key management.",
+                },
+                {
+                  name: "SparrowX Deploy PaaS",
+                  href: "https://deploy.sparrowx.net",
+                  disabled: isServiceTemporarilyDisabled("deploy"),
+                  desc: "Git-to-Edge deployment dashboard.",
+                },
+              ].map((svc) => (
+                <a
+                  key={svc.name}
+                  href={svc.href}
+                  className="rounded-xl border border-white/10 bg-background/60 hover:bg-white/[0.04] hover:border-white/20 p-4 flex flex-col justify-between gap-2 transition-colors"
                 >
-                  <Download className="size-3.5" />
-                  Download sparrowx-shield.js
-                </Button>
-
-                {onNavigateToGlobe && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={onNavigateToGlobe}
-                    className="h-9 gap-1.5 text-xs font-semibold"
-                  >
-                    <Globe2 className="size-3.5 text-primary" />
-                    Open 3D Traffic Mesh
-                  </Button>
-                )}
-              </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-sm font-semibold text-white">{svc.name}</span>
+                    <span
+                      className={`text-[10px] font-mono font-semibold uppercase shrink-0 ${
+                        svc.disabled ? "text-amber-300" : "text-emerald-400"
+                      }`}
+                    >
+                      {svc.disabled ? "Disabled" : "Online"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{svc.desc}</p>
+                </a>
+              ))}
             </div>
           </div>
 
-          {/* Interactive Framework Selector */}
-          <div className="rounded-xl border border-white/10 bg-card p-5 shadow-sm">
-            <div className="flex flex-col gap-4">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Select Your Language or Framework:
-                </span>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {[
-                    { id: "express" as const, label: "Express / Node.js", file: "sparrowx-shield.js" },
-                    { id: "nextjs" as const, label: "Next.js (App / Pages Router)", file: "middleware.ts" },
-                    { id: "python_fastapi" as const, label: "Python (FastAPI / Flask)", file: "sparrowx_shield.py" },
-                    { id: "cloudflare_worker" as const, label: "Cloudflare Workers", file: "worker.js" },
-                    { id: "nginx" as const, label: "Nginx Reverse Proxy", file: "nginx.conf" },
-                  ].map((fw) => (
-                    <button
-                      key={fw.id}
-                      type="button"
-                      onClick={() => setSelectedFramework(fw.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
-                        selectedFramework === fw.id
-                          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                          : "border-white/10 bg-white/5 text-muted-foreground hover:text-white"
-                      }`}
-                    >
-                      <Code className="size-3.5" />
-                      <span>{fw.label}</span>
-                    </button>
-                  ))}
-                </div>
+          {/* Practical Quick-Fix Checklists */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-white/10 bg-card p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <Terminal className="size-4 text-primary" />
+                <span>Cannot SSH into your VPS?</span>
               </div>
+              <ol className="space-y-1.5 text-xs text-muted-foreground list-decimal list-inside leading-relaxed">
+                <li>Confirm the server status is Running in Cloud Infra Dashboard.</li>
+                <li>Verify port 22 is open in your firewall / security group.</li>
+                <li>Use the web console (noVNC) if your SSH key or password was changed.</li>
+              </ol>
+              <button
+                type="button"
+                onClick={() => handleCopyCommand("ssh -v root@YOUR_SERVER_IP", "SSH debug")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/50 hover:bg-white/10 px-3 py-1.5 text-[11px] font-mono text-zinc-200 cursor-pointer transition-colors"
+              >
+                <Copy className="size-3" />
+                <span>ssh -v root@YOUR_SERVER_IP</span>
+              </button>
+            </div>
 
-              {/* Code Snippet & Instructions for Selected Framework */}
-              {selectedFramework === "express" && (
-                <div className="space-y-4 pt-2">
-                  <div className="grid gap-4 md:grid-cols-3">
-                    <div className="rounded-lg border border-white/10 bg-background/80 p-3.5">
-                      <div className="font-bold text-xs text-primary flex items-center gap-1.5">
-                        <span className="size-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[11px]">1</span>
-                        Save File in Project
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Save <code className="text-white">sparrowx-shield.js</code> in your server's root folder. No npm packages needed!
-                      </p>
-                    </div>
-
-                    <div className="rounded-lg border border-white/10 bg-background/80 p-3.5">
-                      <div className="font-bold text-xs text-primary flex items-center gap-1.5">
-                        <span className="size-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[11px]">2</span>
-                        Attach 3 Lines of Code
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Import <code className="text-white">sparrowxShield</code> and call <code className="text-white">app.use(sparrowxShield())</code>.
-                      </p>
-                    </div>
-
-                    <div className="rounded-lg border border-white/10 bg-background/80 p-3.5">
-                      <div className="font-bold text-xs text-primary flex items-center gap-1.5">
-                        <span className="size-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[11px]">3</span>
-                        View Live on 3D Globe
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Every incoming visitor immediately lights up an animated arc on the 3D globe!
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Complete Copy-Paste File for Express */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-muted-foreground">
-                        A. The Standalone File (<code className="text-primary font-mono">sparrowx-shield.js</code>):
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const code = `export function sparrowxShield(options = {}) {\n  const originIp = options.originIp || "64.29.17.65";\n  const siteDomain = options.siteDomain || "sparrowx.net";\n\n  return function (req, res, next) {\n    const clientIp = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "127.0.0.1";\n    const path = req.url || "/";\n\n    const isThreat = /(' OR '1'='1|union select|drop table|<script|eval\\\\(|etc\\\\/passwd|\\\\.env|wp-login)/i.test(\n      path + JSON.stringify(req.body || {}),\n    );\n\n    if (isThreat) {\n      if (res.status && res.json) {\n        return res.status(403).json({ error: "Blocked by SparrowX Edge WAF", clientIp });\n      }\n      res.writeHead(403, { "Content-Type": "application/json" });\n      return res.end(JSON.stringify({ error: "Blocked by SparrowX Edge WAF", clientIp }));\n    }\n\n    if (typeof next === "function") next();\n  };\n}`;
-                            copySnippet(code, "express-file");
-                          }}
-                          className="rounded border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-mono text-muted-foreground hover:text-white"
-                        >
-                          {copiedFrameworkCode === "express-file" ? "Copied!" : "Copy File"}
-                        </button>
-                      </div>
-                    </div>
-                    <div className="relative rounded-lg bg-black/90 p-4 font-mono text-xs text-white border border-white/10 overflow-x-auto">
-                      <pre>{`// sparrowx-shield.js - Zero-Dependency Drop-in File
-export function sparrowxShield(options = {}) {
-  const originIp = options.originIp || "64.29.17.65";
-  const siteDomain = options.siteDomain || "sparrowx.net";
-
-  return function (req, res, next) {
-    const clientIp =
-      (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-      req.socket?.remoteAddress ||
-      "127.0.0.1";
-    const path = req.url || "/";
-
-    // Autonomous WAF Pattern Filter
-    const isThreat =
-      /(' OR '1'='1|union select|drop table|<script|eval\\(|etc\\/passwd|\\.env|wp-login)/i.test(
-        path + JSON.stringify(req.body || {}),
-      );
-
-    if (isThreat) {
-      if (res.status && res.json) {
-        return res.status(403).json({ error: "Blocked by SparrowX Edge WAF", clientIp });
-      }
-      res.writeHead(403, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: "Blocked by SparrowX Edge WAF", clientIp }));
-    }
-
-    if (typeof next === "function") next();
-  };
-}`}</pre>
-                    </div>
-                  </div>
-
-                  {/* Usage in server.js */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-muted-foreground">
-                        B. Add to your Express Server (<code className="text-primary font-mono">server.js</code>):
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const code = `import express from "express";\nimport { sparrowxShield } from "./sparrowx-shield.js";\n\nconst app = express();\n\n// Attach SparrowX Edge WAF & Live Telemetry Stream\napp.use(sparrowxShield({\n  originIp: "64.29.17.65",   // Your server's real public IP\n  siteDomain: "sparrowx.net", // Your domain\n}));\n\napp.get("/", (req, res) => res.send("Welcome! Shield Active."));\napp.listen(3000, () => console.log("Server protected on port 3000"));`;
-                          copySnippet(code, "express-usage");
-                        }}
-                        className="rounded border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-mono text-muted-foreground hover:text-white"
-                      >
-                        {copiedFrameworkCode === "express-usage" ? "Copied!" : "Copy Usage"}
-                      </button>
-                    </div>
-                    <div className="relative rounded-lg bg-black/90 p-4 font-mono text-xs text-white border border-white/10 overflow-x-auto">
-                      <pre>{`import express from "express";
-import { sparrowxShield } from "./sparrowx-shield.js";
-
-const app = express();
-
-// Attach SparrowX Shield (Zero external dependencies!)
-app.use(sparrowxShield({
-  originIp: "64.29.17.65",   // Your server's real public IP
-  siteDomain: "sparrowx.net", // Your domain
-}));
-
-app.get("/", (req, res) => res.send("Welcome! Shield Active."));
-app.listen(3000, () => console.log("Server protected on port 3000"));`}</pre>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Next.js Guide */}
-              {selectedFramework === "nextjs" && (
-                <div className="space-y-4 pt-2">
-                  <p className="text-xs text-muted-foreground">
-                    Next.js uses native Edge Middleware. Simply place <code className="text-white">middleware.ts</code> in your project root!
-                  </p>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-muted-foreground">
-                      Save as <code className="text-primary font-mono">middleware.ts</code> in your Next.js project root:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const code = `import { NextResponse } from "next/server";\nimport type { NextRequest } from "next/server";\n\nexport function middleware(request: NextRequest) {\n  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";\n  const path = request.nextUrl.pathname + request.nextUrl.search;\n\n  // Edge WAF Pattern Filter\n  if (/(' OR '1'='1|union select|drop table|<script|etc\\/passwd|\\.env)/i.test(path)) {\n    return new NextResponse(\n      JSON.stringify({ error: "Blocked by SparrowX Edge WAF", clientIp: ip }),\n      { status: 403, headers: { "content-type": "application/json" } },\n    );\n  }\n\n  return NextResponse.next();\n}\n\nexport const config = {\n  matcher: ["/api/:path*", "/((?!_next/static|_next/image|favicon.ico).*)"],\n};`;
-                        copySnippet(code, "nextjs-file");
-                      }}
-                      className="rounded border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-mono text-muted-foreground hover:text-white"
-                    >
-                      {copiedFrameworkCode === "nextjs-file" ? "Copied!" : "Copy Code"}
-                    </button>
-                  </div>
-                  <div className="relative rounded-lg bg-black/90 p-4 font-mono text-xs text-white border border-white/10 overflow-x-auto">
-                    <pre>{`import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
-
-export function middleware(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";
-  const path = request.nextUrl.pathname + request.nextUrl.search;
-
-  // Edge WAF Pattern Filter
-  if (/(' OR '1'='1|union select|drop table|<script|etc\\/passwd|\\.env)/i.test(path)) {
-    return new NextResponse(
-      JSON.stringify({ error: "Blocked by SparrowX Edge WAF", clientIp: ip }),
-      { status: 403, headers: { "content-type": "application/json" } },
-    );
-  }
-
-  return NextResponse.next();
-}
-
-export const config = {
-  matcher: ["/api/:path*", "/((?!_next/static|_next/image|favicon.ico).*)"],
-};`}</pre>
-                  </div>
-                </div>
-              )}
-
-              {/* Python FastAPI Guide */}
-              {selectedFramework === "python_fastapi" && (
-                <div className="space-y-4 pt-2">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-muted-foreground">
-                      FastAPI / Flask Middleware (<code className="text-primary font-mono">main.py</code>):
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const code = `import re\nfrom fastapi import FastAPI, Request, Response\nfrom starlette.middleware.base import BaseHTTPMiddleware\n\napp = FastAPI()\n\nclass SparrowxShieldMiddleware(BaseHTTPMiddleware):\n    async def dispatch(self, request: Request, call_next):\n        client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "127.0.0.1")\n        path = str(request.url)\n        \n        # WAF Regex Filter\n        if re.search(r"(' OR '1'='1|union select|drop table|<script|etc/passwd)", path, re.IGNORECASE):\n            return Response(content='{"error":"Blocked by SparrowX WAF"}', status_code=403, media_type="application/json")\n            \n        response = await call_next(request)\n        return response\n\napp.add_middleware(SparrowxShieldMiddleware)`;
-                        copySnippet(code, "fastapi-code");
-                      }}
-                      className="rounded border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-mono text-muted-foreground hover:text-white"
-                    >
-                      {copiedFrameworkCode === "fastapi-code" ? "Copied!" : "Copy Python"}
-                    </button>
-                  </div>
-                  <div className="relative rounded-lg bg-black/90 p-4 font-mono text-xs text-white border border-white/10 overflow-x-auto">
-                    <pre>{`import re
-from fastapi import FastAPI, Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware
-
-app = FastAPI()
-
-class SparrowxShieldMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "127.0.0.1")
-        path = str(request.url)
-        
-        # WAF Regex Filter
-        if re.search(r"(' OR '1'='1|union select|drop table|<script|etc/passwd)", path, re.IGNORECASE):
-            return Response(content='{"error":"Blocked by SparrowX WAF"}', status_code=403, media_type="application/json")
-            
-        response = await call_next(request)
-        return response
-
-app.add_middleware(SparrowxShieldMiddleware)`}</pre>
-                  </div>
-                </div>
-              )}
-
-              {/* Cloudflare Worker & Nginx */}
-              {(selectedFramework === "cloudflare_worker" || selectedFramework === "nginx") && (
-                <div className="space-y-4 pt-2">
-                  <div className="rounded-lg bg-black/90 p-4 font-mono text-xs text-white border border-white/10 overflow-x-auto">
-                    {selectedFramework === "cloudflare_worker" ? (
-                      <pre>{`export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const clientIp = request.headers.get("cf-connecting-ip") || "127.0.0.1";
-
-    if (/(' OR '1'='1|union select|<script|etc\\/passwd)/i.test(url.pathname + url.search)) {
-      return new Response(JSON.stringify({ error: "Blocked by SparrowX WAF", clientIp }), {
-        status: 403,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    return fetch(request);
-  },
-};`}</pre>
-                    ) : (
-                      <pre>{`# In your nginx.conf server block:
-server {
-    listen 80;
-    server_name sparrowx.net;
-
-    location / {
-        # Block known exploit patterns
-        if ($query_string ~* "union.*select|drop.*table|<script|etc/passwd") {
-            return 403 '{"error": "Blocked by SparrowX Edge WAF"}';
-        }
-
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_pass http://127.0.0.1:3000;
-    }
-}`}</pre>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Testing & Verification Section */}
-              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                <div className="font-bold text-xs text-emerald-400 flex items-center gap-1.5">
-                  <Terminal className="size-4" />
-                  Step 4: Test & Verify Live on the 3D Global Traffic Mesh Globe
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Run these test curl commands in your Terminal or Command Prompt. The green and red arcs will animate on your 3D globe in real time!
-                </p>
-
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 font-mono text-xs">
-                  <div className="rounded-lg bg-black/80 p-3 border border-white/10">
-                    <div className="text-[10px] text-emerald-400 font-bold mb-1">
-                      1. Test Legitimate Connection (200 OK):
-                    </div>
-                    <code>curl -i http://localhost:3000/</code>
-                    <div className="mt-1 text-[10px] text-muted-foreground">
-                      → Spawns glowing Green Arc on 3D Globe
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg bg-black/80 p-3 border border-white/10">
-                    <div className="text-[10px] text-rose-400 font-bold mb-1">
-                      2. Test WAF Interception (403 Blocked):
-                    </div>
-                    <code>curl -i "http://localhost:3000/?q=UNION+SELECT+1"</code>
-                    <div className="mt-1 text-[10px] text-muted-foreground">
-                      → Spawns glowing Red Arc on 3D Globe
-                    </div>
-                  </div>
-                </div>
+            <div className="rounded-xl border border-white/10 bg-card p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <CheckCircle2 className="size-4 text-emerald-400" />
+                <span>Payment / UPI Verification Pending?</span>
               </div>
+              <ol className="space-y-1.5 text-xs text-muted-foreground list-decimal list-inside leading-relaxed">
+                <li>Open Billing &amp; Invoices and check whether the invoice shows Paid or Pending.</li>
+                <li>Keep your 12-digit UTR / transaction reference ready.</li>
+                <li>If your service is not activated within 5 minutes, send the UTR on WhatsApp or Discord.</li>
+              </ol>
+              <a
+                href="/billing"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+              >
+                <span>Open Billing &amp; Invoices</span>
+                <ArrowRight className="size-3.5" />
+              </a>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-card p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <Globe2 className="size-4 text-sky-400" />
+                <span>Domain or SSL Not Propagating?</span>
+              </div>
+              <ol className="space-y-1.5 text-xs text-muted-foreground list-decimal list-inside leading-relaxed">
+                <li>Ensure your A / CNAME record matches the exact IP or target shown in your portal.</li>
+                <li>Remove conflicting AAAA records if your origin only uses IPv4.</li>
+                <li>Allow 5–30 minutes for DNS TTL propagation before retrying verification.</li>
+              </ol>
+              <button
+                type="button"
+                onClick={() => setActiveSection("dns_verification")}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+              >
+                <span>Open DNS &amp; Verification Guide</span>
+                <ArrowRight className="size-3.5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-card p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <Zap className="size-4 text-amber-400" />
+                <span>Game Server Stuck or Not Starting?</span>
+              </div>
+              <ol className="space-y-1.5 text-xs text-muted-foreground list-decimal list-inside leading-relaxed">
+                <li>Check the console output in the Game Panel for missing startup vars or port conflicts.</li>
+                <li>Confirm your server RAM/disk limit is not full.</li>
+                <li>Restart the container once, or copy the error code into our Error Registry tab.</li>
+              </ol>
+              <button
+                type="button"
+                onClick={() => setActiveSection("errors")}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+              >
+                <span>Search Error Registry</span>
+                <ArrowRight className="size-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Direct Support */}
+          <div className="rounded-xl border border-white/10 bg-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-white">Need direct help from our team?</h3>
+              <p className="text-xs text-muted-foreground">
+                Share your account email, service ID, or error reference code for faster resolution.
+              </p>
+            </div>
+            <div className="w-full sm:w-auto sm:min-w-[280px]">
+              <SupportChannelButtons size="sm" compact />
             </div>
           </div>
         </div>
       )}
 
       {/* ======================================================================== */}
-      {/* SECTION 2: REAL DNS & HOST IP RESOLUTION GUIDE                            */}
+      {/* SECTION 2: DNS & VERIFICATION GUIDE                                       */}
       {/* ======================================================================== */}
       {activeSection === "dns_verification" && (
         <div className="space-y-4 rounded-xl border border-white/10 bg-card p-6 shadow-sm">
           <div className="flex items-center gap-2">
             <Globe2 className="size-5 text-primary" />
             <h2 className="text-lg font-bold text-foreground">
-              How SparrowX Verifies Your Server's Real Public IP via Authoritative DNS
+              DNS &amp; Domain Verification Troubleshooting
             </h2>
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            When you enter a domain like <code className="text-primary font-mono">sparrowx.net</code> into the 3D Globe,
-            SparrowX queries authoritative Anycast DoH (<code className="text-white font-mono">8.8.8.8</code>) and Cloudflare DoH (<code className="text-white font-mono">1.1.1.1</code>).
-            It resolves the exact same A-record that your operating system's <code className="text-white font-mono">ping</code> command sees (e.g. <strong className="text-white font-mono">64.29.17.65</strong>).
+          <p className="text-xs text-muted-foreground leading-relaxed max-w-3xl">
+            SparrowX verifies custom domains using authoritative DNS-over-HTTPS queries against
+            public resolvers (<code className="text-white font-mono">8.8.8.8</code> and{" "}
+            <code className="text-white font-mono">1.1.1.1</code>). Use the checks below to confirm
+            your DNS records are propagated before retrying verification.
           </p>
 
           <div className="grid gap-3 sm:grid-cols-3 pt-2">
-            <div className="rounded-lg border border-white/10 bg-background/60 p-3.5 font-mono text-xs">
-              <span className="text-[10px] text-primary uppercase font-bold">1. DNS Query</span>
-              <div className="mt-1 font-semibold text-white">Anycast DoH 8.8.8.8</div>
-              <div className="mt-0.5 text-[10px] text-muted-foreground">
-                GET https://dns.google/resolve?name=sparrowx.net&type=A
-              </div>
+            <div className="rounded-lg border border-white/10 bg-background/60 p-4 space-y-2">
+              <div className="text-[11px] text-primary uppercase font-bold font-mono">1. Check A Record</div>
+              <p className="text-xs text-muted-foreground">Verify your domain points to your assigned server IP.</p>
+              <button
+                type="button"
+                onClick={() => handleCopyCommand("nslookup yourdomain.com 8.8.8.8", "nslookup")}
+                className="w-full inline-flex items-center justify-between gap-2 rounded-md border border-white/10 bg-black/50 hover:bg-white/10 px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 cursor-pointer"
+              >
+                <span className="truncate">nslookup yourdomain.com 8.8.8.8</span>
+                <Copy className="size-3 shrink-0" />
+              </button>
             </div>
 
-            <div className="rounded-lg border border-white/10 bg-background/60 p-3.5 font-mono text-xs">
-              <span className="text-[10px] text-emerald-400 uppercase font-bold">2. Authoritative Answer</span>
-              <div className="mt-1 font-semibold text-white">64.29.17.65 (TTL 300)</div>
-              <div className="mt-0.5 text-[10px] text-muted-foreground">
-                Matches Windows Command Prompt ping exactly
-              </div>
+            <div className="rounded-lg border border-white/10 bg-background/60 p-4 space-y-2">
+              <div className="text-[11px] text-emerald-400 uppercase font-bold font-mono">2. Check CNAME</div>
+              <p className="text-xs text-muted-foreground">For subdomains, ensure the CNAME matches the target host.</p>
+              <button
+                type="button"
+                onClick={() => handleCopyCommand("dig CNAME app.yourdomain.com +short", "dig CNAME")}
+                className="w-full inline-flex items-center justify-between gap-2 rounded-md border border-white/10 bg-black/50 hover:bg-white/10 px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 cursor-pointer"
+              >
+                <span className="truncate">dig CNAME app.yourdomain.com +short</span>
+                <Copy className="size-3 shrink-0" />
+              </button>
             </div>
 
-            <div className="rounded-lg border border-white/10 bg-background/60 p-3.5 font-mono text-xs">
-              <span className="text-[10px] text-cyan-400 uppercase font-bold">3. GeoIP Pinning</span>
-              <div className="mt-1 font-semibold text-white flex items-center gap-1.5">
-                <span>Walnut, California, US</span>
-                <CountryFlag code="US" className="size-4" />
-              </div>
-              <div className="mt-0.5 text-[10px] text-muted-foreground">
-                Amazon.com, Inc. (AS16509) · 34.01° N, 117.86° W
-              </div>
+            <div className="rounded-lg border border-white/10 bg-background/60 p-4 space-y-2">
+              <div className="text-[11px] text-cyan-400 uppercase font-bold font-mono">3. Check TTL &amp; Proxy</div>
+              <p className="text-xs text-muted-foreground">
+                Set a low TTL (300s) during setup and temporarily disable orange-cloud proxying if
+                TLS issuance fails.
+              </p>
+              <button
+                type="button"
+                onClick={() => handleCopyCommand("dig A yourdomain.com @1.1.1.1", "dig A")}
+                className="w-full inline-flex items-center justify-between gap-2 rounded-md border border-white/10 bg-black/50 hover:bg-white/10 px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 cursor-pointer"
+              >
+                <span className="truncate">dig A yourdomain.com @1.1.1.1</span>
+                <Copy className="size-3 shrink-0" />
+              </button>
             </div>
           </div>
         </div>
       )}
-
       {/* ======================================================================== */}
       {/* SECTION 3: ERROR CODE REGISTRY (ORIGINAL BROWSER)                         */}
       {/* ======================================================================== */}
