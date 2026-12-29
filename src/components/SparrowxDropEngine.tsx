@@ -581,45 +581,92 @@ export function SparrowxDropEngine() {
         });
       };
 
-      while (offset < rawFile.size || (rawFile.size === 0 && chunkIdx === 0)) {
-        const end = Math.min(rawFile.size, offset + chunkSize);
-        const blob = rawFile.slice(offset, end);
-        const chunkUrl = `/api/storage/upload/chunk/${encodeURIComponent(uploadId)}?index=${chunkIdx}`;
-        let chunkData: { smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number } } = {};
-        let lastErr: Error | null = null;
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          try {
-            const baseOffset = offset;
-            chunkData = await uploadChunkWithProgress(chunkUrl, blob, (loadedInChunk) => {
-              updateTelemetry(baseOffset + loadedInChunk);
-            });
-            lastErr = null;
-            break;
-          } catch (err) {
-            lastErr = err instanceof Error ? err : new Error("Chunk upload failed.");
-            if (attempt < 2) {
-              await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt)));
+      const retryDelaysMs = [1000, 2000, 4000, 8000, 15000, 20000];
+      let lastConfirmedOffset = offset;
+      let hadError = false;
+
+      try {
+        while (offset < rawFile.size || (rawFile.size === 0 && chunkIdx === 0)) {
+          const end = Math.min(rawFile.size, offset + chunkSize);
+          const blob = rawFile.slice(offset, end);
+          const chunkUrl = `/api/storage/upload/chunk/${encodeURIComponent(uploadId)}?index=${chunkIdx}&offset=${offset}`;
+          let chunkData: {
+            receivedBytes?: number;
+            smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number };
+          } = {};
+          let lastErr: Error | null = null;
+          for (let attempt = 0; attempt < retryDelaysMs.length; attempt += 1) {
+            try {
+              const baseOffset = offset;
+              chunkData = await uploadChunkWithProgress(chunkUrl, blob, (loadedInChunk) => {
+                updateTelemetry(baseOffset + loadedInChunk);
+              });
+              lastErr = null;
+              break;
+            } catch (err) {
+              lastErr = err instanceof Error ? err : new Error("Chunk upload failed.");
+              if (attempt < retryDelaysMs.length - 1) {
+                const waitSec = Math.round((retryDelaysMs[attempt] ?? 2000) / 1000);
+                setSmartUploadStatus({
+                  mode: "smart_mode",
+                  message: `Connection hiccup (${lastErr.message}) — retrying chunk ${chunkIdx + 1} in ${waitSec}s (${attempt + 1}/${retryDelaysMs.length})...`,
+                });
+                await new Promise((r) => setTimeout(r, retryDelaysMs[attempt] ?? 2000));
+                // Check real server progress after a transient 502/network blip before resending
+                try {
+                  const stRes = await fetch(`/api/storage/upload/status/${encodeURIComponent(uploadId)}`, {
+                    credentials: "include",
+                    cache: "no-store",
+                  });
+                  if (stRes.ok) {
+                    const stJson = (await stRes.json()) as { receivedBytes?: number };
+                    if (typeof stJson.receivedBytes === "number" && stJson.receivedBytes >= end) {
+                      chunkData = { receivedBytes: stJson.receivedBytes };
+                      lastErr = null;
+                      break;
+                    }
+                  }
+                } catch {
+                  // Ignore status probe error and retry chunk normally
+                }
+              }
             }
           }
+          if (lastErr) throw lastErr;
+
+          offset = typeof chunkData.receivedBytes === "number" && chunkData.receivedBytes > end
+            ? chunkData.receivedBytes
+            : end;
+          lastConfirmedOffset = offset;
+          chunkIdx = Math.floor(offset / chunkSize);
+          updateTelemetry(offset);
+
+          if (chunkData?.smartStatus) {
+            const st = chunkData.smartStatus;
+            setSmartUploadStatus({
+              mode: st.mode === "smart_mode" ? "smart_mode" : "full_speed",
+              etaSec: st.estimatedUploadSeconds,
+              message:
+                st.mode === "smart_mode"
+                  ? `Smart Mode ON (${st.activeTransfers ?? 0} active) · Fair-share pacing`
+                  : `Server free · Full bandwidth active`,
+            });
+          }
+          if (rawFile.size === 0) break;
         }
-        if (lastErr) throw lastErr;
-
-        offset = end;
-        chunkIdx += 1;
-        updateTelemetry(offset);
-
-        if (chunkData?.smartStatus) {
-          const st = chunkData.smartStatus;
-          setSmartUploadStatus({
-            mode: st.mode === "smart_mode" ? "smart_mode" : "full_speed",
-            etaSec: st.estimatedUploadSeconds,
-            message:
-              st.mode === "smart_mode"
-                ? `Smart Mode ON (${st.activeTransfers ?? 0} active) · Fair-share pacing`
-                : `Server free · Full bandwidth active`,
+      } catch (loopErr) {
+        hadError = true;
+        // Preserve exact server-saved offset so the Resume button continues seamlessly right here
+        if (uploadId) {
+          setResumableUpload({
+            uploadId,
+            filename: rawFile.name,
+            size: rawFile.size,
+            receivedBytes: lastConfirmedOffset,
+            chunkSizeBytes: chunkSize,
           });
         }
-        if (rawFile.size === 0) break;
+        throw loopErr;
       }
 
       // 4. Finalize upload atomically on server
@@ -629,6 +676,14 @@ export function SparrowxDropEngine() {
       });
       if (!completeRes.ok) {
         const errJson = (await completeRes.json().catch(() => null)) as { error?: string } | null;
+        hadError = true;
+        setResumableUpload({
+          uploadId,
+          filename: rawFile.name,
+          size: rawFile.size,
+          receivedBytes: lastConfirmedOffset,
+          chunkSizeBytes: chunkSize,
+        });
         throw new Error(errJson?.error || `Failed to finalize upload (HTTP ${completeRes.status}).`);
       }
 
@@ -642,19 +697,21 @@ export function SparrowxDropEngine() {
         // ignore
       }
       setUploadProgress(100);
+      setTimeout(() => {
+        if (!hadError) {
+          setUploadProgress(0);
+          setUploadTelemetry(null);
+          setSmartUploadStatus(null);
+        }
+      }, 600);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Upload failed. Please try again.";
-      setUploadError(msg);
+      const msg = err instanceof Error ? err.message : "Upload paused due to a network error.";
+      setUploadError(`${msg} Click Resume to continue from where it stopped.`);
     } finally {
       if (wakeLock?.release) {
         void wakeLock.release().catch(() => {});
       }
-      setTimeout(() => {
-        setUploadingPersistent(false);
-        setUploadProgress(0);
-        setUploadTelemetry(null);
-        setSmartUploadStatus(null);
-      }, 600);
+      setUploadingPersistent(false);
     }
   };
 

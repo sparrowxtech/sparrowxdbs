@@ -179,12 +179,80 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
   };
 }
 
-// Periodically clean up abandoned chunk uploads older than 6 hours
+function getUploadMetaPath(uploadId) {
+  return resolve(STORAGE_DIR, `.upload_${uploadId}.json`);
+}
+
+async function persistChunkUploadMeta(session) {
+  try {
+    const meta = {
+      uploadId: session.uploadId,
+      ownerKey: session.ownerKey,
+      filename: session.filename,
+      type: session.type,
+      expectedSize: session.expectedSize,
+      receivedBytes: session.receivedBytes,
+      tempPath: session.tempPath,
+      tier: session.tier,
+      unlimitedDownloads: session.unlimitedDownloads,
+      maxFileBytes: session.maxFileBytes,
+      quotaRemainingBytes: session.quotaRemainingBytes,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    };
+    await writeFile(getUploadMetaPath(session.uploadId), JSON.stringify(meta), "utf-8");
+  } catch {
+    // Non-fatal: in-memory session continues
+  }
+}
+
+async function removeChunkUploadMeta(uploadId) {
+  await unlink(getUploadMetaPath(uploadId)).catch(() => {});
+}
+
+async function loadChunkUploadSession(uploadId) {
+  const cached = pendingChunkUploads.get(uploadId);
+  if (cached) return cached;
+  try {
+    const raw = await readFile(getUploadMetaPath(uploadId), "utf-8");
+    const meta = JSON.parse(raw);
+    if (!meta || meta.uploadId !== uploadId || !meta.tempPath) return null;
+    let diskBytes = Number(meta.receivedBytes) || 0;
+    try {
+      const st = await stat(meta.tempPath);
+      diskBytes = st.size;
+    } catch {
+      diskBytes = 0;
+    }
+    const restored = {
+      ...meta,
+      receivedBytes: diskBytes,
+      hash: null, // Computed from final file on complete after restart/resume
+    };
+    pendingChunkUploads.set(uploadId, restored);
+    return restored;
+  } catch {
+    return null;
+  }
+}
+
+async function computeFileSha256(filePath) {
+  return new Promise((resolveHash, rejectHash) => {
+    const hash = createHash("sha256");
+    const rs = createReadStream(filePath);
+    rs.on("data", (chunk) => hash.update(chunk));
+    rs.on("end", () => resolveHash(hash.digest("hex")));
+    rs.on("error", rejectHash);
+  });
+}
+
+// Periodically clean up abandoned chunk uploads older than 24 hours
 setInterval(() => {
-  const cutoff = Date.now() - 6 * 60 * 60 * 1000;
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   for (const [uploadId, session] of pendingChunkUploads.entries()) {
     if (session.updatedAt < cutoff) {
       pendingChunkUploads.delete(uploadId);
+      void removeChunkUploadMeta(uploadId);
       if (session.tempPath) {
         void unlink(session.tempPath).catch(() => {});
       }
@@ -1177,7 +1245,8 @@ const server = createServer(async (req, res) => {
         await mkdir(STORAGE_DIR, { recursive: true }).catch(() => {});
         const uploadId = `upl_${randomBytes(12).toString("hex")}`;
         const tempPath = resolve(STORAGE_DIR, `.tmp_${uploadId}`);
-        pendingChunkUploads.set(uploadId, {
+        await writeFile(tempPath, Buffer.alloc(0));
+        const newSession = {
           uploadId,
           ownerKey,
           filename,
@@ -1189,10 +1258,12 @@ const server = createServer(async (req, res) => {
           unlimitedDownloads: tierInfo.unlimitedDownloads,
           maxFileBytes: tierInfo.maxFileBytes,
           quotaRemainingBytes: Math.max(0, tierInfo.quotaBytes - currentUsedBytes),
-          hash: createHash("sha256"),
+          hash: null, // Computed from final disk file for restart-safe integrity
           createdAt: Date.now(),
           updatedAt: Date.now(),
-        });
+        };
+        pendingChunkUploads.set(uploadId, newSession);
+        await persistChunkUploadMeta(newSession);
         const smartStatus = getSmartBandwidthStatus(totalSize);
         res.writeHead(201, {
           "Content-Type": "application/json",
@@ -1227,7 +1298,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       const uploadId = statusUploadMatch[1];
-      const session = pendingChunkUploads.get(uploadId);
+      const session = await loadChunkUploadSession(uploadId);
       if (!session) {
         res.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Upload session expired or not found" }));
@@ -1272,7 +1343,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       const uploadId = chunkUploadMatch[1];
-      const session = pendingChunkUploads.get(uploadId);
+      const session = await loadChunkUploadSession(uploadId);
       if (!session) {
         res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Upload session expired or not found" }));
@@ -1284,9 +1355,49 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: "Forbidden" }));
         return;
       }
+      const chunkUrlObj = new URL(reqUrl, "http://localhost");
+      const rawOffsetParam = chunkUrlObj.searchParams.get("offset");
+      const writeOffset =
+        rawOffsetParam !== null && Number.isFinite(Number(rawOffsetParam)) && Number(rawOffsetParam) >= 0
+          ? Math.floor(Number(rawOffsetParam))
+          : session.receivedBytes;
+      const contentLen = Number(req.headers["content-length"] || 0);
+      if (writeOffset > session.receivedBytes) {
+        res.writeHead(409, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({
+          error: "Offset ahead of server progress; resume from receivedBytes",
+          receivedBytes: session.receivedBytes,
+        }));
+        return;
+      }
+      // Idempotent fast-path: chunk already completely written on disk (e.g. retry after 502)
+      if (contentLen > 0 && writeOffset + contentLen <= session.receivedBytes) {
+        req.resume();
+        const smartStatus = getSmartBandwidthStatus(Math.max(0, session.expectedSize - session.receivedBytes));
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-SparrowX-Bandwidth-Mode": smartStatus.mode,
+          "X-SparrowX-Active-Transfers": String(smartStatus.activeTransfers),
+          ...corsHeaders,
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({
+          success: true,
+          receivedBytes: session.receivedBytes,
+          skippedDuplicate: true,
+          smartStatus,
+        }));
+        return;
+      }
+      try {
+        await stat(session.tempPath);
+      } catch {
+        await writeFile(session.tempPath, Buffer.alloc(0));
+      }
       smartTransferState.activeUploads += 1;
       let chunkBytes = 0;
-      const ws = createWriteStream(session.tempPath, { flags: "a" });
+      const ws = createWriteStream(session.tempPath, { flags: "r+", start: writeOffset });
       const throttle = createSmartThrottleStream("upload");
       try {
         await new Promise((resolveDone, rejectDone) => {
@@ -1295,12 +1406,11 @@ const server = createServer(async (req, res) => {
             chunkBytes += buf.byteLength;
             if (
               chunkBytes > SMART_CHUNK_SIZE_BYTES + 1024 * 1024 ||
-              session.receivedBytes + chunkBytes > session.quotaRemainingBytes
+              writeOffset + chunkBytes > session.quotaRemainingBytes
             ) {
               req.destroy(new Error("CHUNK_LIMIT_EXCEEDED"));
               return;
             }
-            session.hash.update(buf);
           });
           req.on("error", rejectDone);
           ws.on("error", rejectDone);
@@ -1308,8 +1418,10 @@ const server = createServer(async (req, res) => {
           ws.on("finish", resolveDone);
           req.pipe(throttle).pipe(ws);
         });
-        session.receivedBytes += chunkBytes;
+        const newEnd = writeOffset + chunkBytes;
+        if (newEnd > session.receivedBytes) session.receivedBytes = newEnd;
         session.updatedAt = Date.now();
+        await persistChunkUploadMeta(session);
         const smartStatus = getSmartBandwidthStatus(Math.max(0, session.expectedSize - session.receivedBytes));
         res.writeHead(200, {
           "Content-Type": "application/json",
@@ -1329,6 +1441,7 @@ const server = createServer(async (req, res) => {
         ws.destroy();
         if (err instanceof Error && err.message === "CHUNK_LIMIT_EXCEEDED") {
           pendingChunkUploads.delete(uploadId);
+          await removeChunkUploadMeta(uploadId);
           await unlink(session.tempPath).catch(() => {});
           res.writeHead(413, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
           res.end(JSON.stringify({ error: "Chunk or storage quota limit exceeded" }));
@@ -1358,7 +1471,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       const uploadId = completeUploadMatch[1];
-      const session = pendingChunkUploads.get(uploadId);
+      const session = await loadChunkUploadSession(uploadId);
       if (!session) {
         res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Upload session expired or not found" }));
@@ -1371,6 +1484,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       pendingChunkUploads.delete(uploadId);
+      await removeChunkUploadMeta(uploadId);
       const fileId = `spx_f_${randomBytes(12).toString("hex")}`;
       const safePath = resolveSafeStoragePath(fileId);
       if (!safePath) {
@@ -1382,7 +1496,7 @@ const server = createServer(async (req, res) => {
       try {
         await rename(session.tempPath, safePath);
         const info = await stat(safePath);
-        const sha256 = session.hash.digest("hex");
+        const sha256 = session.hash ? session.hash.digest("hex") : await computeFileSha256(safePath);
         const rawProto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim().toLowerCase();
         const proto = rawProto === "http" ? "http" : "https";
         const fileDomain = host.includes("file.") ? host : "file.sparrowx.net";
