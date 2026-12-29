@@ -282,6 +282,21 @@ export function SparrowxDropEngine() {
   const [loadingFiles, setLoadingFiles] = useState<boolean>(false);
   const [uploadingPersistent, setUploadingPersistent] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadTelemetry, setUploadTelemetry] = useState<{
+    uploadedBytes: number;
+    totalBytes: number;
+    mbps: number;
+    mbPerSec: number;
+    etaSec: number;
+    filename: string;
+  } | null>(null);
+  const [resumableUpload, setResumableUpload] = useState<{
+    uploadId: string;
+    filename: string;
+    size: number;
+    receivedBytes: number;
+    chunkSizeBytes: number;
+  } | null>(null);
   const [smartUploadStatus, setSmartUploadStatus] = useState<{
     mode: "full_speed" | "smart_mode";
     message: string;
@@ -291,6 +306,63 @@ export function SparrowxDropEngine() {
   const [fileSearchQuery, setFileSearchQuery] = useState<string>("");
   const [copiedPersistentId, setCopiedPersistentId] = useState<string | null>(null);
   const persistentInputRef = useRef<HTMLInputElement | null>(null);
+  const resumeInputRef = useRef<HTMLInputElement | null>(null);
+  const originalTitleRef = useRef<string>("");
+
+  // Check on mount if a previous Vault upload was interrupted by refresh/reload
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = sessionStorage.getItem("spx_active_vault_upload");
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { uploadId?: string; filename?: string; size?: number };
+      if (!saved?.uploadId || !saved?.filename || !saved?.size) return;
+      void fetch(`/api/storage/upload/status/${encodeURIComponent(saved.uploadId)}`, {
+        credentials: "include",
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { uploadId?: string; filename?: string; expectedSize?: number; receivedBytes?: number; chunkSizeBytes?: number } | null) => {
+          if (data?.uploadId && typeof data.receivedBytes === "number" && typeof data.expectedSize === "number" && data.receivedBytes < data.expectedSize) {
+            setResumableUpload({
+              uploadId: data.uploadId,
+              filename: data.filename || saved.filename || "file",
+              size: data.expectedSize,
+              receivedBytes: data.receivedBytes,
+              chunkSizeBytes: data.chunkSizeBytes || 8 * 1024 * 1024,
+            });
+          } else {
+            sessionStorage.removeItem("spx_active_vault_upload");
+          }
+        })
+        .catch(() => {});
+    } catch {
+      // ignore malformed sessionStorage
+    }
+  }, []);
+
+  // Warn before accidentally closing/refreshing tab while upload is running
+  useEffect(() => {
+    if (!uploadingPersistent) return;
+    const handleUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "Your file upload is still in progress. Leaving will pause it.";
+    };
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [uploadingPersistent]);
+
+  // Reflect live upload % and Mbps in the browser tab title so users can switch tabs freely
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (uploadingPersistent && uploadTelemetry) {
+      if (!originalTitleRef.current) originalTitleRef.current = document.title;
+      document.title = `${uploadProgress}% · ${uploadTelemetry.mbps.toFixed(1)} Mbps — SparrowX Drop`;
+    } else if (originalTitleRef.current) {
+      document.title = originalTitleRef.current;
+      originalTitleRef.current = "";
+    }
+  }, [uploadingPersistent, uploadProgress, uploadTelemetry]);
 
   // Fetch persistent files from /api/storage/files
   const fetchPersistentFiles = useCallback(async () => {
@@ -324,25 +396,97 @@ export function SparrowxDropEngine() {
     fetchPersistentFiles();
   }, [fetchPersistentFiles]);
 
-  // Handle file upload to persistent disk via Smart Mode chunked binary streaming
-  const handleUploadPersistentFile = async (rawFile: File) => {
+  const formatUploadEta = (secs: number) => {
+    if (!Number.isFinite(secs) || secs <= 0) return "< 1s";
+    if (secs < 60) return `${Math.ceil(secs)}s`;
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = Math.floor(secs % 60);
+    if (h > 0) return `${h}h ${m.toString().padStart(2, "0")}m ${s.toString().padStart(2, "0")}s`;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
+
+  const formatByteProgress = (bytes: number) => {
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  };
+
+  // Upload one binary chunk via XHR for real-time byte-level progress, accurate Mbps, and tab-background resilience
+  const uploadChunkWithProgress = (
+    url: string,
+    blob: Blob,
+    onBytesSent: (loadedInChunk: number) => void,
+  ): Promise<{ smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number } }> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", url, true);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) onBytesSent(ev.loaded);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText || "{}"));
+          } catch {
+            resolve({});
+          }
+        } else {
+          let errMsg = `Chunk upload failed (HTTP ${xhr.status}).`;
+          try {
+            const parsed = JSON.parse(xhr.responseText || "{}") as { error?: string };
+            if (parsed.error) errMsg = parsed.error;
+          } catch {
+            // keep fallback
+          }
+          reject(new Error(errMsg));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Network connection dropped during chunk upload."));
+      xhr.onabort = () => reject(new Error("Upload was aborted."));
+      xhr.send(blob);
+    });
+
+  // Handle file upload to persistent disk via Smart Mode chunked binary streaming (with live Mbps, ETA, retries & resume)
+  const handleUploadPersistentFile = async (
+    rawFile: File,
+    resumeFrom?: { uploadId: string; receivedBytes: number; chunkSizeBytes: number },
+  ) => {
     setUploadingPersistent(true);
-    setUploadProgress(2);
+    setUploadProgress(resumeFrom ? Math.round((resumeFrom.receivedBytes / Math.max(1, rawFile.size)) * 100) : 1);
     setUploadError(null);
     setSmartUploadStatus(null);
+    setUploadTelemetry({
+      uploadedBytes: resumeFrom?.receivedBytes || 0,
+      totalBytes: rawFile.size,
+      mbps: 0,
+      mbPerSec: 0,
+      etaSec: 0,
+      filename: rawFile.name,
+    });
 
-    const formatEta = (secs: number) => {
-      if (secs <= 0) return "< 1s";
-      if (secs < 60) return `~${secs}s`;
-      const m = Math.floor(secs / 60);
-      const s = secs % 60;
-      return `~${m}m ${s}s`;
-    };
+    // Best-effort screen Wake Lock so device doesn't sleep during long uploads
+    let wakeLock: { release?: () => Promise<void> } | null = null;
+    try {
+      const nav = navigator as Navigator & { wakeLock?: { request?: (t: string) => Promise<{ release?: () => Promise<void> }> } };
+      if (nav.wakeLock?.request) {
+        wakeLock = await nav.wakeLock.request("screen");
+      }
+    } catch {
+      // Optional API, ignore denial
+    }
 
     try {
+      let uploadId = resumeFrom?.uploadId || "";
+      let chunkSize = resumeFrom?.chunkSizeBytes || 8 * 1024 * 1024;
+      let startOffset = resumeFrom?.receivedBytes || 0;
+
       // 1. Check live Smart Mode bandwidth / queue status before sending bytes
       try {
-        const statusRes = await fetch(`/api/storage/smart-status?sizeBytes=${encodeURIComponent(String(rawFile.size))}`, {
+        const remainingBytes = Math.max(0, rawFile.size - startOffset);
+        const statusRes = await fetch(`/api/storage/smart-status?sizeBytes=${encodeURIComponent(String(remainingBytes))}`, {
           credentials: "include",
           cache: "no-store",
         });
@@ -352,67 +496,118 @@ export function SparrowxDropEngine() {
             activeTransfers?: number;
             estimatedUploadSeconds?: number;
           };
-          if (st.mode === "smart_mode") {
-            setSmartUploadStatus({
-              mode: "smart_mode",
-              etaSec: st.estimatedUploadSeconds,
-              message: `Server busy (${st.activeTransfers ?? 0} active) · Smart Mode ON — fair-share speed (${formatEta(st.estimatedUploadSeconds || 0)})`,
-            });
-          } else {
-            setSmartUploadStatus({
-              mode: "full_speed",
-              etaSec: st.estimatedUploadSeconds,
-              message: `Server free · Full bandwidth active (${formatEta(st.estimatedUploadSeconds || 0)})`,
-            });
-          }
+          setSmartUploadStatus({
+            mode: st.mode === "smart_mode" ? "smart_mode" : "full_speed",
+            etaSec: st.estimatedUploadSeconds,
+            message:
+              st.mode === "smart_mode"
+                ? `Server busy (${st.activeTransfers ?? 0} active) · Smart Mode ON — fair-share pacing`
+                : `Server free · Full bandwidth active`,
+          });
         }
       } catch {
-        // Non-fatal: proceed to init upload
+        // Non-fatal
       }
 
-      // 2. Initialize chunked streaming upload (bypasses proxy body limits & RAM buffering)
-      const initRes = await fetch("/api/storage/upload/init", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          filename: rawFile.name,
-          size: rawFile.size,
-          type: rawFile.type || "application/octet-stream",
-        }),
-      });
-
-      if (!initRes.ok) {
-        const errJson = (await initRes.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(errJson?.error || `Upload rejected (HTTP ${initRes.status}). Please sign in and retry.`);
-      }
-
-      const initData = (await initRes.json()) as {
-        uploadId: string;
-        chunkSizeBytes?: number;
-      };
-      const uploadId = initData.uploadId;
-      const chunkSize = initData.chunkSizeBytes || 8 * 1024 * 1024;
-      const totalChunks = Math.max(1, Math.ceil(rawFile.size / chunkSize));
-
-      // 3. Stream raw binary chunks directly to disk
-      for (let idx = 0; idx < totalChunks; idx += 1) {
-        const start = idx * chunkSize;
-        const end = Math.min(rawFile.size, start + chunkSize);
-        const blob = rawFile.slice(start, end);
-        const chunkRes = await fetch(`/api/storage/upload/chunk/${encodeURIComponent(uploadId)}?index=${idx}`, {
-          method: "PUT",
+      // 2. Initialize new chunked session (unless resuming an existing server-verified session)
+      if (!uploadId) {
+        const initRes = await fetch("/api/storage/upload/init", {
+          method: "POST",
           credentials: "include",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: blob,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: rawFile.name,
+            size: rawFile.size,
+            type: rawFile.type || "application/octet-stream",
+          }),
         });
-        if (!chunkRes.ok) {
-          const errJson = (await chunkRes.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(errJson?.error || `Chunk ${idx + 1}/${totalChunks} failed (HTTP ${chunkRes.status}).`);
+
+        if (!initRes.ok) {
+          const errJson = (await initRes.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(errJson?.error || `Upload rejected (HTTP ${initRes.status}). Please sign in and retry.`);
         }
-        const chunkData = (await chunkRes.json().catch(() => null)) as {
-          smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number };
-        } | null;
+
+        const initData = (await initRes.json()) as {
+          uploadId: string;
+          chunkSizeBytes?: number;
+        };
+        uploadId = initData.uploadId;
+        chunkSize = initData.chunkSizeBytes || 8 * 1024 * 1024;
+        startOffset = 0;
+      }
+
+      try {
+        sessionStorage.setItem(
+          "spx_active_vault_upload",
+          JSON.stringify({ uploadId, filename: rawFile.name, size: rawFile.size }),
+        );
+      } catch {
+        // ignore storage errors
+      }
+      setResumableUpload(null);
+
+      // 3. Stream raw binary chunks directly to disk with rolling EWMA speed & ETA tracking
+      let offset = startOffset;
+      let chunkIdx = Math.floor(offset / chunkSize);
+      const startTime = performance.now();
+      let lastSampleTime = startTime;
+      let lastSampleBytes = offset;
+      let smoothedBps = 0;
+
+      const updateTelemetry = (sentBytesTotal: number) => {
+        const now = performance.now();
+        const dtSec = (now - lastSampleTime) / 1000;
+        const dBytes = sentBytesTotal - lastSampleBytes;
+        if (dtSec >= 0.35 && dBytes >= 0) {
+          const instBps = dBytes / dtSec;
+          smoothedBps = smoothedBps === 0 ? instBps : smoothedBps * 0.65 + instBps * 0.35;
+          lastSampleTime = now;
+          lastSampleBytes = sentBytesTotal;
+        }
+        const elapsedSec = Math.max(0.1, (now - startTime) / 1000);
+        const avgBps = Math.max(0, (sentBytesTotal - startOffset) / elapsedSec);
+        const effectiveBps = smoothedBps > 0 ? smoothedBps : avgBps;
+        const remainingBytes = Math.max(0, rawFile.size - sentBytesTotal);
+        const etaSec = effectiveBps > 0 ? remainingBytes / effectiveBps : 0;
+        const pct = rawFile.size > 0 ? Math.min(99, Math.round((sentBytesTotal / rawFile.size) * 100)) : 99;
+        setUploadProgress(pct);
+        setUploadTelemetry({
+          uploadedBytes: sentBytesTotal,
+          totalBytes: rawFile.size,
+          mbps: (effectiveBps * 8) / 1_000_000,
+          mbPerSec: effectiveBps / (1024 * 1024),
+          etaSec,
+          filename: rawFile.name,
+        });
+      };
+
+      while (offset < rawFile.size || (rawFile.size === 0 && chunkIdx === 0)) {
+        const end = Math.min(rawFile.size, offset + chunkSize);
+        const blob = rawFile.slice(offset, end);
+        const chunkUrl = `/api/storage/upload/chunk/${encodeURIComponent(uploadId)}?index=${chunkIdx}`;
+        let chunkData: { smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number } } = {};
+        let lastErr: Error | null = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const baseOffset = offset;
+            chunkData = await uploadChunkWithProgress(chunkUrl, blob, (loadedInChunk) => {
+              updateTelemetry(baseOffset + loadedInChunk);
+            });
+            lastErr = null;
+            break;
+          } catch (err) {
+            lastErr = err instanceof Error ? err : new Error("Chunk upload failed.");
+            if (attempt < 2) {
+              await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt)));
+            }
+          }
+        }
+        if (lastErr) throw lastErr;
+
+        offset = end;
+        chunkIdx += 1;
+        updateTelemetry(offset);
+
         if (chunkData?.smartStatus) {
           const st = chunkData.smartStatus;
           setSmartUploadStatus({
@@ -420,12 +615,11 @@ export function SparrowxDropEngine() {
             etaSec: st.estimatedUploadSeconds,
             message:
               st.mode === "smart_mode"
-                ? `Smart Mode ON (${st.activeTransfers ?? 0} active) · Fair-share pacing (${formatEta(st.estimatedUploadSeconds || 0)} left)`
-                : `Server free · Full bandwidth active (${formatEta(st.estimatedUploadSeconds || 0)} left)`,
+                ? `Smart Mode ON (${st.activeTransfers ?? 0} active) · Fair-share pacing`
+                : `Server free · Full bandwidth active`,
           });
         }
-        const pct = Math.min(95, Math.round(((idx + 1) / totalChunks) * 95));
-        setUploadProgress(pct);
+        if (rawFile.size === 0) break;
       }
 
       // 4. Finalize upload atomically on server
@@ -442,15 +636,23 @@ export function SparrowxDropEngine() {
       if (json.file) {
         setPersistentFiles((prev) => [json.file!, ...prev]);
       }
+      try {
+        sessionStorage.removeItem("spx_active_vault_upload");
+      } catch {
+        // ignore
+      }
       setUploadProgress(100);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Upload failed. Please try again.";
       setUploadError(msg);
-      setUploadProgress(0);
     } finally {
+      if (wakeLock?.release) {
+        void wakeLock.release().catch(() => {});
+      }
       setTimeout(() => {
         setUploadingPersistent(false);
         setUploadProgress(0);
+        setUploadTelemetry(null);
         setSmartUploadStatus(null);
       }, 600);
     }
@@ -1041,8 +1243,8 @@ export function SparrowxDropEngine() {
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
-                <Zap className="size-3.5" aria-hidden="true" />
-                <span>Ephemeral</span>
+                <span aria-hidden="true">🔥</span>
+                <span>Burn</span>
               </button>
               <button
                 type="button"
@@ -1141,8 +1343,8 @@ export function SparrowxDropEngine() {
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
-                <Zap className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Ephemeral</span>
+                <span aria-hidden="true">🔥</span>
+                <span>Burn</span>
               </button>
 
               <button
@@ -1714,16 +1916,74 @@ export function SparrowxDropEngine() {
                       <span>{uploadingPersistent ? "Uploading..." : "Choose file"}</span>
                     </button>
 
+                    {resumableUpload && !uploadingPersistent && (
+                      <div className="w-full max-w-md rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left">
+                        <div className="space-y-0.5 min-w-0">
+                          <p className="font-semibold text-amber-100 truncate">Resume interrupted upload</p>
+                          <p className="text-[11px] font-mono text-amber-200/80 truncate">
+                            {resumableUpload.filename} ({formatByteProgress(resumableUpload.receivedBytes)} / {formatByteProgress(resumableUpload.size)})
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <input
+                            type="file"
+                            ref={resumeInputRef}
+                            className="hidden"
+                            onChange={(e) => {
+                              const picked = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!picked) return;
+                              if (picked.size !== resumableUpload.size || picked.name !== resumableUpload.filename) {
+                                setUploadError(`Please select the exact file "${resumableUpload.filename}" (${formatByteProgress(resumableUpload.size)}) to resume.`);
+                                return;
+                              }
+                              void handleUploadPersistentFile(picked, resumableUpload);
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => resumeInputRef.current?.click()}
+                            className="h-7 px-2.5 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold text-[11px] cursor-pointer"
+                          >
+                            Resume
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              try {
+                                sessionStorage.removeItem("spx_active_vault_upload");
+                              } catch {
+                                // ignore
+                              }
+                              setResumableUpload(null);
+                            }}
+                            className="h-7 px-2 rounded-md border border-amber-400/30 hover:bg-amber-500/20 text-amber-200 text-[11px] cursor-pointer"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {uploadingPersistent && (
-                      <div className="w-full max-w-sm pt-1 space-y-1.5">
+                      <div className="w-full max-w-md pt-1 space-y-2">
                         <progress
                           value={uploadProgress}
                           max={100}
                           aria-label="Upload progress"
                           className="w-full h-2 rounded-full overflow-hidden accent-purple-500 bg-white/[0.08]"
                         />
-                        <span className="block text-[11px] font-mono text-purple-300 tabular-nums">
-                          Uploading: {uploadProgress}%
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                          <span className="text-purple-300 font-semibold">
+                            {uploadProgress}%{uploadTelemetry ? ` · ${formatByteProgress(uploadTelemetry.uploadedBytes)} / ${formatByteProgress(uploadTelemetry.totalBytes)}` : ""}
+                          </span>
+                          {uploadTelemetry && uploadTelemetry.mbps > 0 && (
+                            <span className="text-white">
+                              {uploadTelemetry.mbps.toFixed(1)} Mbps ({uploadTelemetry.mbPerSec.toFixed(1)} MB/s) · {formatUploadEta(uploadTelemetry.etaSec)} left
+                            </span>
+                          )}
+                        </div>
+                        <span className="block text-[10px] text-zinc-400">
+                          Safe to switch tabs — upload keeps running in this browser tab.
                         </span>
                         {smartUploadStatus && (
                           <span

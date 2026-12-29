@@ -1216,6 +1216,46 @@ const server = createServer(async (req, res) => {
       }
     }
 
+    //     GET /api/storage/upload/status/:uploadId (for accurate resume after refresh)
+    const statusUploadMatch = pathname.match(/^\/api\/storage\/upload\/status\/(upl_[a-f0-9]+)$/);
+    if (statusUploadMatch && req.method === "GET") {
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const uploadId = statusUploadMatch[1];
+      const session = pendingChunkUploads.get(uploadId);
+      if (!session) {
+        res.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Upload session expired or not found" }));
+        return;
+      }
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      if (!isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify({
+        uploadId: session.uploadId,
+        filename: session.filename,
+        expectedSize: session.expectedSize,
+        receivedBytes: session.receivedBytes,
+        chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+        smartStatus: getSmartBandwidthStatus(Math.max(0, session.expectedSize - session.receivedBytes)),
+      }));
+      return;
+    }
+
     //     PUT /api/storage/upload/chunk/:uploadId
     const chunkUploadMatch = pathname.match(/^\/api\/storage\/upload\/chunk\/(upl_[a-f0-9]+)$/);
     if (chunkUploadMatch && req.method === "PUT") {
