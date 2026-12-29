@@ -26,6 +26,11 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
   let holdCloneTask = false;
   let extraMockVms: Array<Record<string, unknown>> = [];
   let recordedConfigBodies: string[] = [];
+  let mockVmConfigs: Record<number, Record<string, unknown>> = {};
+  let mockVmOsInfo: Record<number, Record<string, unknown>> = {};
+  let mockVmNetIfaces: Record<number, Array<Record<string, unknown>>> = {};
+  let mockVmStatuses: Record<number, Record<string, unknown>> = {};
+  let deletedVmids: number[] = [];
 
   async function startMockProxmoxServer(): Promise<number> {
     return await new Promise((resolve) => {
@@ -130,10 +135,68 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
             );
             return;
           }
-          if (url.includes("/config") && method === "GET") {
+          if (url.includes("/agent/get-osinfo") && method === "GET") {
+            const m = url.match(/\/qemu\/(\d+)\//);
+            const vmid = m?.[1] ? Number(m[1]) : 0;
+            if (mockVmOsInfo[vmid]) {
+              res.end(JSON.stringify({ data: { result: mockVmOsInfo[vmid] } }));
+              return;
+            }
+            res.statusCode = 500;
+            res.end(JSON.stringify({ data: null }));
+            return;
+          }
+          if (url.includes("/agent/network-get-interfaces") && method === "GET") {
+            const m = url.match(/\/qemu\/(\d+)\//);
+            const vmid = m?.[1] ? Number(m[1]) : 0;
+            if (mockVmNetIfaces[vmid]) {
+              res.end(JSON.stringify({ data: { result: mockVmNetIfaces[vmid] } }));
+              return;
+            }
+            res.statusCode = 500;
+            res.end(JSON.stringify({ data: null }));
+            return;
+          }
+          if (url.includes("/status/current") && method === "GET") {
+            const m = url.match(/\/qemu\/(\d+)\//);
+            const vmid = m?.[1] ? Number(m[1]) : 0;
             res.end(
               JSON.stringify({
-                data: { scsi0: "local-lvm:vm-405-disk-0,size=10G", ide2: "local-lvm:cloudinit" },
+                data: mockVmStatuses[vmid] || { status: "running", uptime: 100 },
+              }),
+            );
+            return;
+          }
+          if (url.includes("/status/stop") && method === "POST") {
+            const m = url.match(/\/qemu\/(\d+)\//);
+            const vmid = m?.[1] ? Number(m[1]) : 0;
+            res.end(
+              JSON.stringify({
+                data: `UPID:spa:0001:0002:0003:qmstop:${vmid}:root@pam:`,
+              }),
+            );
+            return;
+          }
+          if (method === "DELETE" && /\/qemu\/(\d+)/.test(url)) {
+            const m = url.match(/\/qemu\/(\d+)/);
+            const vmid = m?.[1] ? Number(m[1]) : 0;
+            deletedVmids.push(vmid);
+            res.end(
+              JSON.stringify({
+                data: `UPID:spa:0001:0002:0003:qmdestroy:${vmid}:root@pam:`,
+              }),
+            );
+            return;
+          }
+          if (url.includes("/config") && method === "GET") {
+            const m = url.match(/\/qemu\/(\d+)\//);
+            const vmid = m?.[1] ? Number(m[1]) : 0;
+            res.end(
+              JSON.stringify({
+                data: mockVmConfigs[vmid] || {
+                  scsi0: "local-lvm:vm-405-disk-0,size=10G",
+                  ide2: "local-lvm:cloudinit",
+                },
               }),
             );
             return;
@@ -168,6 +231,11 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     holdCloneTask = false;
     extraMockVms = [];
     recordedConfigBodies = [];
+    mockVmConfigs = {};
+    mockVmOsInfo = {};
+    mockVmNetIfaces = {};
+    mockVmStatuses = {};
+    deletedVmids = [];
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "sparrowx-ovh-ip-drain-"));
     mockPort = await startMockProxmoxServer();
     process.env.SPARROWX_DATA_DIR = tempDir;
@@ -184,6 +252,11 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     holdCloneTask = false;
     extraMockVms = [];
     recordedConfigBodies = [];
+    mockVmConfigs = {};
+    mockVmOsInfo = {};
+    mockVmNetIfaces = {};
+    mockVmStatuses = {};
+    deletedVmids = [];
     resetOvhIpPoolForTests();
     clearInfraServerStoreForTests();
     if (mockServer) {
@@ -893,5 +966,147 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     expect((await getManagedInfraServerById("srv-ord-boost-a"))?.provisioningState).toBe(
       "awaiting_ip",
     );
+  });
+
+  it("hydrates real IPv4, region, tunnel config, and OS from Proxmox config and guest agent for discovered VMs", async () => {
+    await addOvhTunnelIp({
+      publicIpv4: "139.99.210.10",
+      tunnelPrivateIp: "10.10.20.10",
+      gateway: "10.10.20.1",
+      bridge: "vmbr2",
+      region: "in-mum",
+    });
+
+    extraMockVms = [
+      {
+        vmid: 104,
+        name: "in-test-vps",
+        status: "running",
+        cpu: 0.006,
+        cpus: 4,
+        mem: Math.round(6.11 * 1073741824),
+        maxmem: Math.round(30.3 * 1073741824),
+        disk: Math.round(6.64 * 1073741824),
+        maxdisk: 300 * 1073741824,
+        uptime: 3600,
+      },
+      {
+        vmid: 105,
+        name: "test-vps-2",
+        status: "stopped",
+        cpu: 0,
+        cpus: 2,
+        mem: 0,
+        maxmem: 4 * 1073741824,
+        disk: 0,
+        maxdisk: 50 * 1073741824,
+        uptime: 0,
+      },
+    ];
+
+    mockVmConfigs = {
+      104: {
+        net0: "virtio=AA:BB:CC:DD:EE:04,bridge=vmbr2",
+        ipconfig0: "ip=10.10.20.10/24,gw=10.10.20.1",
+      },
+      105: {
+        net0: "virtio=AA:BB:CC:DD:EE:05,bridge=vmbr2",
+        ipconfig0: "ip=10.10.20.11/24,gw=10.10.20.1",
+      },
+    };
+    mockVmOsInfo = {
+      104: { "pretty-name": "Ubuntu 24.04.2 LTS" },
+    };
+    mockVmNetIfaces = {
+      104: [
+        {
+          name: "eth0",
+          "ip-addresses": [
+            { "ip-address-type": "ipv4", "ip-address": "10.10.20.10", prefix: 24 },
+          ],
+        },
+      ],
+    };
+
+    const { servers } = await listManagedInfraServers({ bypassCache: true });
+    const vm104 = servers.find((s) => s.vmid === 104);
+    expect(vm104).toBeDefined();
+    expect(vm104?.ipv4).toBe("139.99.210.10");
+    expect(vm104?.tunnelPrivateIp).toBe("10.10.20.10");
+    expect(vm104?.tunnelBridge).toBe("vmbr2");
+    expect(vm104?.tunnelGateway).toBe("10.10.20.1");
+    expect(vm104?.region).toBe("Mumbai, India");
+    expect(vm104?.os).toBe("Ubuntu 24.04.2 LTS");
+
+    const poolAfter = await getOvhIpPoolSummary();
+    expect(poolAfter.assigned).toBe(1);
+    const bound = poolAfter.entries.find((e) => e.publicIpv4 === "139.99.210.10");
+    expect(bound?.assignedVmid).toBe(104);
+
+    const vm105 = servers.find((s) => s.vmid === 105);
+    expect(vm105).toBeDefined();
+    expect(vm105?.ipv4).toBe("10.10.20.11");
+    expect(vm105?.tunnelPrivateIp).toBe("10.10.20.11");
+    expect(vm105?.tunnelBridge).toBe("vmbr2");
+    expect(vm105?.region).toBe("Mumbai, India");
+  });
+
+  it("admin terminate completely removes a discovered VM, releases its IP, and hides it even if Proxmox briefly lists it", async () => {
+    await addOvhTunnelIp({
+      publicIpv4: "139.99.210.10",
+      tunnelPrivateIp: "10.10.20.10",
+      gateway: "10.10.20.1",
+      bridge: "vmbr2",
+      region: "in-mum",
+    });
+
+    extraMockVms = [
+      {
+        vmid: 104,
+        name: "in-test-vps",
+        status: "running",
+        cpu: 0.01,
+        cpus: 4,
+        mem: 2 * 1073741824,
+        maxmem: 8 * 1073741824,
+        disk: 5 * 1073741824,
+        maxdisk: 100 * 1073741824,
+        uptime: 500,
+      },
+    ];
+    mockVmConfigs = {
+      104: {
+        net0: "virtio=AA:BB:CC:DD:EE:04,bridge=vmbr2",
+        ipconfig0: "ip=10.10.20.10/24,gw=10.10.20.1",
+      },
+    };
+    mockVmStatuses = {
+      104: { status: "running", uptime: 500 },
+    };
+
+    const before = await listManagedInfraServers({ bypassCache: true });
+    expect(before.servers.some((s) => s.id === "pve-spa-104")).toBe(true);
+
+    const termRes = await executeServerAction(
+      { serverId: "pve-spa-104", action: "terminate" },
+      { email: "admin@sparrowx.net", isAdmin: true },
+    );
+    expect(termRes.ok).toBe(true);
+    expect(deletedVmids).toContain(104);
+
+    // Even while Proxmox briefly still reports VM 104, tombstone prevents it from reappearing
+    const afterImmediate = await listManagedInfraServers({ bypassCache: true });
+    expect(afterImmediate.servers.some((s) => s.id === "pve-spa-104" || s.vmid === 104)).toBe(false);
+
+    // Once Proxmox finishes purging VM 104, it remains gone
+    extraMockVms = [];
+    const afterPurge = await listManagedInfraServers({ bypassCache: true });
+    expect(afterPurge.servers.some((s) => s.id === "pve-spa-104" || s.vmid === 104)).toBe(false);
+
+    const poolAfter = await getOvhIpPoolSummary();
+    const released = poolAfter.entries.find((e) => e.publicIpv4 === "139.99.210.10");
+    expect(released?.status).toBe("free");
+    expect(released?.assignedVmid).toBeUndefined();
+    expect(released?.assignedServerId).toBeUndefined();
   });
 });

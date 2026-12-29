@@ -782,7 +782,7 @@ async function validateSafeRemoteHost(rawHostOrUrl, defaultPort) {
   }
 }
 
-function openPinnedSourceStream(sourceValidation, signal) {
+function openPinnedSourceStream(sourceValidation, signal, redirectsLeft = 5) {
   return new Promise((resolveSrc, rejectSrc) => {
     const srcUrl = sourceValidation.url;
     const srcIsHttps = srcUrl.protocol === "https:";
@@ -812,6 +812,36 @@ function openPinnedSourceStream(sourceValidation, signal) {
       },
       (srcResp) => {
         const srcStatus = srcResp.statusCode || 0;
+        const location = srcResp.headers.location;
+        if (
+          (srcStatus === 301 || srcStatus === 302 || srcStatus === 303 || srcStatus === 307 || srcStatus === 308) &&
+          location &&
+          redirectsLeft > 0
+        ) {
+          srcResp.resume();
+          signal.removeEventListener("abort", onAbort);
+          let nextUrlStr;
+          try {
+            nextUrlStr = new URL(String(location), srcUrl).toString();
+          } catch {
+            const err = new Error("Source link returned an invalid redirect URL");
+            err.retryable = false;
+            rejectSrc(err);
+            return;
+          }
+          void validateSafeTargetUrl(nextUrlStr)
+            .then((nextVal) => {
+              if (!nextVal.ok) {
+                const err = new Error(`Blocked redirect target: ${nextVal.error}`);
+                err.retryable = false;
+                rejectSrc(err);
+                return;
+              }
+              return openPinnedSourceStream(nextVal, signal, redirectsLeft - 1).then(resolveSrc, rejectSrc);
+            })
+            .catch(rejectSrc);
+          return;
+        }
         if (srcStatus < 200 || srcStatus >= 300) {
           srcResp.resume();
           const err = new Error(`Source link returned HTTP ${srcStatus}`);
@@ -825,6 +855,7 @@ function openPinnedSourceStream(sourceValidation, signal) {
           stream: srcResp,
           req: srcReq,
           contentLength: Number.isFinite(lenHeader) && lenHeader > 0 ? lenHeader : 0,
+          contentType: String(srcResp.headers["content-type"] || "application/octet-stream"),
         });
       },
     );
@@ -864,7 +895,7 @@ function createTargetProgressMeter(jobId, initialTotalBytes) {
   let smoothedBps = 0;
   let lastPersistMs = startedAtMs;
 
-  return new Transform({
+  const meter = new Transform({
     transform(chunk, _encoding, callback) {
       bytesSent += chunk.byteLength;
       const now = Date.now();
@@ -893,6 +924,8 @@ function createTargetProgressMeter(jobId, initialTotalBytes) {
       callback(null, chunk);
     },
   });
+  meter.getBytesSent = () => bytesSent;
+  return meter;
 }
 
 async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, signal, sourceValidation) {
@@ -987,6 +1020,14 @@ async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, 
       safeReject(err);
     });
 
+    conn.on("close", () => {
+      if (!settled) {
+        const cErr = new Error("SFTP connection closed unexpectedly before upload finished");
+        cErr.retryable = true;
+        safeReject(cErr);
+      }
+    });
+
     conn.on("ready", () => {
       conn.sftp((sftpErr, sftp) => {
         if (sftpErr) {
@@ -995,7 +1036,11 @@ async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, 
           return;
         }
         ensureRemoteDirs(sftp, cleanDir || "/", () => {
+          let writeFinished = false;
           writeStream = sftp.createWriteStream(remoteFilePath);
+          writeStream.on("finish", () => {
+            writeFinished = true;
+          });
           writeStream.on("error", (wsErr) => {
             if (/permission denied|no such file/i.test(String(wsErr?.message || ""))) {
               wsErr.retryable = false;
@@ -1003,7 +1048,14 @@ async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, 
             safeReject(wsErr);
           });
           writeStream.on("close", () => {
-            if (!settled) safeResolve({ statusCode: 200, bytesWritten: knownTotal });
+            if (settled) return;
+            if (!writeFinished) {
+              const pErr = new Error("SFTP stream closed unexpectedly before upload finished");
+              pErr.retryable = true;
+              safeReject(pErr);
+              return;
+            }
+            safeResolve({ statusCode: 200, bytesWritten: progressMeter.getBytesSent() || knownTotal });
           });
           srcStream.on("error", safeReject);
           throttle.on("error", safeReject);
@@ -1083,7 +1135,7 @@ async function sendTargetFtpAttempt(job, fileRecord, filePath, hostValidation, s
     throttle.on("error", (e) => progressMeter.destroy(e));
     srcStream.pipe(throttle).pipe(progressMeter);
     await client.uploadFrom(progressMeter, safeName);
-    return { statusCode: 200, bytesWritten: knownTotal };
+    return { statusCode: 200, bytesWritten: progressMeter.getBytesSent() || knownTotal };
   } catch (err) {
     if (signal.aborted) {
       const abortErr = new Error("Job cancelled by user");
@@ -1408,78 +1460,19 @@ function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal, so
       return;
     }
 
-    // External link -> target push/folder relay: open SSRF-pinned GET stream first
-    const srcUrl = sourceValidation.url;
-    const srcIsHttps = srcUrl.protocol === "https:";
-    const srcRequester = srcIsHttps ? httpsRequest : httpRequest;
-    const srcReq = srcRequester(
-      {
-        protocol: srcUrl.protocol,
-        hostname: srcUrl.hostname,
-        port: srcUrl.port ? Number(srcUrl.port) : srcIsHttps ? 443 : 80,
-        path: `${srcUrl.pathname}${srcUrl.search}`,
-        method: "GET",
-        headers: { "User-Agent": "SparrowX-Drop-TargetDelivery/1.0" },
-        timeout: 60_000,
-        ...(sourceValidation.resolvedAddress
-          ? {
-              lookup: (_host, opts, cb) => {
-                const family = sourceValidation.resolvedFamily || (sourceValidation.resolvedAddress.includes(":") ? 6 : 4);
-                if (opts && opts.all) {
-                  cb(null, [{ address: sourceValidation.resolvedAddress, family }]);
-                } else {
-                  cb(null, sourceValidation.resolvedAddress, family);
-                }
-              },
-            }
-          : {}),
-      },
-      (srcResp) => {
-        const srcStatus = srcResp.statusCode || 0;
-        if (srcStatus < 200 || srcStatus >= 300) {
-          srcResp.resume();
-          const err = new Error(`Source link returned HTTP ${srcStatus}`);
-          err.httpStatus = srcStatus;
-          err.retryable = srcStatus >= 500 || srcStatus === 408 || srcStatus === 429;
-          safeReject(err);
-          return;
-        }
+    // External link -> target push/folder relay: reuse redirect-capable SSRF-pinned GET stream
+    void openPinnedSourceStream(sourceValidation, signal)
+      .then((opened) => {
         const extra = {
-          "Content-Type": String(srcResp.headers["content-type"] || "application/octet-stream"),
+          "Content-Type": opened.contentType || "application/octet-stream",
           "X-SparrowX-Filename": encodeURIComponent(String(job.filename || fileRecord.name || "file")),
         };
-        const lenHeader = Number(srcResp.headers["content-length"]);
-        if (Number.isFinite(lenHeader) && lenHeader > 0) {
-          extra["Content-Length"] = lenHeader;
+        if (opened.contentLength > 0) {
+          extra["Content-Length"] = opened.contentLength;
         }
-        startTargetRequest(extra, srcResp, srcReq);
-      },
-    );
-    const onSrcAbort = () => {
-      const abortErr = new Error("Job cancelled by user");
-      abortErr.cancelled = true;
-      srcReq.destroy(abortErr);
-      safeReject(abortErr);
-    };
-    if (signal.aborted) {
-      onSrcAbort();
-      return;
-    }
-    signal.addEventListener("abort", onSrcAbort, { once: true });
-    srcReq.on("timeout", () => {
-      const tErr = new Error("Source link connection timed out");
-      tErr.retryable = true;
-      srcReq.destroy(tErr);
-    });
-    srcReq.on("error", (err) => {
-      signal.removeEventListener("abort", onSrcAbort);
-      if (!err.cancelled && err.retryable === undefined) err.retryable = true;
-      safeReject(err);
-    });
-    srcReq.on("close", () => {
-      signal.removeEventListener("abort", onSrcAbort);
-    });
-    srcReq.end();
+        startTargetRequest(extra, opened.stream, opened.req);
+      })
+      .catch(safeReject);
   });
 }
 
@@ -3584,6 +3577,13 @@ const server = createServer(async (req, res) => {
           retriedJob = job;
           return;
         }
+        if (
+          ((job.mode === "sftp" || job.mode === "ftp") && !job.sftpPassword) ||
+          (job.mode === "ptero_pull" && !job.authHeader)
+        ) {
+          outcome = "missing_credentials";
+          return;
+        }
         job.status = "queued";
         job.attempts = 0;
         job.bytesSent = 0;
@@ -3607,6 +3607,11 @@ const server = createServer(async (req, res) => {
       if (outcome === "forbidden") {
         res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Forbidden" }));
+        return;
+      }
+      if (outcome === "missing_credentials") {
+        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Credentials were wiped when this job was cancelled. Please start a new Target Delivery job." }));
         return;
       }
       if (outcome === "ok") {

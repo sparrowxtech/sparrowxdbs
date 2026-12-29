@@ -35,10 +35,15 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const titleId = useId();
   const descId = useId();
   const inputId = useId();
   const [typedText, setTypedText] = useState("");
+
+  const trimmedTarget = requireConfirmText?.trim() ?? "";
+  const needsTextMatch = trimmedTarget.length > 0;
+  const textMatches = !needsTextMatch || typedText.trim() === trimmedTarget;
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -50,18 +55,17 @@ export function ConfirmDialog({
       } else {
         el.setAttribute("open", "");
       }
+      if (needsTextMatch) {
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }
     } else if (typeof el.close === "function" && el.open) {
       el.close();
     } else {
       el.removeAttribute("open");
     }
-  }, [open]);
+  }, [open, needsTextMatch]);
 
   if (!open) return null;
-
-  const trimmedTarget = requireConfirmText?.trim() ?? "";
-  const needsTextMatch = trimmedTarget.length > 0;
-  const textMatches = !needsTextMatch || typedText.trim() === trimmedTarget;
 
   const confirmBtnClass =
     tone === "danger"
@@ -101,9 +105,9 @@ export function ConfirmDialog({
               <h2 id={titleId} className="text-base font-semibold text-white tracking-tight">
                 {title}
               </h2>
-              <p id={descId} className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-zinc-300">
+              <div id={descId} className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-zinc-300">
                 {description}
-              </p>
+              </div>
             </div>
           </div>
 
@@ -124,15 +128,33 @@ export function ConfirmDialog({
               Type <span className="font-bold text-white select-all">{trimmedTarget}</span> to confirm:
             </label>
             <input
+              ref={inputRef}
               id={inputId}
               type="text"
               autoComplete="off"
               spellCheck={false}
               value={typedText}
               onChange={(e) => setTypedText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && textMatches && !busy) {
+                  e.preventDefault();
+                  void onConfirm();
+                }
+              }}
               placeholder={trimmedTarget}
               className="w-full rounded-lg border border-white/15 bg-black px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:border-rose-400/70 focus-visible:ring-2 focus-visible:ring-rose-500/25"
             />
+            {typedText.length > 0 && (
+              <p
+                className={`text-[11px] font-mono ${
+                  textMatches ? "text-emerald-400" : "text-amber-300"
+                }`}
+              >
+                {textMatches
+                  ? "Confirmation matched — ready to proceed"
+                  : `Input must match "${trimmedTarget}" exactly`}
+              </p>
+            )}
           </div>
         )}
 

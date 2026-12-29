@@ -2046,6 +2046,44 @@ export async function claimSpecificOvhTunnelIp(input: {
   return { ok: true, entry: target };
 }
 
+export async function bindOvhTunnelIpToDiscoveredVm(
+  id: string,
+  input: { serverId: string; vmid: number; ownerEmail?: string | undefined },
+): Promise<OvhTunnelIpEntry | null> {
+  const entries = await listOvhTunnelIps();
+  const target = entries.find((e) => e.id === id);
+  if (!target) return null;
+
+  if (
+    target.status === "assigned" &&
+    typeof target.assignedVmid === "number" &&
+    target.assignedVmid > 0 &&
+    target.assignedVmid !== input.vmid
+  ) {
+    return null;
+  }
+
+  if (
+    target.status === "assigned" &&
+    target.assignedVmid === input.vmid &&
+    target.assignedServerId === input.serverId
+  ) {
+    return target;
+  }
+
+  target.status = "assigned";
+  target.assignedServerId = input.serverId;
+  target.assignedVmid = input.vmid;
+  if (input.ownerEmail && !target.assignedOwnerEmail) {
+    target.assignedOwnerEmail = input.ownerEmail;
+  }
+  target.updatedAt = new Date().toISOString();
+
+  writeDiskPool(entries);
+  await syncEntryToPg(target);
+  return target;
+}
+
 export async function releaseOvhTunnelIp(idOrServerId: string): Promise<OvhTunnelIpEntry | null> {
   const key = idOrServerId.trim();
   const entries = await listOvhTunnelIps();
@@ -2063,6 +2101,52 @@ export async function releaseOvhTunnelIp(idOrServerId: string): Promise<OvhTunne
   writeDiskPool(entries);
   await syncEntryToPg(target);
   return target;
+}
+
+export async function releaseOvhTunnelIpsForServer(input: {
+  serverId: string;
+  vmid?: number | undefined;
+  publicIpv4?: string | undefined;
+  tunnelPrivateIp?: string | undefined;
+  preservePublicIp?: boolean | undefined;
+}): Promise<OvhTunnelIpEntry[]> {
+  const entries = await listOvhTunnelIps();
+  const serverId = input.serverId.trim();
+  const pubIp = input.publicIpv4?.trim() || "";
+  const privIp = input.tunnelPrivateIp?.trim() || "";
+  const hasVmid = typeof input.vmid === "number" && Number.isInteger(input.vmid) && input.vmid > 0;
+  const now = new Date().toISOString();
+  const released: OvhTunnelIpEntry[] = [];
+
+  for (const entry of entries) {
+    const matchServer = Boolean(serverId && entry.assignedServerId === serverId);
+    const matchVmid = hasVmid && entry.assignedVmid === input.vmid;
+    const matchPub = Boolean(
+      !input.preservePublicIp &&
+        pubIp &&
+        entry.status === "assigned" &&
+        entry.publicIpv4.trim() === pubIp,
+    );
+    const matchPriv = Boolean(
+      !input.preservePublicIp &&
+        privIp &&
+        entry.status === "assigned" &&
+        entry.tunnelPrivateIp.trim() === privIp,
+    );
+    if (!matchServer && !matchVmid && !matchPub && !matchPriv) continue;
+
+    entry.status = "free";
+    delete entry.assignedServerId;
+    delete entry.assignedVmid;
+    delete entry.assignedOwnerEmail;
+    entry.updatedAt = now;
+    released.push(entry);
+  }
+
+  if (released.length === 0) return [];
+  writeDiskPool(entries);
+  await Promise.all(released.map((r) => syncEntryToPg(r)));
+  return released;
 }
 
 export async function deleteOvhTunnelIp(id: string): Promise<{ ok: boolean; error?: string }> {

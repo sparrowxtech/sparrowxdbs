@@ -564,13 +564,15 @@ export function SparrowxDropEngine() {
         method: "POST",
         credentials: "include",
       });
-      const json = (await res.json().catch(() => null)) as { job?: TargetDeliveryJob } | null;
+      const json = (await res.json().catch(() => null)) as { job?: TargetDeliveryJob; error?: string } | null;
       if (res.ok && json?.job) {
         activeTargetJobIdsRef.current.add(json.job.id);
         setTargetJobs((prev) => prev.map((j) => (j.id === jobId ? json.job! : j)));
+      } else {
+        setUploadError(json?.error || `Could not retry target job (HTTP ${res.status}).`);
       }
     } catch {
-      // ignore transient error
+      setUploadError("Network error while retrying target delivery.");
     }
   };
 
@@ -3264,7 +3266,12 @@ export function SparrowxDropEngine() {
                                 </p>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                {(job.status === "failed" || job.status === "cancelled") && (
+                                {(job.status === "failed" ||
+                                  (job.status === "cancelled" &&
+                                    (job.hasAuthHeader ||
+                                      (job.mode !== "sftp" &&
+                                        job.mode !== "ftp" &&
+                                        job.mode !== "ptero_pull")))) && (
                                   <button
                                     type="button"
                                     onClick={() => void handleRetryTargetJob(job.id)}

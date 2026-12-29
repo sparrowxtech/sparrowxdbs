@@ -16,12 +16,15 @@ import {
 import {
   adoptFreeIpForRegion,
   allocateOvhTunnelIp,
+  bindOvhTunnelIpToDiscoveredVm,
   claimSpecificOvhTunnelIp,
   getOvhIpPoolSummary,
   getRegionNetworkDefaults,
+  isValidIpv4,
   listOvhTunnelIps,
   normalizeInfraRegion,
   releaseOvhTunnelIp,
+  releaseOvhTunnelIpsForServer,
   syncOvhApiAdditionalIps,
 } from "@/services/infra/server/ovh-ip-pool.server";
 
@@ -138,13 +141,35 @@ let serverStoreLoadedFromDisk = false;
 let proxmoxInsecureTlsWarned = false;
 const INFRA_LIST_CACHE_TTL_MS = 2_500;
 const GUEST_AGENT_OFFLINE_CACHE_TTL_MS = 25_000;
+const VM_REAL_METADATA_TTL_MS = 60_000;
+let infraListCacheGeneration = 0;
 let infraListCache: { expiresAt: number; value: { proxmox: ProxmoxConfigStatus; servers: ManagedInfraServer[] } } | null = null;
 let infraListInFlight: Promise<{ proxmox: ProxmoxConfigStatus; servers: ManagedInfraServer[] }> | null = null;
 const guestAgentOfflineUntil = new Map<string, number>();
+const vmRealMetadataCache = new Map<string, { data: ProxmoxVmRealMetadata; expiresAt: number }>();
 const liveRateCounters = new Map<
   string,
   { ts: number; netin: number; netout: number; diskread: number; diskwrite: number }
 >();
+
+interface ProxmoxVmRealMetadata {
+  configIp?: string;
+  configCidrPrefix?: number;
+  configGateway?: string;
+  configBridge?: string;
+  descriptionPublicIp?: string;
+  descriptionTunnelIp?: string;
+  descriptionTunnelCidr?: number;
+  descriptionOwnerEmail?: string;
+  descriptionOs?: string;
+  descriptionPlan?: string;
+  osPrettyName?: string;
+  guestPublicIpv4?: string;
+  guestPrivateIpv4?: string;
+  guestPrivateCidr?: number;
+  guestGlobalIpv6?: string;
+  isVdsConfig?: boolean;
+}
 
 const httpKeepAliveAgent = new http.Agent({
   keepAlive: true,
@@ -165,8 +190,36 @@ const httpsInsecureAgent = new https.Agent({
 });
 
 export function invalidateInfraListCache(): void {
+  infraListCacheGeneration += 1;
   infraListCache = null;
   infraListInFlight = null;
+}
+
+function invalidateVmRealMetadataCache(node: string, vmid: number): void {
+  vmRealMetadataCache.delete(getVmAgentKey(node, vmid));
+}
+
+function isPrivateIpv4(ip?: string): boolean {
+  const v = (ip || "").trim();
+  if (!isValidIpv4(v)) return false;
+  const parts = v.split(".").map(Number);
+  const a = parts[0] ?? 0;
+  const b = parts[1] ?? 0;
+  if (a === 10) return true;
+  if (a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+function mapBridgeOrIpToRegionLabel(bridge?: string, privateIp?: string): string | null {
+  const b = (bridge || "").trim().toLowerCase();
+  const ip = (privateIp || "").trim();
+  if (b === "vmbr2" || ip.startsWith("10.10.20.")) return "Mumbai, India";
+  if (b === "vmbr1" || ip.startsWith("10.10.10.")) return "Singapore";
+  return null;
 }
 
 function getVmAgentKey(node: string, vmid: number): string {
@@ -386,8 +439,7 @@ export function saveVerifiedProxmoxCredentials(input: {
   fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmpPath, credsPath);
   savedProxmoxCredsCache = { apiUrl, node, tokenId, tokenSecret, tlsFingerprint, updatedAt };
-  infraListCache = null;
-  infraListInFlight = null;
+  invalidateInfraListCache();
   return {
     apiUrl,
     node,
@@ -445,9 +497,9 @@ export function clearInfraServerStoreForTests(): void {
   provisioningInFlight.clear();
   serverStoreLoadedFromDisk = true;
   savedProxmoxCredsCache = undefined;
-  infraListCache = null;
-  infraListInFlight = null;
+  invalidateInfraListCache();
   guestAgentOfflineUntil.clear();
+  vmRealMetadataCache.clear();
   liveRateCounters.clear();
 }
 
@@ -1530,6 +1582,177 @@ async function fetchGuestAgentRootDiskUsedGb(
   return bestUsedBytes > 0 ? Number((bestUsedBytes / 1073741824).toFixed(2)) : null;
 }
 
+async function fetchProxmoxVmRealMetadata(
+  node: string,
+  vmid: number,
+  isRunning: boolean,
+  forceRefresh = false,
+): Promise<ProxmoxVmRealMetadata | null> {
+  const realNode = resolveRealProxmoxNode(node);
+  const cacheKey = getVmAgentKey(realNode, vmid);
+  const cached = vmRealMetadataCache.get(cacheKey);
+  if (!forceRefresh && !process.env.VITEST && cached && Date.now() < cached.expiresAt) {
+    return cached.data;
+  }
+
+  const encNode = encodeURIComponent(realNode);
+  const encVmid = encodeURIComponent(String(vmid));
+  const meta: ProxmoxVmRealMetadata = {};
+  let gotAnyData = false;
+
+  const cfgRes = await callProxmoxApi(
+    "GET",
+    `/nodes/${encNode}/qemu/${encVmid}/config`,
+    undefined,
+    { timeoutMs: 3_500 },
+  ).catch(() => ({ ok: false, data: undefined }));
+
+  if (cfgRes.ok && cfgRes.data && typeof cfgRes.data === "object") {
+    gotAnyData = true;
+    const cfg = cfgRes.data as Record<string, unknown>;
+    const ipconfigRaw = String(cfg.ipconfig0 || cfg.ipconfig1 || "").trim();
+    if (ipconfigRaw) {
+      const ipMatch = ipconfigRaw.match(/\bip=(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?/);
+      if (ipMatch?.[1] && isValidIpv4(ipMatch[1]) && ipMatch[1] !== "0.0.0.0" && !ipMatch[1].startsWith("127.")) {
+        meta.configIp = ipMatch[1];
+        if (ipMatch[2]) {
+          const p = Number(ipMatch[2]);
+          if (Number.isInteger(p) && p >= 1 && p <= 32) meta.configCidrPrefix = p;
+        }
+      }
+      const gwMatch = ipconfigRaw.match(/\bgw=(\d{1,3}(?:\.\d{1,3}){3})/);
+      if (gwMatch?.[1] && isValidIpv4(gwMatch[1])) {
+        meta.configGateway = gwMatch[1];
+      }
+    }
+
+    const net0Raw = String(cfg.net0 || "").trim();
+    if (net0Raw) {
+      const bridgeMatch = net0Raw.match(/\bbridge=([a-zA-Z0-9._-]+)/);
+      if (bridgeMatch?.[1]) meta.configBridge = bridgeMatch[1];
+    }
+
+    const descRaw = String(cfg.description || "").trim();
+    if (descRaw) {
+      let descDecoded = descRaw;
+      try {
+        descDecoded = decodeURIComponent(descRaw);
+      } catch {
+        descDecoded = descRaw;
+      }
+      const pubMatch = descDecoded.match(/Public\s+IP\s*:\s*(\d{1,3}(?:\.\d{1,3}){3})/i);
+      if (pubMatch?.[1] && isValidIpv4(pubMatch[1]) && pubMatch[1] !== "0.0.0.0") {
+        meta.descriptionPublicIp = pubMatch[1];
+      }
+      const tunMatch = descDecoded.match(/Tunnel\s+IP\s*:\s*(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?/i);
+      if (tunMatch?.[1] && isValidIpv4(tunMatch[1])) {
+        meta.descriptionTunnelIp = tunMatch[1];
+        if (tunMatch[2]) {
+          const p = Number(tunMatch[2]);
+          if (Number.isInteger(p) && p >= 1 && p <= 32) meta.descriptionTunnelCidr = p;
+        }
+      }
+      const ownerMatch = descDecoded.match(/Owner\s*:\s*([^\s|,;]+@[^\s|,;]+)/i);
+      if (ownerMatch?.[1]) meta.descriptionOwnerEmail = ownerMatch[1].trim().toLowerCase();
+      const osDescMatch = descDecoded.match(/\bOS\s*:\s*([^|\r\n]+)/i);
+      if (osDescMatch?.[1]) meta.descriptionOs = osDescMatch[1].trim();
+      const planMatch = descDecoded.match(/\bPlan\s*:\s*([^|\r\n]+)/i);
+      if (planMatch?.[1]) meta.descriptionPlan = planMatch[1].trim();
+    }
+
+    const ostype = String(cfg.ostype || "").trim().toLowerCase();
+    if (ostype.startsWith("win") || ostype.startsWith("w2k")) {
+      meta.osPrettyName = "Windows Server";
+    }
+    if (Number(cfg.balloon) === 0 && Number(cfg.numa) === 1) {
+      meta.isVdsConfig = true;
+    }
+  }
+
+  if (isRunning && !isGuestAgentCachedOffline(realNode, vmid)) {
+    const [ifacesRes, osRes] = await Promise.all([
+      callProxmoxApi(
+        "GET",
+        `/nodes/${encNode}/qemu/${encVmid}/agent/network-get-interfaces`,
+        undefined,
+        { timeoutMs: 2_500 },
+      ).catch(() => ({ ok: false, data: undefined })),
+      callProxmoxApi(
+        "GET",
+        `/nodes/${encNode}/qemu/${encVmid}/agent/get-osinfo`,
+        undefined,
+        { timeoutMs: 2_500 },
+      ).catch(() => ({ ok: false, data: undefined })),
+    ]);
+
+    if (!ifacesRes.ok && !osRes.ok) {
+      markGuestAgentOffline(realNode, vmid);
+    } else {
+      clearGuestAgentNegativeCache(realNode, vmid);
+      gotAnyData = true;
+    }
+
+    if (ifacesRes.ok && ifacesRes.data) {
+      const rawIfaces = Array.isArray((ifacesRes.data as { result?: unknown })?.result)
+        ? ((ifacesRes.data as { result: Array<Record<string, unknown>> }).result)
+        : Array.isArray(ifacesRes.data)
+          ? (ifacesRes.data as Array<Record<string, unknown>>)
+          : [];
+      for (const iface of rawIfaces) {
+        const name = String(iface?.name || "").trim();
+        if (/^(lo|docker|veth|br-|virbr|cni|flannel|cali|kube|tun|tap)/i.test(name)) continue;
+        const addrs = Array.isArray(iface?.["ip-addresses"])
+          ? (iface["ip-addresses"] as Array<Record<string, unknown>>)
+          : [];
+        for (const addr of addrs) {
+          const type = String(addr?.["ip-address-type"] || "").toLowerCase();
+          const ipVal = String(addr?.["ip-address"] || "").trim();
+          const prefixNum = Number(addr?.prefix || 0);
+          if (type === "ipv4" && isValidIpv4(ipVal)) {
+            if (ipVal === "0.0.0.0" || ipVal.startsWith("127.") || ipVal.startsWith("169.254.")) continue;
+            if (!isPrivateIpv4(ipVal)) {
+              if (!meta.guestPublicIpv4) meta.guestPublicIpv4 = ipVal;
+            } else if (!meta.guestPrivateIpv4) {
+              meta.guestPrivateIpv4 = ipVal;
+              if (Number.isInteger(prefixNum) && prefixNum >= 1 && prefixNum <= 32) {
+                meta.guestPrivateCidr = prefixNum;
+              }
+            }
+          } else if (type === "ipv6" && ipVal && ipVal.includes(":")) {
+            const lower = ipVal.toLowerCase();
+            if (lower === "::1" || lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd")) {
+              continue;
+            }
+            if (!meta.guestGlobalIpv6) meta.guestGlobalIpv6 = ipVal;
+          }
+        }
+      }
+    }
+
+    if (osRes.ok && osRes.data && typeof osRes.data === "object") {
+      const osObj =
+        ((osRes.data as { result?: Record<string, unknown> })?.result &&
+        typeof (osRes.data as { result?: unknown }).result === "object"
+          ? (osRes.data as { result: Record<string, unknown> }).result
+          : (osRes.data as Record<string, unknown>));
+      const pretty = String(osObj["pretty-name"] || "").trim();
+      const combined = [String(osObj.name || "").trim(), String(osObj["version-id"] || osObj.version || "").trim()]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      if (pretty || combined) {
+        meta.osPrettyName = pretty || combined;
+      }
+    }
+  }
+
+  if (!gotAnyData) return null;
+  if (!process.env.VITEST) {
+    vmRealMetadataCache.set(cacheKey, { data: meta, expiresAt: Date.now() + VM_REAL_METADATA_TTL_MS });
+  }
+  return meta;
+}
+
 function isProxmoxVmMissingError(res: { status?: number; error?: string }): boolean {
   if (res.status === 404) return true;
   const msg = (res.error || "").toLowerCase();
@@ -1888,6 +2111,171 @@ export async function listManagedInfraServers(options?: {
               .catch(() => {}),
           );
         }
+
+        const needsMetadataHydration =
+          !staleDuplicateIp &&
+          !isActivelyProvisioning &&
+          updatedServer.provisioningState !== "awaiting_ip" &&
+          (!hasRealIpv4(updatedServer.ipv4) ||
+            isPrivateIpv4(updatedServer.ipv4) ||
+            !updatedServer.tunnelPrivateIp ||
+            updatedServer.os === "Linux (Cloud-Init)" ||
+            updatedServer.ipv6 === "—");
+
+        if (needsMetadataHydration) {
+          taskLogRefreshJobs.push(
+            fetchProxmoxVmRealMetadata(activeNode, vmid, status === "running", Boolean(options?.bypassCache))
+              .then(async (meta) => {
+                if (!meta) return;
+                const effectiveBridge = meta.configBridge || updatedServer.tunnelBridge;
+                const effectivePrivateIp =
+                  meta.descriptionTunnelIp ||
+                  (meta.configIp && isPrivateIpv4(meta.configIp) ? meta.configIp : undefined) ||
+                  meta.guestPrivateIpv4 ||
+                  updatedServer.tunnelPrivateIp;
+                const effectiveGateway = meta.configGateway || updatedServer.tunnelGateway;
+                const effectiveCidr =
+                  meta.descriptionTunnelCidr || meta.configCidrPrefix || meta.guestPrivateCidr || 24;
+
+                const isOwnedByOtherLiveVm = (entry: (typeof ipEntries)[number]) =>
+                  entry.status === "assigned" &&
+                  typeof entry.assignedVmid === "number" &&
+                  entry.assignedVmid > 0 &&
+                  entry.assignedVmid !== vmid &&
+                  liveVmids.has(entry.assignedVmid);
+
+                const publicCandidates = [
+                  meta.descriptionPublicIp,
+                  meta.configIp && !isPrivateIpv4(meta.configIp) ? meta.configIp : undefined,
+                  meta.guestPublicIpv4,
+                ].filter((ip): ip is string => Boolean(ip && isValidIpv4(ip)));
+
+                const poolMatch =
+                  (effectivePrivateIp
+                    ? ipEntries.find(
+                        (e) => !isOwnedByOtherLiveVm(e) && e.tunnelPrivateIp.trim() === effectivePrivateIp,
+                      )
+                    : undefined) ||
+                  (publicCandidates.length > 0
+                    ? ipEntries.find(
+                        (e) => !isOwnedByOtherLiveVm(e) && publicCandidates.includes(e.publicIpv4.trim()),
+                      )
+                    : undefined);
+
+                let changed = false;
+
+                if (poolMatch) {
+                  if (updatedServer.ipv4 !== poolMatch.publicIpv4) {
+                    updatedServer.ipv4 = poolMatch.publicIpv4;
+                    changed = true;
+                  }
+                  if (poolMatch.tunnelPrivateIp && updatedServer.tunnelPrivateIp !== poolMatch.tunnelPrivateIp) {
+                    updatedServer.tunnelPrivateIp = poolMatch.tunnelPrivateIp;
+                    changed = true;
+                  }
+                  if (poolMatch.gateway && updatedServer.tunnelGateway !== poolMatch.gateway) {
+                    updatedServer.tunnelGateway = poolMatch.gateway;
+                    changed = true;
+                  }
+                  if (poolMatch.bridge && updatedServer.tunnelBridge !== poolMatch.bridge) {
+                    updatedServer.tunnelBridge = poolMatch.bridge;
+                    changed = true;
+                  }
+                  if (poolMatch.assignedVmid !== vmid || poolMatch.assignedServerId !== updatedServer.id) {
+                    const bound = await bindOvhTunnelIpToDiscoveredVm(poolMatch.id, {
+                      serverId: updatedServer.id,
+                      vmid,
+                      ownerEmail: updatedServer.ownerEmail || meta.descriptionOwnerEmail,
+                    }).catch(() => null);
+                    if (bound) {
+                      poolMatch.status = bound.status;
+                      if (bound.assignedVmid !== undefined) poolMatch.assignedVmid = bound.assignedVmid;
+                      if (bound.assignedServerId !== undefined) poolMatch.assignedServerId = bound.assignedServerId;
+                      if (bound.assignedOwnerEmail) poolMatch.assignedOwnerEmail = bound.assignedOwnerEmail;
+                    }
+                  }
+                } else {
+                  const directPublicIp = publicCandidates.find(
+                    (cand) => !ipEntries.some((e) => e.publicIpv4.trim() === cand && isOwnedByOtherLiveVm(e)),
+                  );
+                  if (directPublicIp && (!hasRealIpv4(updatedServer.ipv4) || isPrivateIpv4(updatedServer.ipv4))) {
+                    updatedServer.ipv4 = directPublicIp;
+                    changed = true;
+                  } else if (
+                    !hasRealIpv4(updatedServer.ipv4) &&
+                    effectivePrivateIp &&
+                    isValidIpv4(effectivePrivateIp)
+                  ) {
+                    updatedServer.ipv4 = effectivePrivateIp;
+                    changed = true;
+                  }
+                }
+
+                if (effectivePrivateIp && !updatedServer.tunnelPrivateIp) {
+                  updatedServer.tunnelPrivateIp = effectivePrivateIp;
+                  changed = true;
+                }
+                if (effectiveGateway && !updatedServer.tunnelGateway) {
+                  updatedServer.tunnelGateway = effectiveGateway;
+                  changed = true;
+                }
+                if (effectiveBridge && !updatedServer.tunnelBridge) {
+                  updatedServer.tunnelBridge = effectiveBridge;
+                  changed = true;
+                }
+                const finalPriv = updatedServer.tunnelPrivateIp || effectivePrivateIp;
+                if (poolMatch || finalPriv) {
+                  updatedServer.wireguardEnabled = true;
+                  if (updatedServer.wireguardIp === "—" && finalPriv) {
+                    updatedServer.wireguardIp = `${finalPriv}/${poolMatch?.cidrPrefix || effectiveCidr}`;
+                    changed = true;
+                  }
+                }
+
+                const inferredRegion =
+                  poolMatch?.region ||
+                  mapBridgeOrIpToRegionLabel(updatedServer.tunnelBridge || effectiveBridge, finalPriv);
+                if (
+                  inferredRegion &&
+                  (!existing?.region || updatedServer.id.startsWith("pve-")) &&
+                  updatedServer.region !== inferredRegion
+                ) {
+                  updatedServer.region = inferredRegion;
+                  changed = true;
+                }
+
+                const realOs = meta.osPrettyName || meta.descriptionOs;
+                if (
+                  realOs &&
+                  (!existing?.os ||
+                    updatedServer.os === "Linux (Cloud-Init)" ||
+                    updatedServer.os === "Linux (KVM)") &&
+                  updatedServer.os !== realOs
+                ) {
+                  updatedServer.os = realOs;
+                  changed = true;
+                }
+
+                if (meta.guestGlobalIpv6 && updatedServer.ipv6 === "—") {
+                  updatedServer.ipv6 = meta.guestGlobalIpv6;
+                  changed = true;
+                }
+                if (!updatedServer.ownerEmail && meta.descriptionOwnerEmail) {
+                  updatedServer.ownerEmail = meta.descriptionOwnerEmail;
+                  changed = true;
+                }
+                if (!existing?.category && meta.isVdsConfig && updatedServer.category !== "vds") {
+                  updatedServer.category = "vds";
+                  changed = true;
+                }
+
+                if (changed) {
+                  serverRegistryChanged = true;
+                }
+              })
+              .catch(() => {}),
+          );
+        }
       }
 
       if (taskLogRefreshJobs.length > 0) {
@@ -1959,16 +2347,21 @@ export async function listManagedInfraServers(options?: {
     return runFetch();
   }
 
+  const fetchGeneration = infraListCacheGeneration;
   infraListInFlight = runFetch()
     .then((result) => {
-      infraListCache = {
-        value: result,
-        expiresAt: Date.now() + INFRA_LIST_CACHE_TTL_MS,
-      };
+      if (fetchGeneration === infraListCacheGeneration) {
+        infraListCache = {
+          value: result,
+          expiresAt: Date.now() + INFRA_LIST_CACHE_TTL_MS,
+        };
+      }
       return result;
     })
     .finally(() => {
-      infraListInFlight = null;
+      if (fetchGeneration === infraListCacheGeneration) {
+        infraListInFlight = null;
+      }
     });
 
   return infraListInFlight;
@@ -2337,6 +2730,14 @@ async function runAutomatedProxmoxDeployment(
     console.info(
       `[SparrowX Infra] Allocated ${allocated.publicIpv4} (${allocated.tunnelPrivateIp}) -> ${server.id} VMID ${vmid}`,
     );
+    // Clear VMID from any prior terminated tombstone so a recycled Proxmox VMID is never hidden
+    for (const [k, s] of serverStore.entries()) {
+      if (k !== server.id && s.subscriptionStatus === "terminated" && s.vmid === vmid) {
+        s.vmid = 0;
+        serverStore.set(k, s);
+      }
+    }
+    invalidateVmRealMetadataCache(node, vmid);
     server.vmid = vmid;
     server.node = node;
     server.status = "provisioning";
@@ -3231,23 +3632,33 @@ export async function executeServerAction(
             other.ipv4.trim() === server.ipv4.trim(),
         );
       if (!sharedPublicIp) {
-        const releasedById = await releaseOvhTunnelIp(server.id).catch((err) => {
-          console.warn(`[SparrowX Infra] Could not release IP for terminated server ${server.id}:`, err);
-          return null;
+        await releaseOvhTunnelIpsForServer({
+          serverId: server.id,
+          vmid: hasValidVmid ? server.vmid : undefined,
+          publicIpv4: hasRealIpv4(server.ipv4) ? server.ipv4.trim() : undefined,
+          tunnelPrivateIp: server.tunnelPrivateIp,
+          preservePublicIp: false,
+        }).catch((err) => {
+          console.warn(`[SparrowX Infra] Could not release IP(s) for terminated server ${server.id}:`, err);
         });
-        if (!releasedById && hasRealIpv4(server.ipv4)) {
-          await releaseOvhTunnelIp(server.ipv4.trim()).catch((err) => {
-            console.warn(
-              `[SparrowX Infra] Could not release IP ${server.ipv4} for terminated server ${server.id}:`,
-              err,
-            );
-          });
-        }
+      } else {
+        await releaseOvhTunnelIpsForServer({
+          serverId: server.id,
+          vmid: hasValidVmid ? server.vmid : undefined,
+          preservePublicIp: true,
+        }).catch((err) => {
+          console.warn(`[SparrowX Infra] Could not release server binding for terminated server ${server.id}:`, err);
+        });
       }
       provisioningInFlight.delete(server.id);
       drainPendingIds.delete(server.id);
+      invalidateVmRealMetadataCache(realNode, server.vmid);
+      clearGuestAgentNegativeCache(realNode, server.vmid);
+      liveRateCounters.delete(server.id);
+      liveRateCounters.delete(getVmAgentKey(realNode, server.vmid));
+      const terminatedAtIso = new Date().toISOString();
       server.subscriptionStatus = "terminated";
-      server.terminatedAt = new Date().toISOString();
+      server.terminatedAt = terminatedAtIso;
       server.status = "stopped";
       server.uptimeSeconds = 0;
       server.sshKeys = [];
@@ -3255,7 +3666,23 @@ export async function executeServerAction(
       delete server.initialRootPassword;
       delete server.initialPasswordGeneratedAt;
       serverStore.set(server.id, server);
-      infraListCache = null;
+      if (hasValidVmid) {
+        for (const [otherKey, otherSrv] of serverStore.entries()) {
+          if (otherKey === server.id || otherSrv.vmid !== server.vmid) continue;
+          if (otherKey.startsWith("pve-")) {
+            otherSrv.subscriptionStatus = "terminated";
+            otherSrv.terminatedAt = otherSrv.terminatedAt || terminatedAtIso;
+            otherSrv.status = "stopped";
+            otherSrv.uptimeSeconds = 0;
+            otherSrv.sshKeys = [];
+            delete otherSrv.sshPublicKey;
+            delete otherSrv.initialRootPassword;
+            delete otherSrv.initialPasswordGeneratedAt;
+            serverStore.set(otherKey, otherSrv);
+          }
+        }
+      }
+      invalidateInfraListCache();
       persistServerStoreToDisk();
       return {
         ok: true,
@@ -3322,9 +3749,18 @@ export async function executeServerAction(
       };
     }
 
-    const liveStatus = String((statusRes.data as { status?: unknown }).status || "");
+    const statusData = statusRes.data as { status?: unknown; lock?: unknown };
+    if (typeof statusData.lock === "string" && statusData.lock.trim()) {
+      await unlockProxmoxVm(realNode, server.vmid).catch(() => {});
+    }
+
+    const liveStatus = String(statusData.status || "");
     if (liveStatus && liveStatus !== "stopped") {
-      const stopRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/status/stop`);
+      let stopRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/status/stop`);
+      if (!stopRes.ok && /lock/i.test(stopRes.error || "")) {
+        await unlockProxmoxVm(realNode, server.vmid).catch(() => {});
+        stopRes = await callProxmoxApi("POST", `/nodes/${node}/qemu/${vmid}/status/stop`);
+      }
       if (!stopRes.ok) {
         if (isProxmoxVmMissingError(stopRes)) {
           return finalizeServerTermination();
@@ -3341,7 +3777,7 @@ export async function executeServerAction(
         };
       }
       if (typeof stopRes.data === "string" && stopRes.data.startsWith("UPID:")) {
-        const stopped = await waitForProxmoxTask(realNode, stopRes.data, 12_000);
+        const stopped = await waitForProxmoxTask(realNode, stopRes.data, 20_000);
         if (!stopped.ok) {
           if (isProxmoxVmMissingError(stopped)) {
             return finalizeServerTermination();
@@ -3383,10 +3819,17 @@ export async function executeServerAction(
       }
     }
 
-    const deleteRes = await callProxmoxApi(
+    let deleteRes = await callProxmoxApi(
       "DELETE",
       `/nodes/${node}/qemu/${vmid}?purge=1&destroy-unreferenced-disks=1`,
     );
+    if (!deleteRes.ok && /lock/i.test(deleteRes.error || "")) {
+      await unlockProxmoxVm(realNode, server.vmid).catch(() => {});
+      deleteRes = await callProxmoxApi(
+        "DELETE",
+        `/nodes/${node}/qemu/${vmid}?purge=1&destroy-unreferenced-disks=1`,
+      );
+    }
     if (!deleteRes.ok) {
       if (isProxmoxVmMissingError(deleteRes)) {
         return finalizeServerTermination();
@@ -3404,7 +3847,7 @@ export async function executeServerAction(
     }
     if (typeof deleteRes.data === "string" && deleteRes.data.startsWith("UPID:")) {
       proxmoxTask = deleteRes.data;
-      const deleted = await waitForProxmoxTask(realNode, deleteRes.data, 10_000);
+      const deleted = await waitForProxmoxTask(realNode, deleteRes.data, 20_000);
       if (!deleted.ok && !deleted.timedOut && !isProxmoxVmMissingError(deleted)) {
         if (allowForceTerminate) {
           return finalizeServerTermination(
@@ -3571,6 +4014,7 @@ export async function executeServerAction(
       };
     }
     clearGuestAgentNegativeCache(realNode, server.vmid);
+    invalidateVmRealMetadataCache(realNode, server.vmid);
     server.os = nextOs;
     server.status = "running";
     server.uptimeSeconds = 1;
@@ -3908,6 +4352,7 @@ export async function executeServerAction(
     server.initialPasswordGeneratedAt = resetAt;
     serverStore.set(server.id, server);
     persistServerStoreToDisk();
+    invalidateVmRealMetadataCache(realNode, server.vmid);
     invalidateInfraListCache();
 
     const sshPort = Number(server.sshPort || 22);
@@ -6209,6 +6654,7 @@ export async function tuneProxmoxVmAndNetwork(
     lowLatencyApplied = llRes.ok;
   }
 
+  invalidateVmRealMetadataCache(realNode, server.vmid);
   invalidateInfraListCache();
   const detailParts: string[] = [];
   if (appliedConfigChanges.length > 0) detailParts.push(`config: ${appliedConfigChanges.join(", ")}`);

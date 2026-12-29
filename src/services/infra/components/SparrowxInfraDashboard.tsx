@@ -74,6 +74,23 @@ import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { sanitizePublicUiError } from "@/services/platform/lib/sanitize-public-error";
 
+function isIpv4Address(ip?: string): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test((ip || "").trim());
+}
+
+function isPrivateIpv4Address(ip?: string): boolean {
+  const v = (ip || "").trim();
+  if (!isIpv4Address(v)) return false;
+  return (
+    /^10\./.test(v) ||
+    /^127\./.test(v) ||
+    /^169\.254\./.test(v) ||
+    /^192\.168\./.test(v) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(v) ||
+    /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(v)
+  );
+}
+
 function sanitizeInfraBrandText(value: string): string {
   return value
     .replace(/OVH\s+Tunnel\s+1:1\s+NAT/gi, "SparrowX Cloud")
@@ -708,7 +725,14 @@ function InfraWebShellConsole({
           </span>
 
           <span className="hidden md:inline font-mono text-[11px] text-zinc-500 truncate">
-            {hasAssignedIpv4 ? server.ipv4 : "Pending IP"} · {osPretty}
+            {hasAssignedIpv4
+              ? isPrivateIpv4Address(server.ipv4)
+                ? `${server.ipv4} (LAN)`
+                : server.ipv4
+              : isIpv4Address(server.tunnelPrivateIp)
+                ? `${server.tunnelPrivateIp} (Tunnel)`
+                : "Pending IP"}{" "}
+            · {osPretty}
           </span>
         </div>
 
@@ -1067,7 +1091,7 @@ export function SparrowxInfraDashboard() {
     error?: string;
   } | null>(null);
   const [fixSshAgentBusy, setFixSshAgentBusy] = useState(false);
-  const [terminateConfirmOpen, setTerminateConfirmOpen] = useState(false);
+  const [terminateTarget, setTerminateTarget] = useState<ManagedInfraServer | null>(null);
   const [forceTerminate, setForceTerminate] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [rebuildConfirmOpen, setRebuildConfirmOpen] = useState(false);
@@ -1517,12 +1541,17 @@ export function SparrowxInfraDashboard() {
       | "terminate",
     extra?: Record<string, unknown>,
   ): Promise<boolean> => {
-    if (!activeServer) return false;
+    const { serverIdOverride, ...bodyExtra } = extra ?? {};
+    const targetServerId =
+      typeof serverIdOverride === "string" && serverIdOverride.trim()
+        ? serverIdOverride.trim()
+        : activeServer?.id;
+    if (!targetServerId) return false;
     const isPasswordReset = action === "reset_password" || action === "reset-password";
     const normalizedAction = isPasswordReset ? "reset-password" : action;
     if (isPasswordReset) {
       setResetError("");
-      const candidate = typeof extra?.customPassword === "string" ? extra.customPassword.trim() : "";
+      const candidate = typeof bodyExtra.customPassword === "string" ? bodyExtra.customPassword.trim() : "";
       if (candidate.length > 0 && (candidate.length < 10 || candidate.length > 72)) {
         const lenErr = "Custom password must be between 10 and 72 characters.";
         setResetError(lenErr);
@@ -1530,8 +1559,8 @@ export function SparrowxInfraDashboard() {
         return false;
       }
     }
-    if (action === "delete-snapshot" && typeof extra?.snapshotId === "string") {
-      setDeletingSnapshotId(extra.snapshotId);
+    if (action === "delete-snapshot" && typeof bodyExtra.snapshotId === "string") {
+      setDeletingSnapshotId(bodyExtra.snapshotId);
     }
     setActionBusy(normalizedAction);
     try {
@@ -1540,9 +1569,9 @@ export function SparrowxInfraDashboard() {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          serverId: activeServer.id,
+          serverId: targetServerId,
           action: normalizedAction,
-          ...extra,
+          ...bodyExtra,
         }),
       });
       const rawText = await res.text();
@@ -1601,17 +1630,29 @@ export function SparrowxInfraDashboard() {
         return false;
       }
       if (res.ok && json.ok && action === "terminate") {
-        const removedId = activeServer.id;
+        const removedId = targetServerId;
         setServers((prev) => {
           const remaining = prev.filter((s) => s.id !== removedId);
           setSelectedId((curr) => (curr === removedId ? (remaining[0]?.id ?? "") : curr));
           return remaining;
         });
-        notify("ok", json.message || "Subscription terminated and server deleted.");
-        void fetchServers();
+        setLiveTelemetry((prev) => {
+          if (!(removedId in prev)) return prev;
+          const next = { ...prev };
+          delete next[removedId];
+          return next;
+        });
+        if (activeServer?.id === removedId) {
+          setConsoleProbe(null);
+        }
+        setTerminateTarget(null);
+        setForceTerminate(false);
+        notify("ok", json.message || "Server permanently deleted.");
+        void fetchServers(undefined, false, true);
         return true;
       } else if (res.ok && json.ok && (json.server || isPasswordReset)) {
         const updatedServer = json.server ?? activeServer;
+        if (!updatedServer) return true;
         if (json.server) {
           setServers((prev) =>
             prev.map((s) => (s.id === updatedServer.id ? updatedServer : s)),
@@ -2124,7 +2165,9 @@ export function SparrowxInfraDashboard() {
               >
                 {filteredServers.map((srv) => {
                   const isSelected = activeServer?.id === srv.id;
-                  const srvHasIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(srv.ipv4.trim());
+                  const srvHasIp = isIpv4Address(srv.ipv4);
+                  const srvIsPrivateIp = srvHasIp && isPrivateIpv4Address(srv.ipv4);
+                  const srvTunnelIp = isIpv4Address(srv.tunnelPrivateIp) ? srv.tunnelPrivateIp!.trim() : "";
                   const srvNodeOffline = srv.telemetryLive === false;
                   const srvPending = Boolean(srv.provisioningState && srv.provisioningState !== "ready");
                   const srvEffectivelyRunning =
@@ -2139,13 +2182,19 @@ export function SparrowxInfraDashboard() {
                         : "bg-rose-400";
                   const isVdsTier = srv.category === "vds" || srv.category === "dedicated" || srv.category === "bare-metal";
                   return (
-                    <button
+                    <div
                       key={srv.id}
-                      type="button"
                       role="option"
+                      tabIndex={0}
                       aria-selected={isSelected}
                       onClick={() => setSelectedId(srv.id)}
-                      className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors cursor-pointer ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedId(srv.id);
+                        }
+                      }}
+                      className={`group w-full text-left rounded-xl border px-3 py-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50 ${
                         isSelected
                           ? "border-sky-400/45 bg-sky-400/[0.09] shadow-[inset_0_1px_0_rgba(56,189,248,0.18)]"
                           : "border-white/[0.06] bg-[#04060A] hover:border-white/15 hover:bg-white/[0.03]"
@@ -2171,6 +2220,22 @@ export function SparrowxInfraDashboard() {
                           <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
                             #{srv.vmid}
                           </span>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              disabled={Boolean(actionBusy)}
+                              title={`Delete ${srv.name}`}
+                              aria-label={`Delete ${srv.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTerminateTarget(srv);
+                                setForceTerminate(false);
+                              }}
+                              className="ml-0.5 size-5 rounded-md border border-transparent hover:border-rose-500/40 hover:bg-rose-950/70 text-zinc-500 hover:text-rose-300 opacity-75 group-hover:opacity-100 focus-visible:opacity-100 grid place-items-center transition-colors cursor-pointer disabled:opacity-30"
+                            >
+                              <Trash2 className="size-3" aria-hidden="true" />
+                            </button>
+                          )}
                         </span>
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-2 pl-4 text-[11px] tabular-nums">
@@ -2182,16 +2247,24 @@ export function SparrowxInfraDashboard() {
                           className={
                             srv.ipConflict
                               ? "font-mono text-rose-300"
-                              : srvHasIp
+                              : srvHasIp && !srvIsPrivateIp
                                 ? "font-mono text-zinc-300"
-                                : "font-mono text-amber-300"
+                                : srvHasIp || srvTunnelIp
+                                  ? "font-mono text-sky-300"
+                                  : "font-mono text-amber-300"
                           }
                         >
-                          {srvHasIp ? srv.ipv4 : "Pending IP"}
+                          {srvHasIp
+                            ? srvIsPrivateIp
+                              ? `${srv.ipv4} · LAN`
+                              : srv.ipv4
+                            : srvTunnelIp
+                              ? `${srvTunnelIp} · Tunnel`
+                              : "Pending IP"}
                           {srv.ipConflict ? " · IP conflict" : ""}
                         </span>
                       </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -2450,12 +2523,19 @@ export function SparrowxInfraDashboard() {
                     <button
                       type="button"
                       disabled={Boolean(actionBusy)}
-                      onClick={() => setTerminateConfirmOpen(true)}
-                      title="Terminate subscription and permanently delete server"
+                      onClick={() => {
+                        setTerminateTarget(activeServer);
+                        setForceTerminate(false);
+                      }}
+                      title={
+                        isAdmin
+                          ? "Permanently delete this VPS/VDS from Proxmox and dashboard"
+                          : "Terminate subscription and permanently delete server"
+                      }
                       className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-950/40 hover:bg-rose-900/60 px-3 text-xs font-medium text-rose-200 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
-                      <span>Terminate</span>
+                      <span>{isAdmin ? "Delete Server" : "Terminate"}</span>
                     </button>
                   </div>
                 </div>
@@ -2470,6 +2550,10 @@ export function SparrowxInfraDashboard() {
                       <code className="font-mono text-xs text-emerald-300 truncate select-all">
                         {headerConnectCmd}
                       </code>
+                    ) : isIpv4Address(activeServer.tunnelPrivateIp) ? (
+                      <span className="font-mono text-xs text-sky-300">
+                        {activeServer.tunnelPrivateIp} (Tunnel / Private IP — assign public NAT IP for external SSH)
+                      </span>
                     ) : (
                       <span className="font-mono text-xs text-amber-300">
                         Pending IPv4 allocation
@@ -3297,8 +3381,24 @@ export function SparrowxInfraDashboard() {
                         <div className="grid grid-cols-2 gap-3 tabular-nums">
                           <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
                             <span className="text-zinc-400 block">Primary IPv4</span>
-                            <span className={`mt-1 block font-mono font-semibold ${hasAssignedIpv4 ? "text-white" : "text-amber-300"}`}>
-                              {hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IP..."}
+                            <span
+                              className={`mt-1 block font-mono font-semibold ${
+                                hasAssignedIpv4
+                                  ? isPrivateIpv4Address(activeServer.ipv4)
+                                    ? "text-sky-300"
+                                    : "text-white"
+                                  : isIpv4Address(activeServer.tunnelPrivateIp)
+                                    ? "text-sky-300"
+                                    : "text-amber-300"
+                              }`}
+                            >
+                              {hasAssignedIpv4
+                                ? isPrivateIpv4Address(activeServer.ipv4)
+                                  ? `${activeServer.ipv4} (LAN)`
+                                  : activeServer.ipv4
+                                : isIpv4Address(activeServer.tunnelPrivateIp)
+                                  ? `${activeServer.tunnelPrivateIp} (Tunnel)`
+                                  : "Allocating IP..."}
                             </span>
                           </div>
                           <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-3.5">
@@ -3847,7 +3947,13 @@ export function SparrowxInfraDashboard() {
                         <div>
                           <span className="text-zinc-400 block">Primary IPv4</span>
                           <span className="text-sm font-semibold text-white">
-                            {hasAssignedIpv4 ? activeServer.ipv4 : "Allocating IP..."}
+                            {hasAssignedIpv4
+                              ? isPrivateIpv4Address(activeServer.ipv4)
+                                ? `${activeServer.ipv4} (Private / LAN)`
+                                : activeServer.ipv4
+                              : isIpv4Address(activeServer.tunnelPrivateIp)
+                                ? `${activeServer.tunnelPrivateIp} (Tunnel)`
+                                : "Allocating IP..."}
                           </span>
                         </div>
                         {hasAssignedIpv4 && (
@@ -5068,44 +5174,92 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
       />
 
       <ConfirmDialog
-        open={terminateConfirmOpen && Boolean(activeServer)}
-        title="Terminate subscription & delete server?"
-        description={
-          <div className="space-y-3">
-            <p>
-              This permanently destroys <strong className="text-white">{activeServer?.name}</strong>{" "}
-              and all of its data. This action cannot be undone.
-            </p>
-            {isAdmin && (
-              <label className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={forceTerminate}
-                  onChange={(e) => setForceTerminate(e.target.checked)}
-                  className="mt-0.5 size-4 rounded border-amber-400/50 bg-[#04060A] accent-amber-400 shrink-0"
-                />
-                <span>Force remove from panel even if compute node is unreachable</span>
-              </label>
-            )}
-          </div>
+        open={Boolean(terminateTarget)}
+        title={
+          isAdmin && terminateTarget
+            ? `Permanently delete ${terminateTarget.category === "vds" || terminateTarget.category === "dedicated" || terminateTarget.category === "bare-metal" ? "VDS" : "VPS"} "${terminateTarget.name}"?`
+            : "Terminate subscription & delete server?"
         }
-        confirmLabel="Terminate & delete server"
+        description={
+          terminateTarget ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-rose-500/35 bg-rose-950/35 px-3 py-2.5 text-xs text-rose-100 leading-relaxed">
+                <strong className="text-rose-200 font-semibold">Irreversible Action:</strong>{" "}
+                This will stop and purge the Proxmox VM, destroy all NVMe disks and snapshots, and permanently remove this server from the dashboard.
+              </div>
+              <dl className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#050505] p-3 text-[11px] tabular-nums">
+                <div className="min-w-0">
+                  <dt className="text-zinc-500">Instance</dt>
+                  <dd className="font-mono font-semibold text-white truncate">
+                    {terminateTarget.name}{" "}
+                    <span className="text-zinc-400 font-normal">
+                      ({terminateTarget.category === "vds" || terminateTarget.category === "dedicated" || terminateTarget.category === "bare-metal" ? "VDS" : "VPS"} #{terminateTarget.vmid})
+                    </span>
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-zinc-500">Region</dt>
+                  <dd className="font-mono text-zinc-200 truncate">{terminateTarget.region}</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-zinc-500">IPv4</dt>
+                  <dd className="font-mono text-zinc-200 truncate">
+                    {isIpv4Address(terminateTarget.ipv4) ? (
+                      <>
+                        {terminateTarget.ipv4}
+                        <span className="block text-[10px] text-emerald-400">
+                          Released back to IP Pool
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-zinc-400">Unassigned</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-zinc-500">{isAdmin && terminateTarget.ownerEmail ? "Hostname / Owner" : "Hostname"}</dt>
+                  <dd className="font-mono text-zinc-200 truncate">
+                    {terminateTarget.hostname}
+                    {isAdmin && terminateTarget.ownerEmail && (
+                      <span className="block text-[10px] text-zinc-400 truncate">
+                        {terminateTarget.ownerEmail}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              {isAdmin && (
+                <label className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={forceTerminate}
+                    onChange={(e) => setForceTerminate(e.target.checked)}
+                    className="mt-0.5 size-4 rounded border-amber-400/50 bg-[#04060A] accent-amber-400 shrink-0"
+                  />
+                  <span>Force delete from dashboard &amp; release IP even if Proxmox is unreachable or times out</span>
+                </label>
+              )}
+            </div>
+          ) : null
+        }
+        confirmLabel="Permanently Delete Server"
         tone="danger"
-        requireConfirmText={activeServer?.name}
+        requireConfirmText={terminateTarget?.name}
         busy={actionBusy === "terminate"}
         onCancel={() => {
           if (actionBusy !== "terminate") {
-            setTerminateConfirmOpen(false);
+            setTerminateTarget(null);
             setForceTerminate(false);
           }
         }}
         onConfirm={async () => {
-          const ok = await runAction(
-            "terminate",
-            isAdmin && forceTerminate ? { force: true } : undefined,
-          );
+          if (!terminateTarget) return;
+          const ok = await runAction("terminate", {
+            serverIdOverride: terminateTarget.id,
+            ...(isAdmin && forceTerminate ? { force: true } : {}),
+          });
           if (ok) {
-            setTerminateConfirmOpen(false);
+            setTerminateTarget(null);
             setForceTerminate(false);
           }
         }}
