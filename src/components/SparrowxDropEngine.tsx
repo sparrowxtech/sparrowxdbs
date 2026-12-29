@@ -467,6 +467,15 @@ export function SparrowxDropEngine() {
       filename: rawFile.name,
     });
 
+    // Ask desktop notification permission up front (non-blocking) so we can alert when upload completes
+    try {
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+        void Notification.requestPermission().catch(() => {});
+      }
+    } catch {
+      // Ignore unsupported/blocked Notification API
+    }
+
     // Best-effort screen Wake Lock so device doesn't sleep during long uploads
     let wakeLock: { release?: () => Promise<void> } | null = null;
     try {
@@ -697,6 +706,22 @@ export function SparrowxDropEngine() {
         // ignore
       }
       setUploadProgress(100);
+      // Fire desktop notification once upload finishes (even if user switched tabs)
+      try {
+        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+          const note = new Notification("Upload complete — SparrowX Drop", {
+            body: `${rawFile.name} (${formatByteProgress(rawFile.size)}) is saved in your Vault and ready to share.`,
+            icon: "/logos/sparrowx-drop.png",
+            tag: `spx-upload-${uploadId}`,
+          });
+          note.onclick = () => {
+            window.focus();
+            note.close();
+          };
+        }
+      } catch {
+        // Ignore Notification errors
+      }
       setTimeout(() => {
         if (!hadError) {
           setUploadProgress(0);
