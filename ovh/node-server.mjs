@@ -641,20 +641,493 @@ async function validateSafeTargetUrl(rawUrl) {
   }
 }
 
-function sanitizeTargetJob(job) {
-  let targetHost = "";
+function normalizePterodactylPullTarget(rawUrl) {
+  let urlObj;
   try {
-    targetHost = new URL(job.targetUrl).host;
+    urlObj = new URL(String(rawUrl || "").trim());
   } catch {
-    targetHost = "";
+    return { ok: false, error: "Invalid Pterodactyl server URL." };
+  }
+  if (urlObj.protocol !== "http:" && urlObj.protocol !== "https:") {
+    return { ok: false, error: "Only http:// and https:// Pterodactyl panel URLs are supported." };
+  }
+  const path = urlObj.pathname;
+  // Already a Client API pull endpoint: /api/client/servers/<id>/files/pull
+  const apiMatch = path.match(/\/api\/client\/servers\/([a-zA-Z0-9-]+)\/files\/pull\/?$/);
+  if (apiMatch) {
+    return {
+      ok: true,
+      url: `${urlObj.origin}/api/client/servers/${apiMatch[1]}/files/pull`,
+      serverId: apiMatch[1],
+    };
+  }
+  // Standard panel server page URL: /server/<id>(/files|/console|...)
+  const pageMatch = path.match(/\/server\/([a-zA-Z0-9-]+)(?:\/|$)/);
+  if (pageMatch) {
+    return {
+      ok: true,
+      url: `${urlObj.origin}/api/client/servers/${pageMatch[1]}/files/pull`,
+      serverId: pageMatch[1],
+    };
+  }
+  return {
+    ok: false,
+    error: "Enter a Pterodactyl server URL (e.g. https://panel.example.com/server/a1b2c3d4) or /api/client/servers/<id>/files/pull.",
+  };
+}
+
+function sanitizeTargetDirectory(rawDir) {
+  let dir = String(rawDir || "/").trim().slice(0, 200);
+  if (!dir) return "/";
+  if (!dir.startsWith("/")) dir = `/${dir}`;
+  if (dir.includes("..") || /[\r\n\0\\]/.test(dir)) {
+    return null;
+  }
+  return dir.replace(/\/{2,}/g, "/");
+}
+
+async function validateSafeRemoteHost(rawHostOrUrl, defaultPort) {
+  const raw = String(rawHostOrUrl || "").trim();
+  if (!raw) {
+    return { ok: false, error: "Server host or IP address is required." };
+  }
+  let hostname = "";
+  let port = Number(defaultPort) || 22;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw)) {
+    let urlObj;
+    try {
+      urlObj = new URL(raw);
+    } catch {
+      return { ok: false, error: "Invalid server address URL." };
+    }
+    const proto = urlObj.protocol.toLowerCase();
+    if (proto !== "sftp:" && proto !== "ftp:" && proto !== "ftps:" && proto !== "ssh:") {
+      return { ok: false, error: "Protocol must be sftp://, ftp://, or ftps://." };
+    }
+    hostname = urlObj.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (urlObj.port) port = Number(urlObj.port);
+  } else {
+    // Support plain "host", "host:port", or "[ipv6]:port"
+    const ipv6BracketMatch = raw.match(/^\[([^\]]+)\](?::(\d+))?$/);
+    if (ipv6BracketMatch) {
+      hostname = ipv6BracketMatch[1].toLowerCase();
+      if (ipv6BracketMatch[2]) port = Number(ipv6BracketMatch[2]);
+    } else {
+      const stripped = raw.split("/")[0];
+      const colonCount = (stripped.match(/:/g) || []).length;
+      if (colonCount === 1) {
+        const [h, p] = stripped.split(":");
+        hostname = String(h || "").trim().toLowerCase();
+        if (p) port = Number(p);
+      } else {
+        hostname = stripped.trim().toLowerCase();
+      }
+    }
+  }
+  if (!hostname) {
+    return { ok: false, error: "Server hostname or IP is required." };
+  }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { ok: false, error: "Port must be a valid number between 1 and 65535." };
+  }
+  const blockedExact = new Set([
+    "localhost",
+    "sparrowx-postgres",
+    "sparrowx-postgrest",
+    "sparrowx-redis",
+    "postgres",
+    "postgrest",
+    "redis",
+    "metadata.google.internal",
+  ]);
+  if (
+    blockedExact.has(hostname) ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal") ||
+    hostname.endsWith(".localhost")
+  ) {
+    return { ok: false, error: "Private or internal hosts are blocked for security." };
+  }
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(":")) {
+    if (isBlockedIpAddress(hostname)) {
+      return { ok: false, error: "Private, loopback, or link-local IP addresses are blocked." };
+    }
+    return {
+      ok: true,
+      hostname,
+      port,
+      resolvedAddress: hostname,
+      resolvedFamily: hostname.includes(":") ? 6 : 4,
+    };
+  }
+  try {
+    const records = await dnsLookup(hostname, { all: true, verbatim: true });
+    if (!records || records.length === 0) {
+      return { ok: false, error: "Remote server hostname could not be resolved." };
+    }
+    for (const rec of records) {
+      if (isBlockedIpAddress(rec.address)) {
+        return { ok: false, error: "Remote hostname resolves to a blocked private/internal IP address." };
+      }
+    }
+    return {
+      ok: true,
+      hostname,
+      port,
+      resolvedAddress: records[0].address,
+      resolvedFamily: records[0].family,
+    };
+  } catch {
+    return { ok: false, error: "Failed to resolve remote server hostname via DNS." };
+  }
+}
+
+function openPinnedSourceStream(sourceValidation, signal) {
+  return new Promise((resolveSrc, rejectSrc) => {
+    const srcUrl = sourceValidation.url;
+    const srcIsHttps = srcUrl.protocol === "https:";
+    const srcRequester = srcIsHttps ? httpsRequest : httpRequest;
+    const srcReq = srcRequester(
+      {
+        protocol: srcUrl.protocol,
+        hostname: srcUrl.hostname,
+        port: srcUrl.port ? Number(srcUrl.port) : srcIsHttps ? 443 : 80,
+        path: `${srcUrl.pathname}${srcUrl.search}`,
+        method: "GET",
+        headers: { "User-Agent": "SparrowX-Drop-TargetDelivery/1.0" },
+        timeout: 60_000,
+        ...(sourceValidation.resolvedAddress
+          ? {
+              lookup: (_host, opts, cb) => {
+                const family =
+                  sourceValidation.resolvedFamily || (sourceValidation.resolvedAddress.includes(":") ? 6 : 4);
+                if (opts && opts.all) {
+                  cb(null, [{ address: sourceValidation.resolvedAddress, family }]);
+                } else {
+                  cb(null, sourceValidation.resolvedAddress, family);
+                }
+              },
+            }
+          : {}),
+      },
+      (srcResp) => {
+        const srcStatus = srcResp.statusCode || 0;
+        if (srcStatus < 200 || srcStatus >= 300) {
+          srcResp.resume();
+          const err = new Error(`Source link returned HTTP ${srcStatus}`);
+          err.httpStatus = srcStatus;
+          err.retryable = srcStatus >= 500 || srcStatus === 408 || srcStatus === 429;
+          rejectSrc(err);
+          return;
+        }
+        const lenHeader = Number(srcResp.headers["content-length"]);
+        resolveSrc({
+          stream: srcResp,
+          req: srcReq,
+          contentLength: Number.isFinite(lenHeader) && lenHeader > 0 ? lenHeader : 0,
+        });
+      },
+    );
+    const onAbort = () => {
+      const abortErr = new Error("Job cancelled by user");
+      abortErr.cancelled = true;
+      srcReq.destroy(abortErr);
+      rejectSrc(abortErr);
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+    srcReq.on("timeout", () => {
+      const tErr = new Error("Source link connection timed out");
+      tErr.retryable = true;
+      srcReq.destroy(tErr);
+    });
+    srcReq.on("error", (err) => {
+      signal.removeEventListener("abort", onAbort);
+      if (!err.cancelled && err.retryable === undefined) err.retryable = true;
+      rejectSrc(err);
+    });
+    srcReq.on("close", () => {
+      signal.removeEventListener("abort", onAbort);
+    });
+    srcReq.end();
+  });
+}
+
+function createTargetProgressMeter(jobId, initialTotalBytes) {
+  const startedAtMs = Date.now();
+  let bytesSent = 0;
+  let lastSampleMs = startedAtMs;
+  let lastSampleBytes = 0;
+  let smoothedBps = 0;
+  let lastPersistMs = startedAtMs;
+
+  return new Transform({
+    transform(chunk, _encoding, callback) {
+      bytesSent += chunk.byteLength;
+      const now = Date.now();
+      const dtSec = (now - lastSampleMs) / 1000;
+      if (dtSec >= 0.8) {
+        const instBps = (bytesSent - lastSampleBytes) / dtSec;
+        smoothedBps = smoothedBps === 0 ? instBps : smoothedBps * 0.6 + instBps * 0.4;
+        lastSampleMs = now;
+        lastSampleBytes = bytesSent;
+        const total = initialTotalBytes > 0 ? initialTotalBytes : 0;
+        const percent = total > 0 ? Math.min(99, Math.round((bytesSent / total) * 100)) : 50;
+        const remaining = total > 0 ? Math.max(0, total - bytesSent) : 0;
+        const etaSec = total > 0 && smoothedBps > 0 ? Math.ceil(remaining / smoothedBps) : 0;
+        if (now - lastPersistMs >= 1800) {
+          lastPersistMs = now;
+          void updateTargetJobRecord(jobId, (cur) => ({
+            ...cur,
+            bytesSent,
+            ...(total > 0 ? { totalBytes: total, fileSize: total } : {}),
+            percent,
+            speedBps: Math.round(smoothedBps),
+            etaSec,
+          }));
+        }
+      }
+      callback(null, chunk);
+    },
+  });
+}
+
+async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, signal, sourceValidation) {
+  let ssh2Mod;
+  try {
+    ssh2Mod = await import("ssh2");
+  } catch {
+    const err = new Error("SFTP driver (ssh2) is not installed on the server. Rebuild the sparrowx container.");
+    err.retryable = false;
+    throw err;
+  }
+  const { Client } = ssh2Mod;
+  const safeName = String(job.filename || fileRecord?.name || "upload").replace(/[\\/]/g, "_");
+  const cleanDir = String(job.targetDirectory || "/").replace(/\/+$/, "");
+  const remoteFilePath = `${cleanDir}/${safeName}`.replace(/\/{2,}/g, "/");
+
+  let srcStream = null;
+  let srcReq = null;
+  let knownTotal = job.totalBytes || 0;
+  if (sourceValidation) {
+    const opened = await openPinnedSourceStream(sourceValidation, signal);
+    srcStream = opened.stream;
+    srcReq = opened.req;
+    if (opened.contentLength > 0) knownTotal = opened.contentLength;
+  } else {
+    srcStream = createReadStream(filePath);
+  }
+
+  return new Promise((resolveAttempt, rejectAttempt) => {
+    const conn = new Client();
+    const throttle = createSmartThrottleStream("download");
+    const progressMeter = createTargetProgressMeter(job.id, knownTotal);
+    let settled = false;
+    let writeStream = null;
+
+    const cleanup = () => {
+      try { srcReq?.destroy(); } catch {}
+      try { srcStream?.destroy(); } catch {}
+      try { throttle.destroy(); } catch {}
+      try { progressMeter.destroy(); } catch {}
+      try { writeStream?.destroy(); } catch {}
+      try { conn.end(); } catch {}
+    };
+    const safeReject = (err) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", onAbort);
+      cleanup();
+      rejectAttempt(err);
+    };
+    const safeResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", onAbort);
+      try { conn.end(); } catch {}
+      resolveAttempt(val);
+    };
+    const onAbort = () => {
+      const abortErr = new Error("Job cancelled by user");
+      abortErr.cancelled = true;
+      safeReject(abortErr);
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    const ensureRemoteDirs = (sftp, dirPath, done) => {
+      const parts = String(dirPath || "/").split("/").filter(Boolean);
+      let current = "";
+      let idx = 0;
+      const step = () => {
+        if (idx >= parts.length) {
+          done();
+          return;
+        }
+        current += `/${parts[idx]}`;
+        idx += 1;
+        sftp.mkdir(current, () => step()); // Ignore if directory already exists
+      };
+      step();
+    };
+
+    conn.on("error", (err) => {
+      const msg = String(err?.message || "SFTP connection error");
+      if (/all configured authentication methods failed|permission denied/i.test(msg)) {
+        err.retryable = false;
+      } else if (err.retryable === undefined) {
+        err.retryable = true;
+      }
+      safeReject(err);
+    });
+
+    conn.on("ready", () => {
+      conn.sftp((sftpErr, sftp) => {
+        if (sftpErr) {
+          sftpErr.retryable = true;
+          safeReject(sftpErr);
+          return;
+        }
+        ensureRemoteDirs(sftp, cleanDir || "/", () => {
+          writeStream = sftp.createWriteStream(remoteFilePath);
+          writeStream.on("error", (wsErr) => {
+            if (/permission denied|no such file/i.test(String(wsErr?.message || ""))) {
+              wsErr.retryable = false;
+            }
+            safeReject(wsErr);
+          });
+          writeStream.on("close", () => {
+            if (!settled) safeResolve({ statusCode: 200, bytesWritten: knownTotal });
+          });
+          srcStream.on("error", safeReject);
+          throttle.on("error", safeReject);
+          progressMeter.on("error", safeReject);
+          srcStream.pipe(throttle).pipe(progressMeter).pipe(writeStream);
+        });
+      });
+    });
+
+    conn.connect({
+      host: hostValidation.resolvedAddress,
+      port: hostValidation.port,
+      username: job.sftpUsername,
+      password: job.sftpPassword,
+      readyTimeout: 20_000,
+      keepaliveInterval: 15_000,
+      keepaliveCountMax: 4,
+    });
+  });
+}
+
+async function sendTargetFtpAttempt(job, fileRecord, filePath, hostValidation, signal, sourceValidation) {
+  let ftpMod;
+  try {
+    ftpMod = await import("basic-ftp");
+  } catch {
+    const err = new Error("FTP driver (basic-ftp) is not installed on the server. Rebuild the sparrowx container.");
+    err.retryable = false;
+    throw err;
+  }
+  const client = new ftpMod.Client(60_000);
+  const safeName = String(job.filename || fileRecord?.name || "upload").replace(/[\\/]/g, "_");
+  const cleanDir = String(job.targetDirectory || "/").trim() || "/";
+
+  let srcStream = null;
+  let srcReq = null;
+  let knownTotal = job.totalBytes || 0;
+  if (sourceValidation) {
+    const opened = await openPinnedSourceStream(sourceValidation, signal);
+    srcStream = opened.stream;
+    srcReq = opened.req;
+    if (opened.contentLength > 0) knownTotal = opened.contentLength;
+  } else {
+    srcStream = createReadStream(filePath);
+  }
+
+  const throttle = createSmartThrottleStream("download");
+  const progressMeter = createTargetProgressMeter(job.id, knownTotal);
+  const onAbort = () => {
+    try { srcReq?.destroy(); } catch {}
+    try { srcStream?.destroy(); } catch {}
+    try { throttle.destroy(); } catch {}
+    try { progressMeter.destroy(); } catch {}
+    try { client.close(); } catch {}
+  };
+  if (signal.aborted) {
+    onAbort();
+    const abortErr = new Error("Job cancelled by user");
+    abortErr.cancelled = true;
+    throw abortErr;
+  }
+  signal.addEventListener("abort", onAbort, { once: true });
+
+  try {
+    await client.access({
+      host: hostValidation.resolvedAddress,
+      port: hostValidation.port,
+      user: job.sftpUsername,
+      password: job.sftpPassword,
+      secure: Boolean(job.useTls),
+      ...(job.useTls ? { secureOptions: { servername: hostValidation.hostname } } : {}),
+    });
+    if (cleanDir && cleanDir !== "/") {
+      await client.ensureDir(cleanDir);
+    }
+    srcStream.on("error", (e) => progressMeter.destroy(e));
+    throttle.on("error", (e) => progressMeter.destroy(e));
+    srcStream.pipe(throttle).pipe(progressMeter);
+    await client.uploadFrom(progressMeter, safeName);
+    return { statusCode: 200, bytesWritten: knownTotal };
+  } catch (err) {
+    if (signal.aborted) {
+      const abortErr = new Error("Job cancelled by user");
+      abortErr.cancelled = true;
+      throw abortErr;
+    }
+    const msg = String(err?.message || "FTP upload failed.");
+    if (err?.code === 530 || /login incorrect|authentication failed|530/i.test(msg)) {
+      err.retryable = false;
+    } else if (err.retryable === undefined) {
+      err.retryable = true;
+    }
+    throw err;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    try { srcReq?.destroy(); } catch {}
+    try { srcStream?.destroy(); } catch {}
+    try { throttle.destroy(); } catch {}
+    try { progressMeter.destroy(); } catch {}
+    try { client.close(); } catch {}
+  }
+}
+
+function sanitizeTargetJob(job) {
+  let targetHost = job.targetHost || "";
+  if (!targetHost) {
+    try {
+      targetHost = new URL(job.targetUrl).host;
+    } catch {
+      targetHost = "";
+    }
   }
   return {
     id: job.id,
-    fileId: job.fileId,
+    fileId: job.fileId || "",
     filename: job.filename,
     fileSize: job.fileSize,
     mode: job.mode,
     targetHost,
+    ...(job.targetPort ? { targetPort: job.targetPort } : {}),
+    ...(job.useTls !== undefined ? { useTls: Boolean(job.useTls) } : {}),
+    targetDirectory:
+      job.targetDirectory ||
+      (job.mode === "ptero_pull" || job.mode === "sftp" || job.mode === "ftp" ? "/" : undefined),
     label: job.label || "",
     status: job.status,
     bytesSent: job.bytesSent || 0,
@@ -670,7 +1143,7 @@ function sanitizeTargetJob(job) {
     startedAt: job.startedAt || null,
     completedAt: job.completedAt || null,
     updatedAt: job.updatedAt || job.createdAt,
-    hasAuthHeader: Boolean(job.authHeader),
+    hasAuthHeader: Boolean(job.authHeader || job.sftpPassword),
   };
 }
 
@@ -701,12 +1174,15 @@ function trimTargetJobHistory(jobs) {
   );
 }
 
-function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal) {
+function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal, sourceValidation = null) {
   return new Promise((resolveAttempt, rejectAttempt) => {
     const urlObj = validation.url;
     const isHttps = urlObj.protocol === "https:";
     const requester = isHttps ? httpsRequest : httpRequest;
     const isWebhook = job.mode === "webhook_json";
+    const isPteroPull = job.mode === "ptero_pull";
+    const isJsonPost = isWebhook || isPteroPull;
+    const isExternalStream = !isJsonPost && Boolean(job.sourceUrl) && Boolean(sourceValidation);
     const method = job.mode === "http_put" ? "PUT" : "POST";
 
     let bodyBuffer = null;
@@ -714,28 +1190,48 @@ function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal) {
       "User-Agent": "SparrowX-Drop-TargetDelivery/1.0",
     };
     if (job.authHeader && String(job.authHeader).trim()) {
-      headers["Authorization"] = String(job.authHeader).trim();
+      const trimmedAuth = String(job.authHeader).trim();
+      headers["Authorization"] =
+        isPteroPull && !/^bearer\s+/i.test(trimmedAuth)
+          ? `Bearer ${trimmedAuth}`
+          : trimmedAuth;
     }
 
-    if (isWebhook) {
+    if (isPteroPull) {
       const origin = `https://file.${SPARROWX_DOMAIN}`;
+      const pullSourceUrl =
+        job.sourceUrl || `${origin}/api/storage/download/${encodeURIComponent(fileRecord.id)}`;
+      const payload = {
+        url: pullSourceUrl,
+        directory: job.targetDirectory || "/",
+        filename: String(job.filename || fileRecord?.name || "download").slice(0, 240),
+        use_header: true,
+        foreground: false,
+      };
+      bodyBuffer = Buffer.from(JSON.stringify(payload), "utf-8");
+      headers["Accept"] = "application/json";
+      headers["Content-Type"] = "application/json";
+      headers["Content-Length"] = bodyBuffer.byteLength;
+    } else if (isWebhook) {
+      const origin = `https://file.${SPARROWX_DOMAIN}`;
+      const externalUrl = job.sourceUrl || "";
       const payload = {
         event: "sparrowx.file.delivered",
         jobId: job.id,
-        fileId: fileRecord.id,
+        fileId: fileRecord.id || null,
         filename: fileRecord.name,
         size: job.totalBytes,
         type: fileRecord.type || "application/octet-stream",
         sha256: fileRecord.sha256 || null,
-        downloadUrl: `${origin}/f/${fileRecord.id}`,
-        directDownloadUrl: `${origin}/api/storage/download/${fileRecord.id}`,
+        downloadUrl: externalUrl || `${origin}/f/${fileRecord.id}`,
+        directDownloadUrl: externalUrl || `${origin}/api/storage/download/${fileRecord.id}`,
         label: job.label || undefined,
         deliveredAt: new Date().toISOString(),
       };
       bodyBuffer = Buffer.from(JSON.stringify(payload), "utf-8");
       headers["Content-Type"] = "application/json";
       headers["Content-Length"] = bodyBuffer.byteLength;
-    } else {
+    } else if (!isExternalStream) {
       headers["Content-Type"] = fileRecord.type || "application/octet-stream";
       headers["Content-Length"] = job.totalBytes;
       headers["X-SparrowX-Filename"] = encodeURIComponent(String(fileRecord.name || "file"));
@@ -756,141 +1252,234 @@ function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal) {
       resolveAttempt(val);
     };
 
-    const req = requester(
+    const startTargetRequest = (overrideHeaders, sourceStream = null, sourceReq = null) => {
+      const reqHeaders = overrideHeaders ? { ...headers, ...overrideHeaders } : headers;
+      const req = requester(
+        {
+          protocol: urlObj.protocol,
+          hostname: urlObj.hostname,
+          port: urlObj.port ? Number(urlObj.port) : isHttps ? 443 : 80,
+          path: `${urlObj.pathname}${urlObj.search}`,
+          method,
+          headers: reqHeaders,
+          timeout: 60_000,
+          // Pin lookup to pre-validated IP to prevent DNS rebinding SSRF
+          ...(validation.resolvedAddress
+            ? {
+                lookup: (_host, opts, cb) => {
+                  const family = validation.resolvedFamily || (validation.resolvedAddress.includes(":") ? 6 : 4);
+                  if (opts && opts.all) {
+                    cb(null, [{ address: validation.resolvedAddress, family }]);
+                  } else {
+                    cb(null, validation.resolvedAddress, family);
+                  }
+                },
+              }
+            : {}),
+        },
+        (resp) => {
+          const statusCode = resp.statusCode || 0;
+          const errChunks = [];
+          resp.on("data", (c) => {
+            if (errChunks.length < 4) errChunks.push(c);
+          });
+          resp.on("end", () => {
+            if (statusCode >= 200 && statusCode < 300) {
+              safeResolve({ statusCode });
+            } else {
+              const snippet = Buffer.concat(errChunks).toString("utf-8").slice(0, 180).replace(/\s+/g, " ").trim();
+              const err = new Error(
+                `Target returned HTTP ${statusCode}${snippet ? `: ${snippet}` : ""}`,
+              );
+              err.httpStatus = statusCode;
+              err.retryable = statusCode >= 500 || statusCode === 408 || statusCode === 429;
+              safeReject(err);
+            }
+          });
+          resp.on("error", safeReject);
+        },
+      );
+
+      const onAbort = () => {
+        const abortErr = new Error("Job cancelled by user");
+        abortErr.cancelled = true;
+        if (sourceReq) sourceReq.destroy(abortErr);
+        if (sourceStream) sourceStream.destroy(abortErr);
+        req.destroy(abortErr);
+        safeReject(abortErr);
+      };
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener("abort", onAbort, { once: true });
+
+      req.on("timeout", () => {
+        const tErr = new Error("Connection to target timed out");
+        tErr.retryable = true;
+        if (sourceReq) sourceReq.destroy(tErr);
+        if (sourceStream) sourceStream.destroy(tErr);
+        req.destroy(tErr);
+      });
+      req.on("error", (err) => {
+        signal.removeEventListener("abort", onAbort);
+        if (sourceReq) sourceReq.destroy(err);
+        if (sourceStream) sourceStream.destroy(err);
+        if (!err.cancelled && err.retryable === undefined) err.retryable = true;
+        safeReject(err);
+      });
+      req.on("close", () => {
+        signal.removeEventListener("abort", onAbort);
+      });
+
+      if (isJsonPost) {
+        req.end(bodyBuffer);
+        return;
+      }
+
+      // Stream from NVMe or external source URL through Smart Mode throttle + live progress meter
+      const knownTotal =
+        overrideHeaders && Number.isFinite(Number(overrideHeaders["Content-Length"]))
+          ? Number(overrideHeaders["Content-Length"])
+          : job.totalBytes;
+      const startedAtMs = Date.now();
+      let bytesSent = 0;
+      let lastSampleMs = startedAtMs;
+      let lastSampleBytes = 0;
+      let smoothedBps = 0;
+      let lastPersistMs = startedAtMs;
+
+      const progressMeter = new Transform({
+        transform(chunk, _encoding, callback) {
+          bytesSent += chunk.byteLength;
+          const now = Date.now();
+          const dtSec = (now - lastSampleMs) / 1000;
+          if (dtSec >= 0.8) {
+            const instBps = (bytesSent - lastSampleBytes) / dtSec;
+            smoothedBps = smoothedBps === 0 ? instBps : smoothedBps * 0.6 + instBps * 0.4;
+            lastSampleMs = now;
+            lastSampleBytes = bytesSent;
+            const total = knownTotal > 0 ? knownTotal : 0;
+            const percent = total > 0 ? Math.min(99, Math.round((bytesSent / total) * 100)) : 50;
+            const remaining = total > 0 ? Math.max(0, total - bytesSent) : 0;
+            const etaSec = total > 0 && smoothedBps > 0 ? Math.ceil(remaining / smoothedBps) : 0;
+            if (now - lastPersistMs >= 1800) {
+              lastPersistMs = now;
+              void updateTargetJobRecord(job.id, (cur) => ({
+                ...cur,
+                bytesSent,
+                ...(total > 0 ? { totalBytes: total, fileSize: total } : {}),
+                percent,
+                speedBps: Math.round(smoothedBps),
+                etaSec,
+              }));
+            }
+          }
+          callback(null, chunk);
+        },
+      });
+
+      const rs = sourceStream || createReadStream(filePath);
+      const throttle = createSmartThrottleStream("download");
+      const cleanupStreams = () => {
+        if (sourceReq) sourceReq.destroy();
+        rs.destroy();
+        throttle.destroy();
+        progressMeter.destroy();
+      };
+      signal.addEventListener("abort", cleanupStreams, { once: true });
+      rs.on("error", (err) => {
+        req.destroy(err);
+        safeReject(err);
+      });
+      throttle.on("error", (err) => {
+        req.destroy(err);
+        safeReject(err);
+      });
+      progressMeter.on("error", (err) => {
+        req.destroy(err);
+        safeReject(err);
+      });
+      rs.pipe(throttle).pipe(progressMeter).pipe(req);
+    };
+
+    if (!isExternalStream) {
+      startTargetRequest(null, null, null);
+      return;
+    }
+
+    // External link -> target push/folder relay: open SSRF-pinned GET stream first
+    const srcUrl = sourceValidation.url;
+    const srcIsHttps = srcUrl.protocol === "https:";
+    const srcRequester = srcIsHttps ? httpsRequest : httpRequest;
+    const srcReq = srcRequester(
       {
-        protocol: urlObj.protocol,
-        hostname: urlObj.hostname,
-        port: urlObj.port ? Number(urlObj.port) : isHttps ? 443 : 80,
-        path: `${urlObj.pathname}${urlObj.search}`,
-        method,
-        headers,
+        protocol: srcUrl.protocol,
+        hostname: srcUrl.hostname,
+        port: srcUrl.port ? Number(srcUrl.port) : srcIsHttps ? 443 : 80,
+        path: `${srcUrl.pathname}${srcUrl.search}`,
+        method: "GET",
+        headers: { "User-Agent": "SparrowX-Drop-TargetDelivery/1.0" },
         timeout: 60_000,
-        // Pin lookup to pre-validated IP to prevent DNS rebinding SSRF
-        ...(validation.resolvedAddress
+        ...(sourceValidation.resolvedAddress
           ? {
               lookup: (_host, opts, cb) => {
-                const family = validation.resolvedFamily || (validation.resolvedAddress.includes(":") ? 6 : 4);
+                const family = sourceValidation.resolvedFamily || (sourceValidation.resolvedAddress.includes(":") ? 6 : 4);
                 if (opts && opts.all) {
-                  cb(null, [{ address: validation.resolvedAddress, family }]);
+                  cb(null, [{ address: sourceValidation.resolvedAddress, family }]);
                 } else {
-                  cb(null, validation.resolvedAddress, family);
+                  cb(null, sourceValidation.resolvedAddress, family);
                 }
               },
             }
           : {}),
       },
-      (resp) => {
-        const statusCode = resp.statusCode || 0;
-        const errChunks = [];
-        resp.on("data", (c) => {
-          if (errChunks.length < 4) errChunks.push(c);
-        });
-        resp.on("end", () => {
-          if (statusCode >= 200 && statusCode < 300) {
-            safeResolve({ statusCode });
-          } else {
-            const snippet = Buffer.concat(errChunks).toString("utf-8").slice(0, 180).replace(/\s+/g, " ").trim();
-            const err = new Error(
-              `Target returned HTTP ${statusCode}${snippet ? `: ${snippet}` : ""}`,
-            );
-            err.httpStatus = statusCode;
-            err.retryable = statusCode >= 500 || statusCode === 408 || statusCode === 429;
-            safeReject(err);
-          }
-        });
-        resp.on("error", safeReject);
+      (srcResp) => {
+        const srcStatus = srcResp.statusCode || 0;
+        if (srcStatus < 200 || srcStatus >= 300) {
+          srcResp.resume();
+          const err = new Error(`Source link returned HTTP ${srcStatus}`);
+          err.httpStatus = srcStatus;
+          err.retryable = srcStatus >= 500 || srcStatus === 408 || srcStatus === 429;
+          safeReject(err);
+          return;
+        }
+        const extra = {
+          "Content-Type": String(srcResp.headers["content-type"] || "application/octet-stream"),
+          "X-SparrowX-Filename": encodeURIComponent(String(job.filename || fileRecord.name || "file")),
+        };
+        const lenHeader = Number(srcResp.headers["content-length"]);
+        if (Number.isFinite(lenHeader) && lenHeader > 0) {
+          extra["Content-Length"] = lenHeader;
+        }
+        startTargetRequest(extra, srcResp, srcReq);
       },
     );
-
-    const onAbort = () => {
+    const onSrcAbort = () => {
       const abortErr = new Error("Job cancelled by user");
       abortErr.cancelled = true;
-      req.destroy(abortErr);
+      srcReq.destroy(abortErr);
       safeReject(abortErr);
     };
     if (signal.aborted) {
-      onAbort();
+      onSrcAbort();
       return;
     }
-    signal.addEventListener("abort", onAbort, { once: true });
-
-    req.on("timeout", () => {
-      const tErr = new Error("Connection to target timed out");
+    signal.addEventListener("abort", onSrcAbort, { once: true });
+    srcReq.on("timeout", () => {
+      const tErr = new Error("Source link connection timed out");
       tErr.retryable = true;
-      req.destroy(tErr);
+      srcReq.destroy(tErr);
     });
-    req.on("error", (err) => {
-      signal.removeEventListener("abort", onAbort);
+    srcReq.on("error", (err) => {
+      signal.removeEventListener("abort", onSrcAbort);
       if (!err.cancelled && err.retryable === undefined) err.retryable = true;
       safeReject(err);
     });
-    req.on("close", () => {
-      signal.removeEventListener("abort", onAbort);
+    srcReq.on("close", () => {
+      signal.removeEventListener("abort", onSrcAbort);
     });
-
-    if (isWebhook) {
-      req.end(bodyBuffer);
-      return;
-    }
-
-    // Stream file from NVMe through Smart Mode throttle + live progress meter
-    const startedAtMs = Date.now();
-    let bytesSent = 0;
-    let lastSampleMs = startedAtMs;
-    let lastSampleBytes = 0;
-    let smoothedBps = 0;
-    let lastPersistMs = startedAtMs;
-
-    const progressMeter = new Transform({
-      transform(chunk, _encoding, callback) {
-        bytesSent += chunk.byteLength;
-        const now = Date.now();
-        const dtSec = (now - lastSampleMs) / 1000;
-        if (dtSec >= 0.8) {
-          const instBps = (bytesSent - lastSampleBytes) / dtSec;
-          smoothedBps = smoothedBps === 0 ? instBps : smoothedBps * 0.6 + instBps * 0.4;
-          lastSampleMs = now;
-          lastSampleBytes = bytesSent;
-          const total = Math.max(1, job.totalBytes);
-          const percent = Math.min(99, Math.round((bytesSent / total) * 100));
-          const remaining = Math.max(0, job.totalBytes - bytesSent);
-          const etaSec = smoothedBps > 0 ? Math.ceil(remaining / smoothedBps) : 0;
-          if (now - lastPersistMs >= 1800) {
-            lastPersistMs = now;
-            void updateTargetJobRecord(job.id, (cur) => ({
-              ...cur,
-              bytesSent,
-              percent,
-              speedBps: Math.round(smoothedBps),
-              etaSec,
-            }));
-          }
-        }
-        callback(null, chunk);
-      },
-    });
-
-    const rs = createReadStream(filePath);
-    const throttle = createSmartThrottleStream("download");
-    const cleanupStreams = () => {
-      rs.destroy();
-      throttle.destroy();
-      progressMeter.destroy();
-    };
-    signal.addEventListener("abort", cleanupStreams, { once: true });
-    rs.on("error", (err) => {
-      req.destroy(err);
-      safeReject(err);
-    });
-    throttle.on("error", (err) => {
-      req.destroy(err);
-      safeReject(err);
-    });
-    progressMeter.on("error", (err) => {
-      req.destroy(err);
-      safeReject(err);
-    });
-    rs.pipe(throttle).pipe(progressMeter).pipe(req);
+    srcReq.end();
   });
 }
 
@@ -906,33 +1495,47 @@ async function runTargetJob(jobId) {
       return;
     }
 
-    const files = await getStoredFiles();
-    const fileRecord = files.find((f) => f.id === initialJob.fileId);
-    const filePath = fileRecord ? resolveSafeStoragePath(fileRecord.id) : null;
-    if (!fileRecord || !filePath) {
-      await updateTargetJobRecord(jobId, (cur) => ({
-        ...cur,
-        status: "failed",
-        error: "Source file was deleted or is no longer available on disk.",
-        speedBps: 0,
-        etaSec: 0,
-      }));
-      return;
-    }
+    const isExternalSource = Boolean(initialJob.sourceUrl) && !initialJob.fileId;
+    let fileRecord = null;
+    let filePath = null;
+    let fileSize = Number(initialJob.fileSize) || 0;
 
-    let fileSize = 0;
-    try {
-      const info = await stat(filePath);
-      fileSize = info.size;
-    } catch {
-      await updateTargetJobRecord(jobId, (cur) => ({
-        ...cur,
-        status: "failed",
-        error: "Source file missing from NVMe storage.",
-        speedBps: 0,
-        etaSec: 0,
-      }));
-      return;
+    if (isExternalSource) {
+      // External link delivery directly to any target service/folder — no local Vault file needed
+      fileRecord = {
+        id: initialJob.fileId || "",
+        name: initialJob.filename || "download",
+        type: "application/octet-stream",
+        sha256: null,
+      };
+    } else {
+      const files = await getStoredFiles();
+      fileRecord = files.find((f) => f.id === initialJob.fileId);
+      filePath = fileRecord ? resolveSafeStoragePath(fileRecord.id) : null;
+      if (!fileRecord || !filePath) {
+        await updateTargetJobRecord(jobId, (cur) => ({
+          ...cur,
+          status: "failed",
+          error: "Source file was deleted or is no longer available on disk.",
+          speedBps: 0,
+          etaSec: 0,
+        }));
+        return;
+      }
+
+      try {
+        const info = await stat(filePath);
+        fileSize = info.size;
+      } catch {
+        await updateTargetJobRecord(jobId, (cur) => ({
+          ...cur,
+          status: "failed",
+          error: "Source file missing from NVMe storage.",
+          speedBps: 0,
+          etaSec: 0,
+        }));
+        return;
+      }
     }
 
     await updateTargetJobRecord(jobId, (cur) => ({
@@ -944,7 +1547,7 @@ async function runTargetJob(jobId) {
       error: null,
     }));
 
-    if (initialJob.mode !== "webhook_json") {
+    if (initialJob.mode !== "webhook_json" && initialJob.mode !== "ptero_pull") {
       smartTransferState.activeDownloads += 1;
       downloadCounted = true;
     }
@@ -956,13 +1559,20 @@ async function runTargetJob(jobId) {
           ...cur,
           status: "cancelled",
           authHeader: "",
+          sftpPassword: "",
           speedBps: 0,
           etaSec: 0,
         }));
         return;
       }
 
-      const validation = await validateSafeTargetUrl(initialJob.targetUrl);
+      const isSftpOrFtp = initialJob.mode === "sftp" || initialJob.mode === "ftp";
+      const validation = isSftpOrFtp
+        ? await validateSafeRemoteHost(
+            initialJob.targetHost || initialJob.targetUrl,
+            initialJob.targetPort || (initialJob.mode === "sftp" ? 22 : 21),
+          )
+        : await validateSafeTargetUrl(initialJob.targetUrl);
       if (!validation.ok) {
         await updateTargetJobRecord(jobId, (cur) => ({
           ...cur,
@@ -973,6 +1583,22 @@ async function runTargetJob(jobId) {
           etaSec: 0,
         }));
         return;
+      }
+
+      let sourceValidation = null;
+      if (isExternalSource && initialJob.mode !== "webhook_json" && initialJob.mode !== "ptero_pull") {
+        sourceValidation = await validateSafeTargetUrl(initialJob.sourceUrl);
+        if (!sourceValidation.ok) {
+          await updateTargetJobRecord(jobId, (cur) => ({
+            ...cur,
+            status: "failed",
+            attempts: attempt,
+            error: `Invalid source link: ${sourceValidation.error}`,
+            speedBps: 0,
+            etaSec: 0,
+          }));
+          return;
+        }
       }
 
       const currentJobState = await updateTargetJobRecord(jobId, (cur) => ({
@@ -987,23 +1613,44 @@ async function runTargetJob(jobId) {
       if (!currentJobState || currentJobState.status === "cancelled") return;
 
       try {
-        const res = await sendTargetHttpAttempt(
-          currentJobState,
-          fileRecord,
-          filePath,
-          validation,
-          abortController.signal,
-        );
+        const res =
+          initialJob.mode === "sftp"
+            ? await sendTargetSftpAttempt(
+                currentJobState,
+                fileRecord,
+                filePath,
+                validation,
+                abortController.signal,
+                sourceValidation,
+              )
+            : initialJob.mode === "ftp"
+              ? await sendTargetFtpAttempt(
+                  currentJobState,
+                  fileRecord,
+                  filePath,
+                  validation,
+                  abortController.signal,
+                  sourceValidation,
+                )
+              : await sendTargetHttpAttempt(
+                  currentJobState,
+                  fileRecord,
+                  filePath,
+                  validation,
+                  abortController.signal,
+                  sourceValidation,
+                );
         await updateTargetJobRecord(jobId, (cur) => ({
           ...cur,
           status: "completed",
           httpStatus: res.statusCode,
-          bytesSent: cur.mode === "webhook_json" ? cur.totalBytes : fileSize,
+          bytesSent: cur.mode === "webhook_json" || cur.mode === "ptero_pull" ? cur.totalBytes : (res.bytesWritten || fileSize),
           percent: 100,
           speedBps: 0,
           etaSec: 0,
           error: null,
           authHeader: "", // Clear sensitive auth header once delivered
+          sftpPassword: "", // Wipe SFTP/FTP password once delivered
           completedAt: new Date().toISOString(),
         }));
         return;
@@ -1013,6 +1660,7 @@ async function runTargetJob(jobId) {
             ...cur,
             status: "cancelled",
             authHeader: "",
+            sftpPassword: "",
             speedBps: 0,
             etaSec: 0,
           }));
@@ -2664,6 +3312,12 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: "Authentication required" }));
         return;
       }
+      const tierInfo = await resolveCallerDropTier(req, isAdmin, claims);
+      if (tierInfo.tier === "starter") {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Background Target Delivery is a Premium feature. Upgrade to Pro Vault (₹199) or Pro Max (₹499) to unlock." }));
+        return;
+      }
       const clientIp = getEdgeClientIp(req);
       const jobRate = checkEdgeRateLimit(`target-job:${clientIp}`, 20, 60_000);
       if (!jobRate.allowed) {
@@ -2696,21 +3350,24 @@ const server = createServer(async (req, res) => {
         return;
       }
       const fileId = String(parsed.fileId || "").trim();
-      const targetUrl = String(parsed.targetUrl || "").trim();
+      const sourceUrlRaw = String(parsed.sourceUrl || "").trim();
+      const rawFilename = String(parsed.filename || "").trim().slice(0, 240);
+      const targetUrl = String(parsed.targetUrl || parsed.targetHost || "").trim();
       const rawMode = String(parsed.mode || "http_put").trim();
-      const allowedModes = new Set(["http_put", "http_post", "webhook_json"]);
+      const allowedModes = new Set(["http_put", "http_post", "webhook_json", "ptero_pull", "sftp", "ftp"]);
       const mode = allowedModes.has(rawMode) ? rawMode : null;
+      const isSftpOrFtp = mode === "sftp" || mode === "ftp";
       const label = String(parsed.label || "").trim().slice(0, 100);
       const authHeader = String(parsed.authHeader || "").trim().slice(0, 2048);
+      const sftpUsername = String(parsed.username || parsed.sftpUsername || "").trim().slice(0, 200);
+      const sftpPassword = String(parsed.password || parsed.sftpPassword || "").slice(0, 1024);
+      const rawPort = parsed.port !== undefined && String(parsed.port).trim() !== "" ? Number(parsed.port) : (mode === "sftp" ? 22 : 21);
+      const useTls = Boolean(parsed.useTls);
+      const rawTargetDir = parsed.targetDirectory !== undefined ? parsed.targetDirectory : "/";
 
-      if (!fileId || !SAFE_STORAGE_ID_RE.test(fileId)) {
-        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
-        res.end(JSON.stringify({ error: "Valid fileId is required." }));
-        return;
-      }
       if (!mode) {
         res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
-        res.end(JSON.stringify({ error: "Delivery mode must be http_put, http_post, or webhook_json." }));
+        res.end(JSON.stringify({ error: "Delivery mode must be http_put, http_post, webhook_json, ptero_pull, sftp, or ftp." }));
         return;
       }
       if (/[\r\n]/.test(authHeader)) {
@@ -2719,45 +3376,141 @@ const server = createServer(async (req, res) => {
         return;
       }
 
-      const files = await getStoredFiles();
-      const fileRecord = files.find((f) => f.id === fileId);
-      if (!fileRecord) {
-        res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
-        res.end(JSON.stringify({ error: "Source file not found." }));
-        return;
-      }
-      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
-      const isOwner =
-        isAdmin ||
-        claims?.role === "admin" ||
-        (fileRecord.ownerEmail && String(fileRecord.ownerEmail).toLowerCase() === ownerKey);
-      if (!isOwner) {
-        res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
-        res.end(JSON.stringify({ error: "Forbidden: cannot deliver another user's file." }));
-        return;
+      let normalizedTargetUrl = targetUrl;
+      let targetDirectory = "/";
+      let remoteHostInfo = null;
+      if (isSftpOrFtp) {
+        if (!sftpUsername || !sftpPassword) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: `${mode.toUpperCase()} username and password are required.` }));
+          return;
+        }
+        const dirClean = sanitizeTargetDirectory(rawTargetDir);
+        if (!dirClean) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Invalid target directory (must not contain '..' or backslashes)." }));
+          return;
+        }
+        targetDirectory = dirClean;
+        const hostCheck = await validateSafeRemoteHost(targetUrl, rawPort);
+        if (!hostCheck.ok) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: hostCheck.error }));
+          return;
+        }
+        remoteHostInfo = hostCheck;
+        normalizedTargetUrl = `${mode}://${hostCheck.hostname}:${hostCheck.port}${targetDirectory}`;
+      } else if (mode === "ptero_pull") {
+        if (!authHeader) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Pterodactyl Client API key (ptlc_...) is required." }));
+          return;
+        }
+        const dirClean = sanitizeTargetDirectory(rawTargetDir);
+        if (!dirClean) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Invalid target directory (must not contain '..' or backslashes)." }));
+          return;
+        }
+        targetDirectory = dirClean;
+        const pteroNorm = normalizePterodactylPullTarget(targetUrl);
+        if (!pteroNorm.ok) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: pteroNorm.error }));
+          return;
+        }
+        normalizedTargetUrl = pteroNorm.url;
       }
 
-      const validation = await validateSafeTargetUrl(targetUrl);
-      if (!validation.ok) {
-        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
-        res.end(JSON.stringify({ error: validation.error }));
-        return;
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      let resolvedFileId = "";
+      let resolvedFilename = rawFilename || "download";
+      let resolvedFileSize = 0;
+      let validatedSourceUrl = "";
+
+      if (!fileId && sourceUrlRaw) {
+        const srcValidation = await validateSafeTargetUrl(sourceUrlRaw);
+        if (!srcValidation.ok) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: `Invalid source link: ${srcValidation.error}` }));
+          return;
+        }
+        validatedSourceUrl = srcValidation.url.toString();
+        if (!rawFilename) {
+          try {
+            const pathBase = decodeURIComponent(srcValidation.url.pathname.split("/").pop() || "");
+            if (pathBase && pathBase.length <= 200) resolvedFilename = pathBase;
+          } catch {
+            // keep default
+          }
+        }
+      } else {
+        if (!fileId || !SAFE_STORAGE_ID_RE.test(fileId)) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Valid fileId or external sourceUrl is required." }));
+          return;
+        }
+        const files = await getStoredFiles();
+        const fileRecord = files.find((f) => f.id === fileId);
+        if (!fileRecord) {
+          res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Source file not found." }));
+          return;
+        }
+        const isOwner =
+          isAdmin ||
+          claims?.role === "admin" ||
+          (fileRecord.ownerEmail && String(fileRecord.ownerEmail).toLowerCase() === ownerKey);
+        if (!isOwner) {
+          res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Forbidden: cannot deliver another user's file." }));
+          return;
+        }
+        resolvedFileId = fileRecord.id;
+        resolvedFilename = String(fileRecord.name || "file").slice(0, 240);
+        resolvedFileSize = Number(fileRecord.size) || 0;
+      }
+
+      let finalTargetUrl = normalizedTargetUrl;
+      if (!isSftpOrFtp) {
+        const validation = await validateSafeTargetUrl(normalizedTargetUrl);
+        if (!validation.ok) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: validation.error }));
+          return;
+        }
+        // Folder URL support for PUT: if user pastes a remote WebDAV/folder URL ending in "/", append filename
+        if (mode === "http_put" && validation.url.pathname.endsWith("/") && !validation.url.search) {
+          validation.url.pathname = `${validation.url.pathname}${encodeURIComponent(resolvedFilename)}`;
+        }
+        finalTargetUrl = validation.url.toString();
       }
 
       const nowIso = new Date().toISOString();
       const newJob = {
         id: `spx_job_${randomBytes(8).toString("hex")}`,
         ownerEmail: ownerKey,
-        fileId: fileRecord.id,
-        filename: String(fileRecord.name || "file").slice(0, 240),
-        fileSize: Number(fileRecord.size) || 0,
+        fileId: resolvedFileId,
+        sourceUrl: validatedSourceUrl || undefined,
+        filename: resolvedFilename,
+        fileSize: resolvedFileSize,
         mode,
-        targetUrl: validation.url.toString(),
+        targetUrl: finalTargetUrl,
+        ...(remoteHostInfo
+          ? {
+              targetHost: remoteHostInfo.hostname,
+              targetPort: remoteHostInfo.port,
+              sftpUsername,
+              sftpPassword,
+              useTls: mode === "ftp" ? useTls : undefined,
+            }
+          : {}),
+        targetDirectory: mode === "ptero_pull" || isSftpOrFtp ? targetDirectory : undefined,
         label,
-        authHeader,
+        authHeader: isSftpOrFtp ? "" : authHeader,
         status: "queued",
         bytesSent: 0,
-        totalBytes: Number(fileRecord.size) || 0,
+        totalBytes: resolvedFileSize,
         percent: 0,
         speedBps: 0,
         etaSec: 0,
@@ -2801,6 +3554,12 @@ const server = createServer(async (req, res) => {
       if (!isAdmin && !claims) {
         res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const tierInfo = await resolveCallerDropTier(req, isAdmin, claims);
+      if (tierInfo.tier === "starter") {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Background Target Delivery is a Premium feature. Upgrade to Pro Vault (₹199) or Pro Max (₹499) to unlock." }));
         return;
       }
       const jobId = retryTargetJobMatch[1];
@@ -2899,6 +3658,7 @@ const server = createServer(async (req, res) => {
           wasRunning = true;
           job.status = "cancelled";
           job.authHeader = "";
+          job.sftpPassword = "";
           job.speedBps = 0;
           job.etaSec = 0;
           job.updatedAt = new Date().toISOString();

@@ -124,7 +124,7 @@ export interface PersistentFile {
   url: string;
 }
 
-export type TargetDeliveryMode = "http_put" | "http_post" | "webhook_json";
+export type TargetDeliveryMode = "http_put" | "http_post" | "webhook_json" | "ptero_pull" | "sftp" | "ftp";
 
 export interface TargetDeliveryJob {
   id: string;
@@ -133,6 +133,9 @@ export interface TargetDeliveryJob {
   fileSize: number;
   mode: TargetDeliveryMode;
   targetHost: string;
+  targetPort?: number;
+  useTls?: boolean;
+  targetDirectory?: string;
   label: string;
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
   bytesSent: number;
@@ -275,6 +278,19 @@ export function SparrowxDropEngine() {
     return { id: "starter" as const, label: "10 GB Free Vault", quotaLabel: "10.00 GB" };
   }, [dropEntitlement]);
 
+  const isDropPremium = activeDropTier.id === "drop-pro-vault" || activeDropTier.id === "drop-pro-max";
+
+  const requirePremiumTargetAccess = useCallback(() => {
+    if (isDropPremium) return true;
+    setUploadError(
+      "Background Target Delivery (Pterodactyl, folder push & any-link transfer) is for Pro Vault (₹199) and Pro Max (₹499) members.",
+    );
+    if (typeof document !== "undefined") {
+      document.getElementById("drop-pricing")?.scrollIntoView({ behavior: "smooth" });
+    }
+    return false;
+  }, [isDropPremium]);
+
   const handleStartDropUpgrade = (plan: {
     planId: string;
     planName: string;
@@ -339,15 +355,28 @@ export function SparrowxDropEngine() {
   const [targetJobs, setTargetJobs] = useState<TargetDeliveryJob[]>([]);
   const [loadingTargetJobs, setLoadingTargetJobs] = useState<boolean>(false);
   const [targetModalFile, setTargetModalFile] = useState<PersistentFile | null>(null);
+  const [targetLinkModalOpen, setTargetLinkModalOpen] = useState<boolean>(false);
+  const [targetSourceUrl, setTargetSourceUrl] = useState<string>("");
+  const [targetFilename, setTargetFilename] = useState<string>("");
+  const [targetDirectory, setTargetDirectory] = useState<string>("/");
   const [targetUrl, setTargetUrl] = useState<string>("");
-  const [targetMode, setTargetMode] = useState<TargetDeliveryMode>("http_put");
+  const [targetPort, setTargetPort] = useState<string>("");
+  const [targetUsername, setTargetUsername] = useState<string>("");
+  const [targetPassword, setTargetPassword] = useState<string>("");
+  const [targetUseTls, setTargetUseTls] = useState<boolean>(false);
+  const [targetMode, setTargetMode] = useState<TargetDeliveryMode>("sftp");
   const [targetLabel, setTargetLabel] = useState<string>("");
   const [targetAuthHeader, setTargetAuthHeader] = useState<string>("");
   const [targetSubmitting, setTargetSubmitting] = useState<boolean>(false);
   const [targetError, setTargetError] = useState<string | null>(null);
   const [autoTargetEnabled, setAutoTargetEnabled] = useState<boolean>(false);
   const [autoTargetUrl, setAutoTargetUrl] = useState<string>("");
-  const [autoTargetMode, setAutoTargetMode] = useState<TargetDeliveryMode>("http_put");
+  const [autoTargetPort, setAutoTargetPort] = useState<string>("");
+  const [autoTargetUsername, setAutoTargetUsername] = useState<string>("");
+  const [autoTargetPassword, setAutoTargetPassword] = useState<string>("");
+  const [autoTargetUseTls, setAutoTargetUseTls] = useState<boolean>(false);
+  const [autoTargetMode, setAutoTargetMode] = useState<TargetDeliveryMode>("sftp");
+  const [autoTargetDirectory, setAutoTargetDirectory] = useState<string>("/");
   const [autoTargetAuthHeader, setAutoTargetAuthHeader] = useState<string>("");
   const activeTargetJobIdsRef = useRef<Set<string>>(new Set());
 
@@ -417,8 +446,15 @@ export function SparrowxDropEngine() {
 
   const enqueueTargetJob = useCallback(
     async (params: {
-      fileId: string;
+      fileId?: string;
+      sourceUrl?: string;
+      filename?: string;
       targetUrl: string;
+      port?: number;
+      username?: string;
+      password?: string;
+      useTls?: boolean;
+      targetDirectory?: string;
       mode: TargetDeliveryMode;
       label?: string;
       authHeader?: string;
@@ -442,10 +478,35 @@ export function SparrowxDropEngine() {
 
   const handleSubmitTargetModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetModalFile) return;
+    const isLinkOnlyMode = !targetModalFile && targetLinkModalOpen;
+    if (!targetModalFile && !isLinkOnlyMode) return;
+    const isSftpOrFtp = targetMode === "sftp" || targetMode === "ftp";
     const trimmedUrl = targetUrl.trim();
     if (!trimmedUrl) {
-      setTargetError("Please enter a destination HTTP/HTTPS URL.");
+      setTargetError(
+        isSftpOrFtp
+          ? `Please enter your ${targetMode.toUpperCase()} server host or IP.`
+          : targetMode === "ptero_pull"
+            ? "Please enter your Pterodactyl server URL."
+            : "Please enter a destination HTTP/HTTPS URL.",
+      );
+      return;
+    }
+    if (isLinkOnlyMode && !targetSourceUrl.trim()) {
+      setTargetError("Please paste the direct HTTP/HTTPS file download link.");
+      return;
+    }
+    if (isSftpOrFtp && (!targetUsername.trim() || !targetPassword)) {
+      setTargetError(`Please enter your ${targetMode.toUpperCase()} username and password.`);
+      return;
+    }
+    if (targetMode === "ptero_pull" && !targetAuthHeader.trim()) {
+      setTargetError("Please enter your Pterodactyl Client API key (ptlc_...).");
+      return;
+    }
+    const parsedPort = targetPort.trim() ? Number(targetPort.trim()) : undefined;
+    if (isSftpOrFtp && parsedPort !== undefined && (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535)) {
+      setTargetError("Port must be a number between 1 and 65535.");
       return;
     }
     setTargetSubmitting(true);
@@ -455,14 +516,33 @@ export function SparrowxDropEngine() {
         void Notification.requestPermission().catch(() => {});
       }
       await enqueueTargetJob({
-        fileId: targetModalFile.id,
+        ...(targetModalFile ? { fileId: targetModalFile.id } : {}),
+        ...(isLinkOnlyMode ? { sourceUrl: targetSourceUrl.trim(), filename: targetFilename.trim() } : {}),
         targetUrl: trimmedUrl,
+        ...(isSftpOrFtp
+          ? {
+              ...(parsedPort ? { port: parsedPort } : {}),
+              username: targetUsername.trim(),
+              password: targetPassword,
+              ...(targetMode === "ftp" ? { useTls: targetUseTls } : {}),
+              targetDirectory: targetDirectory.trim() || "/",
+            }
+          : {}),
+        ...(targetMode === "ptero_pull" ? { targetDirectory: targetDirectory.trim() || "/" } : {}),
         mode: targetMode,
         label: targetLabel.trim(),
-        authHeader: targetAuthHeader.trim(),
+        ...(isSftpOrFtp ? {} : { authHeader: targetAuthHeader.trim() }),
       });
       setTargetModalFile(null);
+      setTargetLinkModalOpen(false);
+      setTargetSourceUrl("");
+      setTargetFilename("");
+      setTargetDirectory("/");
       setTargetUrl("");
+      setTargetPort("");
+      setTargetUsername("");
+      setTargetPassword("");
+      setTargetUseTls(false);
       setTargetLabel("");
       setTargetAuthHeader("");
     } catch (err) {
@@ -1035,11 +1115,23 @@ export function SparrowxDropEngine() {
         // Auto-queue background target delivery if user enabled it before upload
         if (autoTargetEnabled && autoTargetUrl.trim()) {
           try {
+            const isAutoSftpOrFtp = autoTargetMode === "sftp" || autoTargetMode === "ftp";
+            const parsedAutoPort = autoTargetPort.trim() ? Number(autoTargetPort.trim()) : undefined;
             await enqueueTargetJob({
               fileId: json.file.id,
               targetUrl: autoTargetUrl.trim(),
               mode: autoTargetMode,
-              authHeader: autoTargetAuthHeader.trim(),
+              ...(isAutoSftpOrFtp
+                ? {
+                    ...(parsedAutoPort ? { port: parsedAutoPort } : {}),
+                    username: autoTargetUsername.trim(),
+                    password: autoTargetPassword,
+                    ...(autoTargetMode === "ftp" ? { useTls: autoTargetUseTls } : {}),
+                    targetDirectory: autoTargetDirectory.trim() || "/",
+                  }
+                : {}),
+              ...(autoTargetMode === "ptero_pull" ? { targetDirectory: autoTargetDirectory.trim() || "/" } : {}),
+              ...(isAutoSftpOrFtp ? {} : { authHeader: autoTargetAuthHeader.trim() }),
             });
           } catch (targetErr) {
             setUploadError(
@@ -2544,43 +2636,139 @@ export function SparrowxDropEngine() {
                         <input
                           type="checkbox"
                           checked={autoTargetEnabled}
-                          onChange={(e) => setAutoTargetEnabled(e.target.checked)}
+                          onChange={(e) => {
+                            if (e.target.checked && !requirePremiumTargetAccess()) return;
+                            setAutoTargetEnabled(e.target.checked);
+                          }}
                           className="accent-purple-500 rounded cursor-pointer"
                         />
                         <Send className="size-3.5 text-purple-400" aria-hidden="true" />
                         <span className="font-medium text-white">Auto-send to Target after upload</span>
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-500/35 text-purple-200">
+                          Pro
+                        </span>
                       </label>
                       <span className="text-[11px] text-zinc-400">
                         Runs server-side — safe to close tab once upload finishes
                       </span>
                     </div>
                     {autoTargetEnabled && (
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                        <select
-                          aria-label="Auto-send delivery mode"
-                          value={autoTargetMode}
-                          onChange={(e) => setAutoTargetMode(e.target.value as TargetDeliveryMode)}
-                          className="sm:col-span-3 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-2.5 text-xs text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                        >
-                          <option value="http_put">Direct Push (PUT)</option>
-                          <option value="http_post">Direct Push (POST)</option>
-                          <option value="webhook_json">Webhook Link (JSON)</option>
-                        </select>
-                        <input
-                          type="url"
-                          placeholder="https://target.example.com/upload or presigned URL"
-                          value={autoTargetUrl}
-                          onChange={(e) => setAutoTargetUrl(e.target.value)}
-                          className="sm:col-span-6 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                        />
-                        <input
-                          type="password"
-                          autoComplete="off"
-                          placeholder="Auth header (optional)"
-                          value={autoTargetAuthHeader}
-                          onChange={(e) => setAutoTargetAuthHeader(e.target.value)}
-                          className="sm:col-span-3 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                        />
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                          <select
+                            aria-label="Auto-send delivery mode"
+                            value={autoTargetMode}
+                            onChange={(e) => setAutoTargetMode(e.target.value as TargetDeliveryMode)}
+                            className="sm:col-span-3 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-2.5 text-xs text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                          >
+                            <option value="sftp">SFTP (Server / Ptero)</option>
+                            <option value="ftp">FTP / FTPS Server</option>
+                            <option value="ptero_pull">Pterodactyl API</option>
+                            <option value="http_put">Direct Push (PUT)</option>
+                            <option value="http_post">Direct Push (POST)</option>
+                            <option value="webhook_json">Webhook Link (JSON)</option>
+                          </select>
+                          {autoTargetMode === "sftp" || autoTargetMode === "ftp" ? (
+                            <>
+                              <input
+                                type="text"
+                                placeholder={
+                                  autoTargetMode === "sftp"
+                                    ? "sftp://node.example.com:2022"
+                                    : "ftp.example.com"
+                                }
+                                value={autoTargetUrl}
+                                onChange={(e) => setAutoTargetUrl(e.target.value)}
+                                className="sm:col-span-5 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                              />
+                              <input
+                                type="number"
+                                min={1}
+                                max={65535}
+                                placeholder={autoTargetMode === "sftp" ? "Port (2022/22)" : "Port (21)"}
+                                value={autoTargetPort}
+                                onChange={(e) => setAutoTargetPort(e.target.value)}
+                                className="sm:col-span-2 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-2.5 text-xs font-mono text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                              />
+                              <input
+                                type="text"
+                                placeholder="/ or /plugins"
+                                value={autoTargetDirectory}
+                                onChange={(e) => setAutoTargetDirectory(e.target.value)}
+                                className="sm:col-span-2 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-2.5 text-xs font-mono text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                              />
+                            </>
+                          ) : (
+                            <>
+                              <input
+                                type="url"
+                                placeholder={
+                                  autoTargetMode === "ptero_pull"
+                                    ? "https://panel.example.com/server/a1b2c3d4"
+                                    : "https://target.example.com/upload or folder/"
+                                }
+                                value={autoTargetUrl}
+                                onChange={(e) => setAutoTargetUrl(e.target.value)}
+                                className="sm:col-span-6 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                              />
+                              <input
+                                type="password"
+                                autoComplete="off"
+                                placeholder={
+                                  autoTargetMode === "ptero_pull"
+                                    ? "Ptero API key (ptlc_...)"
+                                    : "Auth header (optional)"
+                                }
+                                value={autoTargetAuthHeader}
+                                onChange={(e) => setAutoTargetAuthHeader(e.target.value)}
+                                className="sm:col-span-3 h-9 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                              />
+                            </>
+                          )}
+                        </div>
+                        {(autoTargetMode === "sftp" || autoTargetMode === "ftp") && (
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                            <input
+                              type="text"
+                              autoComplete="off"
+                              placeholder="Username (e.g. user.a1b2c3d4)"
+                              value={autoTargetUsername}
+                              onChange={(e) => setAutoTargetUsername(e.target.value)}
+                              className="sm:col-span-5 h-8 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                            />
+                            <input
+                              type="password"
+                              autoComplete="off"
+                              placeholder="Password (wiped after delivery)"
+                              value={autoTargetPassword}
+                              onChange={(e) => setAutoTargetPassword(e.target.value)}
+                              className="sm:col-span-5 h-8 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                            />
+                            {autoTargetMode === "ftp" && (
+                              <label className="sm:col-span-2 inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={autoTargetUseTls}
+                                  onChange={(e) => setAutoTargetUseTls(e.target.checked)}
+                                  className="accent-purple-500 rounded cursor-pointer"
+                                />
+                                <span>FTPS (TLS)</span>
+                              </label>
+                            )}
+                          </div>
+                        )}
+                        {autoTargetMode === "ptero_pull" && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] text-zinc-400 shrink-0">Target directory:</span>
+                            <input
+                              type="text"
+                              placeholder="/ or /plugins or /world"
+                              value={autoTargetDirectory}
+                              onChange={(e) => setAutoTargetDirectory(e.target.value)}
+                              className="h-8 w-full sm:w-64 rounded-lg border border-white/[0.12] bg-[#000000] px-2.5 text-xs font-mono text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                            />
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -2612,6 +2800,24 @@ export function SparrowxDropEngine() {
                           className="min-h-[40px] sm:min-h-0 sm:h-8 w-full sm:w-56 rounded-lg border border-white/[0.1] bg-[#000000] pl-8 pr-3 text-xs text-zinc-200 placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
                         />
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!requirePremiumTargetAccess()) return;
+                          setTargetModalFile(null);
+                          setTargetLinkModalOpen(true);
+                          setTargetMode("ptero_pull");
+                          setTargetError(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-purple-500/35 bg-purple-500/10 hover:bg-purple-500/20 text-[11px] font-medium text-purple-200 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                      >
+                        {isDropPremium ? (
+                          <Send className="size-3 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Lock className="size-3 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>Send Any Link</span>
+                      </button>
                       <button
                         type="button"
                         onClick={fetchPersistentFiles}
@@ -2657,13 +2863,19 @@ export function SparrowxDropEngine() {
                             <button
                               type="button"
                               onClick={() => {
+                                if (!requirePremiumTargetAccess()) return;
                                 setTargetModalFile(file);
+                                setTargetLinkModalOpen(false);
                                 setTargetError(null);
                               }}
                               className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg border border-purple-500/35 bg-purple-500/10 hover:bg-purple-500/20 text-purple-200 px-3 text-xs font-medium cursor-pointer transition-colors"
                               aria-label={`Send ${file.name} to target`}
                             >
-                              <Send className="size-3.5" aria-hidden="true" />
+                              {isDropPremium ? (
+                                <Send className="size-3.5" aria-hidden="true" />
+                              ) : (
+                                <Lock className="size-3.5" aria-hidden="true" />
+                              )}
                               <span>Target</span>
                             </button>
                             <button
@@ -2758,13 +2970,19 @@ export function SparrowxDropEngine() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      if (!requirePremiumTargetAccess()) return;
                                       setTargetModalFile(file);
+                                      setTargetLinkModalOpen(false);
                                       setTargetError(null);
                                     }}
                                     className="inline-flex items-center gap-1 min-h-[30px] rounded-lg border border-purple-500/35 bg-purple-500/10 hover:bg-purple-500/20 text-purple-200 px-2.5 text-xs font-medium cursor-pointer transition-colors"
                                     aria-label={`Send ${file.name} to target`}
                                   >
-                                    <Send className="size-3" aria-hidden="true" />
+                                    {isDropPremium ? (
+                                      <Send className="size-3" aria-hidden="true" />
+                                    ) : (
+                                      <Lock className="size-3" aria-hidden="true" />
+                                    )}
                                     <span>Target</span>
                                   </button>
 
@@ -2866,11 +3084,19 @@ export function SparrowxDropEngine() {
                                   ? "Cancelled"
                                   : "Failed";
                         const modeBadge =
-                          job.mode === "http_put"
-                            ? "PUT"
-                            : job.mode === "http_post"
-                              ? "POST"
-                              : "Webhook";
+                          job.mode === "sftp"
+                            ? "SFTP"
+                            : job.mode === "ftp"
+                              ? job.useTls
+                                ? "FTPS"
+                                : "FTP"
+                              : job.mode === "http_put"
+                                ? "PUT"
+                                : job.mode === "http_post"
+                                  ? "POST"
+                                  : job.mode === "ptero_pull"
+                                    ? "Ptero"
+                                    : "Webhook";
                         return (
                           <div key={job.id} className="p-4 sm:px-5 space-y-2.5">
                             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -2887,7 +3113,8 @@ export function SparrowxDropEngine() {
                                   </span>
                                 </div>
                                 <p className="text-[11px] font-mono text-zinc-400 truncate">
-                                  → {job.label ? `${job.label} (${job.targetHost})` : job.targetHost}
+                                  → {job.label ? `${job.label} (${job.targetHost}${job.targetPort ? `:${job.targetPort}` : ""})` : `${job.targetHost}${job.targetPort ? `:${job.targetPort}` : ""}`}
+                                  {(job.mode === "ptero_pull" || job.mode === "sftp" || job.mode === "ftp") && job.targetDirectory ? ` · dir: ${job.targetDirectory}` : ""}
                                   {job.attempts > 0 ? ` · Attempt ${job.attempts}/${job.maxAttempts}` : ""}
                                   {job.httpStatus ? ` · HTTP ${job.httpStatus}` : ""}
                                 </p>
@@ -3431,6 +3658,7 @@ export function SparrowxDropEngine() {
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />500 GB saved vault</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Files up to 5 GB each</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Custom expiry &amp; download limits</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Background Target Delivery (Pterodactyl, folders &amp; links)</li>
                 </ul>
               </div>
               <button
@@ -3483,6 +3711,7 @@ export function SparrowxDropEngine() {
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Unlimited downloads (Smart Mode)</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Unlimited file size (chunked upload + ETA)</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Full speed when free, fair-share when busy</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Background Target Delivery (Pterodactyl, folders &amp; links)</li>
                 </ul>
               </div>
               <button
@@ -3570,36 +3799,44 @@ export function SparrowxDropEngine() {
         onConfirm={() => void confirmDeletePersistentFile()}
       />
 
-      {/* Send to Target Modal (Background Server-Side Delivery) */}
-      {targetModalFile && (
+      {/* Send to Target Modal (Background Server-Side Delivery & Any-Link Pterodactyl Pull) */}
+      {(targetModalFile || targetLinkModalOpen) && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="target-delivery-title"
           onClick={() => {
-            if (!targetSubmitting) setTargetModalFile(null);
+            if (!targetSubmitting) {
+              setTargetModalFile(null);
+              setTargetLinkModalOpen(false);
+            }
           }}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#0B0B0B] p-5 sm:p-6 shadow-2xl space-y-5"
+            className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#0B0B0B] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <h2 id="target-delivery-title" className="text-base font-semibold text-white flex items-center gap-2">
                   <Send className="size-4 text-purple-400 shrink-0" aria-hidden="true" />
-                  <span>Send to Target</span>
+                  <span>{targetModalFile ? "Send to Target" : "Send Any Link to Target"}</span>
                 </h2>
                 <p className="text-xs text-zinc-400 truncate">
-                  {targetModalFile.name} · {formatSize(targetModalFile.size)}
+                  {targetModalFile
+                    ? `${targetModalFile.name} · ${formatSize(targetModalFile.size)}`
+                    : "Send any direct HTTP/HTTPS link to Pterodactyl, a folder URL, S3/R2, or webhook"}
                 </p>
               </div>
               <button
                 type="button"
                 aria-label="Close modal"
                 disabled={targetSubmitting}
-                onClick={() => setTargetModalFile(null)}
+                onClick={() => {
+                  setTargetModalFile(null);
+                  setTargetLinkModalOpen(false);
+                }}
                 className="size-8 rounded-lg border border-white/[0.1] bg-[#000000] text-zinc-400 hover:text-white grid place-items-center cursor-pointer shrink-0"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -3612,6 +3849,9 @@ export function SparrowxDropEngine() {
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
+                      { id: "sftp", label: "SFTP" },
+                      { id: "ftp", label: "FTP / FTPS" },
+                      { id: "ptero_pull", label: "Pterodactyl" },
                       { id: "http_put", label: "Push (PUT)" },
                       { id: "http_post", label: "Push (POST)" },
                       { id: "webhook_json", label: "Webhook" },
@@ -3633,58 +3873,238 @@ export function SparrowxDropEngine() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="target-url-input" className="block text-xs font-medium text-zinc-300">
-                  Target URL
-                </label>
-                <input
-                  id="target-url-input"
-                  type="url"
-                  required
-                  placeholder={
-                    targetMode === "webhook_json"
-                      ? "https://api.yourclient.com/webhook/file-ready"
-                      : "https://storage.yourclient.com/upload/presigned-url"
-                  }
-                  value={targetUrl}
-                  onChange={(e) => setTargetUrl(e.target.value)}
-                  className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                />
-              </div>
+              {!targetModalFile && targetLinkModalOpen && (
+                <>
+                  <div className="space-y-1.5">
+                    <label htmlFor="target-source-url-input" className="block text-xs font-medium text-zinc-300">
+                      Source Download Link
+                    </label>
+                    <input
+                      id="target-source-url-input"
+                      type="url"
+                      required
+                      placeholder="https://example.com/world.zip"
+                      value={targetSourceUrl}
+                      onChange={(e) => setTargetSourceUrl(e.target.value)}
+                      className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="target-filename-input" className="block text-xs font-medium text-zinc-300">
+                      Filename <span className="text-zinc-500">(optional)</span>
+                    </label>
+                    <input
+                      id="target-filename-input"
+                      type="text"
+                      maxLength={240}
+                      placeholder="e.g. world.zip (auto-detected if blank)"
+                      value={targetFilename}
+                      onChange={(e) => setTargetFilename(e.target.value)}
+                      className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+                </>
+              )}
 
-              <div className="space-y-1.5">
-                <label htmlFor="target-label-input" className="block text-xs font-medium text-zinc-300">
-                  Label <span className="text-zinc-500">(optional)</span>
-                </label>
-                <input
-                  id="target-label-input"
-                  type="text"
-                  maxLength={100}
-                  placeholder="e.g. Client S3 Bucket or Webhook"
-                  value={targetLabel}
-                  onChange={(e) => setTargetLabel(e.target.value)}
-                  className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                />
-              </div>
+              {targetMode === "sftp" || targetMode === "ftp" ? (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="col-span-2 space-y-1.5">
+                      <label htmlFor="target-url-input" className="block text-xs font-medium text-zinc-300">
+                        Server Host / IP
+                      </label>
+                      <input
+                        id="target-url-input"
+                        type="text"
+                        required
+                        placeholder={
+                          targetMode === "sftp"
+                            ? "sftp://node1.example.com:2022"
+                            : "ftp.example.com"
+                        }
+                        value={targetUrl}
+                        onChange={(e) => setTargetUrl(e.target.value)}
+                        className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="target-port-input" className="block text-xs font-medium text-zinc-300">
+                        Port
+                      </label>
+                      <input
+                        id="target-port-input"
+                        type="number"
+                        min={1}
+                        max={65535}
+                        placeholder={targetMode === "sftp" ? "2022 / 22" : "21"}
+                        value={targetPort}
+                        onChange={(e) => setTargetPort(e.target.value)}
+                        className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs font-mono text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                      />
+                    </div>
+                  </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="target-auth-input" className="block text-xs font-medium text-zinc-300">
-                  Authorization header <span className="text-zinc-500">(optional)</span>
-                </label>
-                <input
-                  id="target-auth-input"
-                  type="password"
-                  autoComplete="off"
-                  maxLength={2048}
-                  placeholder="Bearer your-token"
-                  value={targetAuthHeader}
-                  onChange={(e) => setTargetAuthHeader(e.target.value)}
-                  className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                />
-              </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1.5">
+                      <label htmlFor="target-user-input" className="block text-xs font-medium text-zinc-300">
+                        Username
+                      </label>
+                      <input
+                        id="target-user-input"
+                        type="text"
+                        required
+                        autoComplete="off"
+                        placeholder={targetMode === "sftp" ? "user.a1b2c3d4" : "ftpuser"}
+                        value={targetUsername}
+                        onChange={(e) => setTargetUsername(e.target.value)}
+                        className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="target-pass-input" className="block text-xs font-medium text-zinc-300">
+                        Password
+                      </label>
+                      <input
+                        id="target-pass-input"
+                        type="password"
+                        required
+                        autoComplete="off"
+                        placeholder="Server password"
+                        value={targetPassword}
+                        onChange={(e) => setTargetPassword(e.target.value)}
+                        className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="target-dir-input" className="block text-xs font-medium text-zinc-300">
+                      Remote Folder
+                    </label>
+                    <input
+                      id="target-dir-input"
+                      type="text"
+                      maxLength={200}
+                      placeholder="/ or /plugins or /world or /public_html"
+                      value={targetDirectory}
+                      onChange={(e) => setTargetDirectory(e.target.value)}
+                      className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs font-mono text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+
+                  {targetMode === "ftp" && (
+                    <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={targetUseTls}
+                        onChange={(e) => setTargetUseTls(e.target.checked)}
+                        className="accent-purple-500 rounded cursor-pointer"
+                      />
+                      <span>Use FTPS (TLS encryption)</span>
+                    </label>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="target-label-input" className="block text-xs font-medium text-zinc-300">
+                      Label <span className="text-zinc-500">(optional)</span>
+                    </label>
+                    <input
+                      id="target-label-input"
+                      type="text"
+                      maxLength={100}
+                      placeholder="e.g. Survival MC SFTP or Backup Server"
+                      value={targetLabel}
+                      onChange={(e) => setTargetLabel(e.target.value)}
+                      className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <label htmlFor="target-url-input" className="block text-xs font-medium text-zinc-300">
+                      {targetMode === "ptero_pull" ? "Pterodactyl Server URL" : "Target URL"}
+                    </label>
+                    <input
+                      id="target-url-input"
+                      type="url"
+                      required
+                      placeholder={
+                        targetMode === "ptero_pull"
+                          ? "https://panel.example.com/server/a1b2c3d4"
+                          : targetMode === "webhook_json"
+                            ? "https://api.yourclient.com/webhook/file-ready"
+                            : "https://cloud.example.com/folder/ or presigned S3/R2 URL"
+                      }
+                      value={targetUrl}
+                      onChange={(e) => setTargetUrl(e.target.value)}
+                      className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+
+                  {targetMode === "ptero_pull" && (
+                    <div className="space-y-1.5">
+                      <label htmlFor="target-dir-input" className="block text-xs font-medium text-zinc-300">
+                        Target Directory
+                      </label>
+                      <input
+                        id="target-dir-input"
+                        type="text"
+                        maxLength={200}
+                        placeholder="/ or /plugins or /world"
+                        value={targetDirectory}
+                        onChange={(e) => setTargetDirectory(e.target.value)}
+                        className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs font-mono text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="target-label-input" className="block text-xs font-medium text-zinc-300">
+                      Label <span className="text-zinc-500">(optional)</span>
+                    </label>
+                    <input
+                      id="target-label-input"
+                      type="text"
+                      maxLength={100}
+                      placeholder={targetMode === "ptero_pull" ? "e.g. Survival MC Server" : "e.g. Client S3 Bucket or Webhook"}
+                      value={targetLabel}
+                      onChange={(e) => setTargetLabel(e.target.value)}
+                      className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="target-auth-input" className="block text-xs font-medium text-zinc-300">
+                      {targetMode === "ptero_pull" ? (
+                        "Pterodactyl Client API Key (required)"
+                      ) : (
+                        <>
+                          Authorization header <span className="text-zinc-500">(optional)</span>
+                        </>
+                      )}
+                    </label>
+                    <input
+                      id="target-auth-input"
+                      type="password"
+                      autoComplete="off"
+                      required={targetMode === "ptero_pull"}
+                      maxLength={2048}
+                      placeholder={targetMode === "ptero_pull" ? "ptlc_..." : "Bearer your-token"}
+                      value={targetAuthHeader}
+                      onChange={(e) => setTargetAuthHeader(e.target.value)}
+                      className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] px-3 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="rounded-lg border border-purple-500/25 bg-purple-500/[0.08] px-3 py-2.5 text-[11px] text-purple-200 leading-relaxed">
-                Runs completely in the background on SparrowX servers with automatic retries. You can close your tab and sleep peacefully — check status anytime when you return.
+                {targetMode === "sftp" || targetMode === "ftp"
+                  ? "Streams directly from SparrowX servers to your SFTP/FTP server in the background. You can close your laptop and sleep — your password is wiped automatically once delivered."
+                  : targetMode === "ptero_pull"
+                    ? "Triggers Pterodactyl Wings to pull the file directly in the background. You can close your tab and sleep peacefully — your API key is wiped after delivery."
+                    : "Runs completely in the background on SparrowX servers with automatic retries. You can close your tab and sleep peacefully — check status anytime when you return."}
               </div>
 
               {targetError && (
@@ -3698,7 +4118,10 @@ export function SparrowxDropEngine() {
                 <button
                   type="button"
                   disabled={targetSubmitting}
-                  onClick={() => setTargetModalFile(null)}
+                  onClick={() => {
+                    setTargetModalFile(null);
+                    setTargetLinkModalOpen(false);
+                  }}
                   className="h-9 px-4 rounded-lg border border-white/[0.12] bg-[#000000] hover:bg-white/[0.06] text-xs font-medium text-zinc-300 cursor-pointer"
                 >
                   Cancel
@@ -3713,7 +4136,13 @@ export function SparrowxDropEngine() {
                   ) : (
                     <Send className="size-3.5" aria-hidden="true" />
                   )}
-                  <span>{targetSubmitting ? "Scheduling..." : "Start Background Delivery"}</span>
+                  <span>
+                    {targetSubmitting
+                      ? "Scheduling..."
+                      : targetMode === "ptero_pull"
+                        ? "Pull to Pterodactyl"
+                        : "Start Background Delivery"}
+                  </span>
                 </button>
               </div>
             </form>

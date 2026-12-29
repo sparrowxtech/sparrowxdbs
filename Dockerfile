@@ -74,6 +74,9 @@ ENV SPARROWX_DATA_DIR="/app/data"
 
 RUN mkdir -p /app/data /app/src/lib
 
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --no-save --no-package-lock --omit=dev --no-audit --no-fund ssh2 basic-ftp
+
 COPY --from=builder /app/.output ./.output
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/ovh ./ovh
