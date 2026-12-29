@@ -1,7 +1,8 @@
 import { createServer, request as httpRequest } from "node:http";
 import { createHash, createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
-import { createReadStream, readFileSync } from "node:fs";
-import { readFile, stat, writeFile, mkdir, unlink } from "node:fs/promises";
+import { createReadStream, createWriteStream, readFileSync } from "node:fs";
+import { readFile, stat, writeFile, mkdir, unlink, rename } from "node:fs/promises";
+import { Transform } from "node:stream";
 import { extname, join, resolve, sep } from "node:path";
 
 // Load persistent .env, /etc/sparrowx/app.env, and .env.local (if present) without overriding existing non-empty process.env vars
@@ -38,6 +39,159 @@ const MAX_EPHEMERAL_DROPS = 500;
 const MAX_EPHEMERAL_TOTAL_BYTES = 256 * 1024 * 1024; // 256 MB total RAM budget against OOM DoS
 const MAX_EPHEMERAL_ITEM_BYTES = 25 * 1024 * 1024; // 25 MB per ephemeral RAM drop
 const MAX_STORAGE_FILE_BYTES = 100 * 1024 * 1024;
+const SMART_CHUNK_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB binary chunks for unlimited-size uploads (bypasses 150M proxy limit)
+const SMART_MODE_CONCURRENCY_THRESHOLD = 2; // <= 2 concurrent transfers = full speed; > 2 = Smart Mode fair-share pacing
+const SMART_SERVER_BANDWIDTH_BPS = Math.max(
+  10 * 1024 * 1024,
+  (Number(process.env.SPARROWX_MAX_BANDWIDTH_MBPS) || 640) * 1024 * 1024 / 8,
+); // Default 80 MB/s (640 Mbps) shared budget when Smart Mode engages
+const SMART_MIN_STREAM_BPS = 2 * 1024 * 1024; // 2 MB/s floor per stream in Smart Mode
+const pendingChunkUploads = new Map();
+const smartTransferState = {
+  activeDownloads: 0,
+  activeUploads: 0,
+};
+
+function getSmartBandwidthStatus(sizeBytes = 0) {
+  const activeTransfers = smartTransferState.activeDownloads + smartTransferState.activeUploads;
+  const isBusy = activeTransfers > SMART_MODE_CONCURRENCY_THRESHOLD;
+  const mode = isBusy ? "smart_mode" : "full_speed";
+  const effectiveConcurrency = Math.max(1, activeTransfers + (isBusy ? 0 : 1));
+  const fairShareBytesPerSec = isBusy
+    ? Math.max(SMART_MIN_STREAM_BPS, Math.floor(SMART_SERVER_BANDWIDTH_BPS / effectiveConcurrency))
+    : SMART_SERVER_BANDWIDTH_BPS;
+  const numericSize = Number.isFinite(Number(sizeBytes)) && Number(sizeBytes) > 0 ? Number(sizeBytes) : 0;
+  const estimatedUploadSeconds =
+    numericSize > 0 ? Math.max(1, Math.ceil(numericSize / fairShareBytesPerSec)) : 0;
+  const suggestedDelaySec = isBusy ? Math.min(30, (activeTransfers - SMART_MODE_CONCURRENCY_THRESHOLD) * 3) : 0;
+  return {
+    mode,
+    activeDownloads: smartTransferState.activeDownloads,
+    activeUploads: smartTransferState.activeUploads,
+    activeTransfers,
+    smartThreshold: SMART_MODE_CONCURRENCY_THRESHOLD,
+    fairShareBytesPerSec,
+    serverBandwidthBps: SMART_SERVER_BANDWIDTH_BPS,
+    chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+    suggestedDelaySec,
+    estimatedUploadSeconds,
+  };
+}
+
+function createSmartThrottleStream(kind) {
+  let bytesInWindow = 0;
+  let windowStart = Date.now();
+  return new Transform({
+    transform(chunk, _encoding, callback) {
+      const status = getSmartBandwidthStatus(0);
+      if (status.mode !== "smart_mode") {
+        // Server is free — pass straight through at full bandwidth with zero overhead
+        bytesInWindow = 0;
+        windowStart = Date.now();
+        callback(null, chunk);
+        return;
+      }
+      const targetBps = status.fairShareBytesPerSec;
+      bytesInWindow += chunk.byteLength;
+      const elapsedMs = Math.max(1, Date.now() - windowStart);
+      const expectedMs = (bytesInWindow / targetBps) * 1000;
+      const waitMs = Math.min(250, Math.floor(expectedMs - elapsedMs));
+      if (waitMs > 5) {
+        setTimeout(() => {
+          if (elapsedMs >= 1000) {
+            bytesInWindow = 0;
+            windowStart = Date.now();
+          }
+          callback(null, chunk);
+        }, waitMs);
+      } else {
+        if (elapsedMs >= 1000) {
+          bytesInWindow = 0;
+          windowStart = Date.now();
+        }
+        callback(null, chunk);
+      }
+    },
+  });
+}
+
+async function resolveCallerDropTier(req, isAdmin, claims) {
+  if (isAdmin || claims?.role === "admin") {
+    return {
+      tier: "pro_max",
+      label: "Admin / Unlimited",
+      quotaBytes: 5 * 1024 * 1024 * 1024 * 1024, // 5 TB
+      maxFileBytes: 5 * 1024 * 1024 * 1024 * 1024,
+      unlimitedDownloads: true,
+    };
+  }
+  try {
+    const cookie = String(req.headers.cookie || "");
+    if (cookie && typeof serverModule?.fetch === "function") {
+      const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim() || "https";
+      const host = String(req.headers.host || `file.${SPARROWX_DOMAIN}`);
+      const entRes = await serverModule.fetch(
+        new Request(`${proto}://${host}/api/client/entitlements`, {
+          headers: { cookie },
+        }),
+      );
+      if (entRes.ok) {
+        const data = await entRes.json();
+        const plan = String(data?.services?.drop?.plan || "").toLowerCase();
+        if (data?.isAdmin) {
+          return {
+            tier: "pro_max",
+            label: "Admin / Unlimited",
+            quotaBytes: 5 * 1024 * 1024 * 1024 * 1024,
+            maxFileBytes: 5 * 1024 * 1024 * 1024 * 1024,
+            unlimitedDownloads: true,
+          };
+        }
+        if (data?.services?.drop?.active && (plan.includes("1 tb") || plan.includes("pro max") || plan.includes("499"))) {
+          return {
+            tier: "pro_max",
+            label: "Pro Max (1 TB)",
+            quotaBytes: 1024 * 1024 * 1024 * 1024, // 1 TB
+            maxFileBytes: 1024 * 1024 * 1024 * 1024, // Unlimited single-file size up to account quota via chunked upload
+            unlimitedDownloads: true,
+          };
+        }
+        if (data?.services?.drop?.active && (plan.includes("500 gb") || plan.includes("pro vault") || plan.includes("drop pro") || plan.includes("199"))) {
+          return {
+            tier: "pro_vault",
+            label: "Pro Vault (500 GB)",
+            quotaBytes: 500 * 1024 * 1024 * 1024, // 500 GB
+            maxFileBytes: 5 * 1024 * 1024 * 1024, // 5 GB per file
+            unlimitedDownloads: true,
+          };
+        }
+      }
+    }
+  } catch {
+    // Fall back safely to starter tier if entitlement lookup fails
+  }
+  return {
+    tier: "starter",
+    label: "10 GB Free Vault",
+    quotaBytes: 10 * 1024 * 1024 * 1024, // 10 GB
+    maxFileBytes: 100 * 1024 * 1024, // 100 MB per file
+    unlimitedDownloads: false,
+  };
+}
+
+// Periodically clean up abandoned chunk uploads older than 6 hours
+setInterval(() => {
+  const cutoff = Date.now() - 6 * 60 * 60 * 1000;
+  for (const [uploadId, session] of pendingChunkUploads.entries()) {
+    if (session.updatedAt < cutoff) {
+      pendingChunkUploads.delete(uploadId);
+      if (session.tempPath) {
+        void unlink(session.tempPath).catch(() => {});
+      }
+    }
+  }
+}, 15 * 60 * 1000).unref();
+
 const edgeRateBuckets = new Map();
 
 function checkEdgeRateLimit(key, maxRequests, windowMs) {
@@ -770,7 +924,22 @@ const server = createServer(async (req, res) => {
     // =========================================================================
     // PERSISTENT STORAGE ENGINE (MEDIAFIRE / FILE STORE ON NVME DISK)
     // =========================================================================
-    // 1. Download file by unique ID: /api/storage/download/:id or /f/:id?download=1
+    // 0. Smart Bandwidth & Queue Status: GET /api/storage/smart-status
+    if (pathname === "/api/storage/smart-status" && req.method === "GET") {
+      const urlObj = new URL(reqUrl, "http://localhost");
+      const sizeBytes = Number(urlObj.searchParams.get("sizeBytes") || 0);
+      const status = getSmartBandwidthStatus(sizeBytes);
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders,
+        ...SECURITY_HEADERS,
+      });
+      res.end(JSON.stringify(status));
+      return;
+    }
+
+    // 1. Download file by unique ID: /api/storage/download/:id or /f/:id?download=1 (Range + Smart Mode throttling)
     const isApiDownload = pathname.match(/^\/api\/storage\/download\/([a-zA-Z0-9_-]+)/);
     const isDirectF = pathname.match(/^\/f\/([a-zA-Z0-9_-]+)/);
     const storageUrlObj = new URL(reqUrl, "http://localhost");
@@ -788,9 +957,34 @@ const server = createServer(async (req, res) => {
       const item = files.find((f) => f.id === fileId);
       if (item && filePath) {
         try {
-          // Security (M-03): Stream file from NVMe instead of buffering up to 100MB in RAM per request
+          // Security (M-03): Stream file from NVMe instead of buffering in RAM per request
           const info = await stat(filePath);
-          if (req.method === "GET") {
+          const totalSize = info.size;
+          const rangeHeader = String(req.headers.range || "").trim();
+          let start = 0;
+          let end = totalSize > 0 ? totalSize - 1 : 0;
+          let isPartial = false;
+
+          if (rangeHeader && rangeHeader.startsWith("bytes=") && totalSize > 0) {
+            const match = rangeHeader.match(/^bytes=(\d*)-(\d*)$/);
+            if (match) {
+              const rawStart = match[1];
+              const rawEnd = match[2];
+              if (rawStart !== "") start = Number(rawStart);
+              if (rawEnd !== "") end = Number(rawEnd);
+              if (rawStart === "" && rawEnd !== "") {
+                const suffix = Number(rawEnd);
+                start = Math.max(0, totalSize - suffix);
+                end = totalSize - 1;
+              }
+              if (start >= 0 && start < totalSize && end >= start) {
+                end = Math.min(end, totalSize - 1);
+                isPartial = true;
+              }
+            }
+          }
+
+          if (req.method === "GET" && (!isPartial || start === 0)) {
             void withStorageLock(async () => {
               const latestFiles = await getStoredFiles();
               const target = latestFiles.find((f) => f.id === fileId);
@@ -809,24 +1003,54 @@ const server = createServer(async (req, res) => {
               : rawType;
           const safeFilename = String(item.name || "download")
             .replace(/[\r\n"\\/]/g, "_");
+          const chunkLength = totalSize > 0 ? end - start + 1 : 0;
+          const smartStatus = getSmartBandwidthStatus(0);
 
-          res.writeHead(200, {
+          const headers = {
             ...SECURITY_HEADERS,
             "X-Content-Type-Options": "nosniff",
+            "Accept-Ranges": "bytes",
             "Content-Type": safeType,
-            "Content-Length": info.size,
+            "Content-Length": chunkLength,
             "Content-Disposition": `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(String(item.name || "download"))}`,
+            "X-SparrowX-Bandwidth-Mode": smartStatus.mode,
+            "X-SparrowX-Active-Transfers": String(smartStatus.activeTransfers),
+            "X-SparrowX-Fair-Share-Bps": String(smartStatus.fairShareBytesPerSec),
+            "X-SparrowX-Unlimited-Downloads": item.unlimitedDownloads === false ? "false" : "true",
             ...corsHeaders,
-          });
-          if (req.method === "HEAD") {
+          };
+          if (isPartial) {
+            headers["Content-Range"] = `bytes ${start}-${end}/${totalSize}`;
+          }
+
+          res.writeHead(isPartial ? 206 : 200, headers);
+          if (req.method === "HEAD" || totalSize === 0) {
             res.end();
             return;
           }
-          const stream = createReadStream(filePath);
+
+          smartTransferState.activeDownloads += 1;
+          let released = false;
+          const releaseDownload = () => {
+            if (!released) {
+              released = true;
+              smartTransferState.activeDownloads = Math.max(0, smartTransferState.activeDownloads - 1);
+            }
+          };
+
+          const stream = createReadStream(filePath, { start, end });
+          const throttle = createSmartThrottleStream("download");
+          res.on("close", releaseDownload);
+          res.on("finish", releaseDownload);
           stream.on("error", () => {
+            releaseDownload();
             if (!res.writableEnded) res.destroy();
           });
-          stream.pipe(res);
+          throttle.on("error", () => {
+            releaseDownload();
+            if (!res.writableEnded) res.destroy();
+          });
+          stream.pipe(throttle).pipe(res);
           return;
         } catch {
           // fall through to 404
@@ -888,7 +1112,276 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // 3b. Upload file to persistent disk: POST /api/storage/upload (verified auth + CSRF + rate limit + CSPRNG fileId)
+    // 3a. Chunked streaming upload (Pro Max unlimited single-file size + Smart Mode queue)
+    //     POST /api/storage/upload/init
+    if (pathname === "/api/storage/upload/init" && req.method === "POST") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required to upload persistent files" }));
+        return;
+      }
+      const chunks = [];
+      let totalBytes = 0;
+      for await (const chunk of req) {
+        const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        totalBytes += buf.byteLength;
+        if (totalBytes > 64 * 1024) {
+          res.writeHead(413, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Init payload too large" }));
+          return;
+        }
+        chunks.push(buf);
+      }
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+        const filename = String(parsed.filename || "").trim().slice(0, 240);
+        const totalSize = Number(parsed.size || 0);
+        const rawMime = String(parsed.type || "application/octet-stream").trim().slice(0, 120);
+        const safeMime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(rawMime)
+          ? rawMime
+          : "application/octet-stream";
+        if (!filename || !Number.isFinite(totalSize) || totalSize < 0) {
+          res.writeHead(400, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "filename and valid size are required" }));
+          return;
+        }
+        const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+        const tierInfo = await resolveCallerDropTier(req, isAdmin, claims);
+        if (totalSize > tierInfo.maxFileBytes) {
+          const maxLabel =
+            tierInfo.tier === "starter"
+              ? "100 MB (upgrade to Pro Vault for 5 GB or Pro Max ₹499 for unlimited file sizes)"
+              : tierInfo.tier === "pro_vault"
+                ? "5 GB (upgrade to Pro Max ₹499 for unlimited file sizes)"
+                : "your available account storage quota";
+          res.writeHead(413, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: `File exceeds single-file limit of ${maxLabel}.` }));
+          return;
+        }
+        const existingFiles = await getStoredFiles();
+        const currentUsedBytes = existingFiles
+          .filter((f) => String(f.ownerEmail || "").toLowerCase() === ownerKey)
+          .reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+        if (currentUsedBytes + totalSize > tierInfo.quotaBytes) {
+          res.writeHead(507, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: `Storage quota exceeded for your ${tierInfo.label} plan.` }));
+          return;
+        }
+        await mkdir(STORAGE_DIR, { recursive: true }).catch(() => {});
+        const uploadId = `upl_${randomBytes(12).toString("hex")}`;
+        const tempPath = resolve(STORAGE_DIR, `.tmp_${uploadId}`);
+        pendingChunkUploads.set(uploadId, {
+          uploadId,
+          ownerKey,
+          filename,
+          type: safeMime,
+          expectedSize: totalSize,
+          receivedBytes: 0,
+          tempPath,
+          tier: tierInfo.tier,
+          unlimitedDownloads: tierInfo.unlimitedDownloads,
+          maxFileBytes: tierInfo.maxFileBytes,
+          quotaRemainingBytes: Math.max(0, tierInfo.quotaBytes - currentUsedBytes),
+          hash: createHash("sha256"),
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+        const smartStatus = getSmartBandwidthStatus(totalSize);
+        res.writeHead(201, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          ...corsHeaders,
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({
+          success: true,
+          uploadId,
+          chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+          tier: tierInfo.tier,
+          unlimitedDownloads: tierInfo.unlimitedDownloads,
+          smartStatus,
+        }));
+        return;
+      } catch {
+        res.writeHead(400, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Invalid init upload payload" }));
+        return;
+      }
+    }
+
+    //     PUT /api/storage/upload/chunk/:uploadId
+    const chunkUploadMatch = pathname.match(/^\/api\/storage\/upload\/chunk\/(upl_[a-f0-9]+)$/);
+    if (chunkUploadMatch && req.method === "PUT") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const uploadId = chunkUploadMatch[1];
+      const session = pendingChunkUploads.get(uploadId);
+      if (!session) {
+        res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Upload session expired or not found" }));
+        return;
+      }
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      if (!isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) {
+        res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return;
+      }
+      smartTransferState.activeUploads += 1;
+      let chunkBytes = 0;
+      const ws = createWriteStream(session.tempPath, { flags: "a" });
+      const throttle = createSmartThrottleStream("upload");
+      try {
+        await new Promise((resolveDone, rejectDone) => {
+          req.on("data", (chunk) => {
+            const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+            chunkBytes += buf.byteLength;
+            if (
+              chunkBytes > SMART_CHUNK_SIZE_BYTES + 1024 * 1024 ||
+              session.receivedBytes + chunkBytes > session.quotaRemainingBytes
+            ) {
+              req.destroy(new Error("CHUNK_LIMIT_EXCEEDED"));
+              return;
+            }
+            session.hash.update(buf);
+          });
+          req.on("error", rejectDone);
+          ws.on("error", rejectDone);
+          throttle.on("error", rejectDone);
+          ws.on("finish", resolveDone);
+          req.pipe(throttle).pipe(ws);
+        });
+        session.receivedBytes += chunkBytes;
+        session.updatedAt = Date.now();
+        const smartStatus = getSmartBandwidthStatus(Math.max(0, session.expectedSize - session.receivedBytes));
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-SparrowX-Bandwidth-Mode": smartStatus.mode,
+          "X-SparrowX-Active-Transfers": String(smartStatus.activeTransfers),
+          ...corsHeaders,
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({
+          success: true,
+          receivedBytes: session.receivedBytes,
+          smartStatus,
+        }));
+        return;
+      } catch (err) {
+        ws.destroy();
+        if (err instanceof Error && err.message === "CHUNK_LIMIT_EXCEEDED") {
+          pendingChunkUploads.delete(uploadId);
+          await unlink(session.tempPath).catch(() => {});
+          res.writeHead(413, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Chunk or storage quota limit exceeded" }));
+          return;
+        }
+        res.writeHead(500, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Failed to write upload chunk" }));
+        return;
+      } finally {
+        smartTransferState.activeUploads = Math.max(0, smartTransferState.activeUploads - 1);
+      }
+    }
+
+    //     POST /api/storage/upload/complete/:uploadId
+    const completeUploadMatch = pathname.match(/^\/api\/storage\/upload\/complete\/(upl_[a-f0-9]+)$/);
+    if (completeUploadMatch && req.method === "POST") {
+      if (!isSafeMutationOrigin(req)) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Cross-site origin blocked" }));
+        return;
+      }
+      const isAdmin = hasValidAdminHeader(req);
+      const claims = isAdmin ? null : verifyMasterSsoCookie(req);
+      if (!isAdmin && !claims) {
+        res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return;
+      }
+      const uploadId = completeUploadMatch[1];
+      const session = pendingChunkUploads.get(uploadId);
+      if (!session) {
+        res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Upload session expired or not found" }));
+        return;
+      }
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+      if (!isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) {
+        res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return;
+      }
+      pendingChunkUploads.delete(uploadId);
+      const fileId = `spx_f_${randomBytes(12).toString("hex")}`;
+      const safePath = resolveSafeStoragePath(fileId);
+      if (!safePath) {
+        await unlink(session.tempPath).catch(() => {});
+        res.writeHead(500, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Failed to finalize storage path" }));
+        return;
+      }
+      try {
+        await rename(session.tempPath, safePath);
+        const info = await stat(safePath);
+        const sha256 = session.hash.digest("hex");
+        const rawProto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim().toLowerCase();
+        const proto = rawProto === "http" ? "http" : "https";
+        const fileDomain = host.includes("file.") ? host : "file.sparrowx.net";
+        const record = {
+          id: fileId,
+          ownerEmail: session.ownerKey,
+          name: session.filename,
+          size: info.size,
+          type: session.type,
+          sha256,
+          createdAt: new Date().toISOString(),
+          downloads: 0,
+          unlimitedDownloads: true,
+          maxDownloads: null,
+          tier: session.tier,
+          url: `${proto}://${fileDomain}/f/${fileId}`,
+        };
+        await withStorageLock(async () => {
+          const files = await getStoredFiles();
+          files.unshift(record);
+          await saveStoredFiles(files);
+        });
+        res.writeHead(201, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          ...corsHeaders,
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({ success: true, file: record }));
+        return;
+      } catch {
+        await unlink(session.tempPath).catch(() => {});
+        res.writeHead(500, { "Content-Type": "application/json", ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Failed to finalize uploaded file" }));
+        return;
+      }
+    }
+
+    // 3b. Upload file to persistent disk (legacy base64): POST /api/storage/upload (verified auth + CSRF + rate limit + CSPRNG fileId)
     if (pathname === "/api/storage/upload" && req.method === "POST") {
       if (!isSafeMutationOrigin(req)) {
         res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS });

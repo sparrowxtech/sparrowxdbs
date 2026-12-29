@@ -282,6 +282,12 @@ export function SparrowxDropEngine() {
   const [loadingFiles, setLoadingFiles] = useState<boolean>(false);
   const [uploadingPersistent, setUploadingPersistent] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [smartUploadStatus, setSmartUploadStatus] = useState<{
+    mode: "full_speed" | "smart_mode";
+    message: string;
+    etaSec?: number;
+  } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [fileSearchQuery, setFileSearchQuery] = useState<string>("");
   const [copiedPersistentId, setCopiedPersistentId] = useState<string | null>(null);
   const persistentInputRef = useRef<HTMLInputElement | null>(null);
@@ -318,89 +324,135 @@ export function SparrowxDropEngine() {
     fetchPersistentFiles();
   }, [fetchPersistentFiles]);
 
-  // Handle file upload to persistent disk
+  // Handle file upload to persistent disk via Smart Mode chunked binary streaming
   const handleUploadPersistentFile = async (rawFile: File) => {
     setUploadingPersistent(true);
-    setUploadProgress(10);
+    setUploadProgress(2);
+    setUploadError(null);
+    setSmartUploadStatus(null);
+
+    const formatEta = (secs: number) => {
+      if (secs <= 0) return "< 1s";
+      if (secs < 60) return `~${secs}s`;
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return `~${m}m ${s}s`;
+    };
 
     try {
-      const reader = new FileReader();
-      const base64Promise = new Promise<string>((resolve, reject) => {
-        reader.onload = () => {
-          const res = reader.result as string;
-          const base64 = res.split(",")[1] ?? "";
-          resolve(base64);
-        };
-        reader.onerror = reject;
-      });
-      reader.readAsDataURL(rawFile);
-      setUploadProgress(40);
+      // 1. Check live Smart Mode bandwidth / queue status before sending bytes
+      try {
+        const statusRes = await fetch(`/api/storage/smart-status?sizeBytes=${encodeURIComponent(String(rawFile.size))}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (statusRes.ok) {
+          const st = (await statusRes.json()) as {
+            mode?: "full_speed" | "smart_mode";
+            activeTransfers?: number;
+            estimatedUploadSeconds?: number;
+          };
+          if (st.mode === "smart_mode") {
+            setSmartUploadStatus({
+              mode: "smart_mode",
+              etaSec: st.estimatedUploadSeconds,
+              message: `Server busy (${st.activeTransfers ?? 0} active) · Smart Mode ON — fair-share speed (${formatEta(st.estimatedUploadSeconds || 0)})`,
+            });
+          } else {
+            setSmartUploadStatus({
+              mode: "full_speed",
+              etaSec: st.estimatedUploadSeconds,
+              message: `Server free · Full bandwidth active (${formatEta(st.estimatedUploadSeconds || 0)})`,
+            });
+          }
+        }
+      } catch {
+        // Non-fatal: proceed to init upload
+      }
 
-      const base64Data = await base64Promise;
-      setUploadProgress(70);
-
-      const res = await fetch("/api/storage/upload", {
+      // 2. Initialize chunked streaming upload (bypasses proxy body limits & RAM buffering)
+      const initRes = await fetch("/api/storage/upload/init", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           filename: rawFile.name,
-          type: rawFile.type,
-          base64Data,
+          size: rawFile.size,
+          type: rawFile.type || "application/octet-stream",
         }),
       });
 
-      setUploadProgress(95);
-
-      if (res.ok) {
-        const json = await res.json();
-        if (json.file) {
-          setPersistentFiles((prev) => [json.file, ...prev]);
-        }
-      } else {
-        // Client resilient fallback (stores base64Data so recipient in this browser can view and download)
-        const fileIdBytes = new Uint8Array(12);
-        crypto.getRandomValues(fileIdBytes);
-        const fileId = `spx_f_${Array.from(fileIdBytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
-        const origin = typeof window !== "undefined" ? window.location.origin : "https://file.sparrowx.net";
-        const newRecord: PersistentFile & { base64Data?: string } = {
-          id: fileId,
-          name: rawFile.name,
-          size: rawFile.size,
-          type: rawFile.type || "application/octet-stream",
-          createdAt: new Date().toISOString(),
-          downloads: 0,
-          url: `${origin}/f/${fileId}`,
-          base64Data,
-        };
-        setPersistentFiles((prev) => {
-          const updated = [newRecord, ...prev];
-          localStorage.setItem("sparrowx_persistent_files", JSON.stringify(updated));
-          return updated;
-        });
+      if (!initRes.ok) {
+        const errJson = (await initRes.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(errJson?.error || `Upload rejected (HTTP ${initRes.status}). Please sign in and retry.`);
       }
-    } catch {
-      const fileId = `spx_f_${Date.now().toString(36)}`;
-      const origin = typeof window !== "undefined" ? window.location.origin : "https://file.sparrowx.net";
-      const newRecord: PersistentFile = {
-        id: fileId,
-        name: rawFile.name,
-        size: rawFile.size,
-        type: rawFile.type || "application/octet-stream",
-        createdAt: new Date().toISOString(),
-        downloads: 0,
-        url: `${origin}/f/${fileId}`,
+
+      const initData = (await initRes.json()) as {
+        uploadId: string;
+        chunkSizeBytes?: number;
       };
-      setPersistentFiles((prev) => {
-        const updated = [newRecord, ...prev];
-        localStorage.setItem("sparrowx_persistent_files", JSON.stringify(updated));
-        return updated;
+      const uploadId = initData.uploadId;
+      const chunkSize = initData.chunkSizeBytes || 8 * 1024 * 1024;
+      const totalChunks = Math.max(1, Math.ceil(rawFile.size / chunkSize));
+
+      // 3. Stream raw binary chunks directly to disk
+      for (let idx = 0; idx < totalChunks; idx += 1) {
+        const start = idx * chunkSize;
+        const end = Math.min(rawFile.size, start + chunkSize);
+        const blob = rawFile.slice(start, end);
+        const chunkRes = await fetch(`/api/storage/upload/chunk/${encodeURIComponent(uploadId)}?index=${idx}`, {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: blob,
+        });
+        if (!chunkRes.ok) {
+          const errJson = (await chunkRes.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(errJson?.error || `Chunk ${idx + 1}/${totalChunks} failed (HTTP ${chunkRes.status}).`);
+        }
+        const chunkData = (await chunkRes.json().catch(() => null)) as {
+          smartStatus?: { mode?: "full_speed" | "smart_mode"; activeTransfers?: number; estimatedUploadSeconds?: number };
+        } | null;
+        if (chunkData?.smartStatus) {
+          const st = chunkData.smartStatus;
+          setSmartUploadStatus({
+            mode: st.mode === "smart_mode" ? "smart_mode" : "full_speed",
+            etaSec: st.estimatedUploadSeconds,
+            message:
+              st.mode === "smart_mode"
+                ? `Smart Mode ON (${st.activeTransfers ?? 0} active) · Fair-share pacing (${formatEta(st.estimatedUploadSeconds || 0)} left)`
+                : `Server free · Full bandwidth active (${formatEta(st.estimatedUploadSeconds || 0)} left)`,
+          });
+        }
+        const pct = Math.min(95, Math.round(((idx + 1) / totalChunks) * 95));
+        setUploadProgress(pct);
+      }
+
+      // 4. Finalize upload atomically on server
+      const completeRes = await fetch(`/api/storage/upload/complete/${encodeURIComponent(uploadId)}`, {
+        method: "POST",
+        credentials: "include",
       });
-    } finally {
+      if (!completeRes.ok) {
+        const errJson = (await completeRes.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(errJson?.error || `Failed to finalize upload (HTTP ${completeRes.status}).`);
+      }
+
+      const json = (await completeRes.json()) as { file?: PersistentFile };
+      if (json.file) {
+        setPersistentFiles((prev) => [json.file!, ...prev]);
+      }
       setUploadProgress(100);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Upload failed. Please try again.";
+      setUploadError(msg);
+      setUploadProgress(0);
+    } finally {
       setTimeout(() => {
         setUploadingPersistent(false);
         setUploadProgress(0);
-      }, 500);
+        setSmartUploadStatus(null);
+      }, 600);
     }
   };
 
@@ -1633,7 +1685,11 @@ export function SparrowxDropEngine() {
                             : "Drop a file to save in your vault"}
                       </p>
                       <p className="text-xs text-zinc-400">
-                        Up to 100 MB · Permanent share link
+                        {activeDropTier.id === "drop-pro-max"
+                          ? "Unlimited file size · Unlimited downloads · Smart bandwidth"
+                          : activeDropTier.id === "drop-pro-vault"
+                            ? "Up to 5 GB per file · Unlimited downloads · Smart bandwidth"
+                            : "Up to 100 MB per file · Permanent share link"}
                       </p>
                     </div>
                     <button
@@ -1661,6 +1717,22 @@ export function SparrowxDropEngine() {
                         <span className="block text-[11px] font-mono text-purple-300 tabular-nums">
                           Uploading: {uploadProgress}%
                         </span>
+                        {smartUploadStatus && (
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-[11px] font-mono ${
+                              smartUploadStatus.mode === "smart_mode" ? "text-amber-300" : "text-emerald-300"
+                            }`}
+                          >
+                            <Activity className="size-3 shrink-0" aria-hidden="true" />
+                            <span>{smartUploadStatus.message}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {uploadError && !uploadingPersistent && (
+                      <div className="w-full max-w-md rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-200 flex items-center gap-2">
+                        <AlertCircle className="size-3.5 shrink-0 text-red-400" aria-hidden="true" />
+                        <span>{uploadError}</span>
                       </div>
                     )}
                   </div>
@@ -2375,12 +2447,13 @@ export function SparrowxDropEngine() {
                   <span className="text-xs text-zinc-500">($5.99)</span>
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  1 TB shared storage with extra controls.
+                  1 TB storage with unlimited downloads &amp; smart bandwidth.
                 </p>
                 <ul className="space-y-2.5 pt-2 text-xs text-zinc-300">
                   <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />1 TB team storage</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Activity logs &amp; link controls</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Priority download speeds</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Unlimited downloads (Smart Mode)</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Unlimited file size (chunked upload + ETA)</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Full speed when free, fair-share when busy</li>
                 </ul>
               </div>
               <button
