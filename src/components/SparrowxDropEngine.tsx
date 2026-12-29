@@ -630,7 +630,15 @@ export function SparrowxDropEngine() {
 
   const processAndEncryptFile = async (rawFile: File) => {
     if (rawFile.size > 100 * 1024 * 1024) {
-      setBurnNotice("File exceeds maximum allowable size of 100MB for zero-disk RAM transfer.");
+      if (activeDropTier.id === "drop-pro-max" || activeDropTier.id === "drop-pro-vault") {
+        setBurnNotice(null);
+        setActiveMode("storage");
+        void handleUploadPersistentFile(rawFile);
+        return;
+      }
+      setBurnNotice(
+        "File exceeds 100 MB limit for zero-disk RAM transfer. Switch to Vault or upgrade to Pro Max (₹499) for unlimited chunked uploads.",
+      );
       return;
     }
     setEncrypting(true);
@@ -2121,7 +2129,11 @@ export function SparrowxDropEngine() {
                               : "Drop a file to share"}
                         </p>
                         <p className="text-xs text-zinc-400">
-                          Up to 100 MB · Private link
+                          {activeDropTier.id === "drop-pro-max"
+                            ? "Up to 100 MB in RAM · Larger files auto-route to your Pro Max Vault"
+                            : activeDropTier.id === "drop-pro-vault"
+                              ? "Up to 100 MB in RAM · Files up to 5 GB auto-route to Vault"
+                              : "Up to 100 MB · Private link"}
                         </p>
                       </div>
 
