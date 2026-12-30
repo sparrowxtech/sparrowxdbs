@@ -240,11 +240,19 @@ export async function getUnifiedClientOverview(
 
     // 4. SparrowX Cloud Infra (Proxmox KVM VPS/VDS strictly owned by this user)
     (async () => {
-      const { listManagedInfraServers } = await import("@/services/infra/server/proxmox.server");
-      const data = await listManagedInfraServers();
-      return data.servers.filter(
-        (s) => Boolean(s.ownerEmail) && s.ownerEmail!.trim().toLowerCase() === email,
+      const proxmoxMod = await import("@/services/infra/server/proxmox.server");
+      const data = await proxmoxMod.listManagedInfraServers();
+      const ownedServers = data.servers.filter(
+        (s) =>
+          s.subscriptionStatus !== "terminated" &&
+          Boolean(s.ownerEmail) &&
+          s.ownerEmail!.trim().toLowerCase() === email,
       );
+      const lifecycleSnap =
+        typeof proxmoxMod.getInfraServerLifecycleSnapshot === "function"
+          ? proxmoxMod.getInfraServerLifecycleSnapshot()
+          : null;
+      return { ownedServers, lifecycleSnap };
     })(),
 
     // 5. SparrowX Paymenter Billing Engine (subscriptions, invoices, tickets)
@@ -410,9 +418,16 @@ export async function getUnifiedClientOverview(
   }
 
   // Process SparrowX Cloud Infra
+  let infraLifecycleSnap: {
+    terminatedIds: Set<string>;
+    terminatedOrderIds: Set<string>;
+    terminatedVmids: Set<number>;
+    activeIds: Set<string>;
+  } | null = null;
   if (infraRes.status === "fulfilled") {
     connectors.infra = "connected";
-    for (const s of infraRes.value) {
+    infraLifecycleSnap = infraRes.value.lifecycleSnap;
+    for (const s of infraRes.value.ownedServers) {
       services.push({
         id: `infra-${s.id}`,
         kind: "infra",
@@ -468,11 +483,16 @@ export async function getUnifiedClientOverview(
       const matchedPay =
         payServices.find((ps) => {
           if (matchedPayIds.has(ps.id)) return false;
+          if (ps.status === "terminated" || ps.status === "cancelled") return false;
           const pKind = mapPaymenterServiceKeyToKind(ps.serviceKey);
           if (pKind !== item.kind) return false;
-          const ref = String(ps.provisionRef || "").toLowerCase();
+          const ref = String(ps.provisionRef || "").trim().toLowerCase();
+          const orderLower = String(ps.orderId || "").trim().toLowerCase();
           const itemIdLower = item.id.toLowerCase();
           if (ref && (itemIdLower.includes(ref) || item.endpoint.toLowerCase().includes(ref))) {
+            return true;
+          }
+          if (orderLower && item.kind === "infra" && itemIdLower === `infra-srv-${orderLower}`) {
             return true;
           }
           const psName = ps.productName.toLowerCase();
@@ -485,6 +505,8 @@ export async function getUnifiedClientOverview(
         payServices.find(
           (ps) =>
             !matchedPayIds.has(ps.id) &&
+            ps.status !== "terminated" &&
+            ps.status !== "cancelled" &&
             mapPaymenterServiceKeyToKind(ps.serviceKey) === item.kind,
         ) ??
         null;
@@ -530,8 +552,39 @@ export async function getUnifiedClientOverview(
     // that aren't already represented by a live backend connector record
     for (const ps of payServices) {
       if (matchedPayIds.has(ps.id)) continue;
-      if (ps.status === "terminated") continue;
+      if (ps.status === "terminated" || ps.status === "cancelled") continue;
       const kind = mapPaymenterServiceKeyToKind(ps.serviceKey);
+      if (kind === "infra") {
+        const refLower = String(ps.provisionRef || "").trim().toLowerCase();
+        const orderLower = String(ps.orderId || "").trim().toLowerCase();
+        const isTerminatedInInfra = Boolean(
+          infraLifecycleSnap &&
+            ((refLower && infraLifecycleSnap.terminatedIds.has(refLower)) ||
+              (orderLower &&
+                (infraLifecycleSnap.terminatedOrderIds.has(orderLower) ||
+                  infraLifecycleSnap.terminatedIds.has(`srv-${orderLower}`)))),
+        );
+        if (isTerminatedInInfra) continue;
+        const isOrphanedProvisionedInfra = Boolean(
+          connectors.infra === "connected" &&
+            infraLifecycleSnap &&
+            (refLower.startsWith("srv-") || refLower.startsWith("pve-")) &&
+            !infraLifecycleSnap.activeIds.has(refLower),
+        );
+        if (isOrphanedProvisionedInfra) {
+          void import("@/services/billing/server/paymenter-engine.server")
+            .then(({ markInfraPaymenterServicesTerminated }) =>
+              markInfraPaymenterServicesTerminated({
+                serverId: ps.provisionRef!,
+                ownerEmail: email,
+                orderId: ps.orderId,
+                reason: "Reconciled: provisioned Cloud Infra server no longer exists",
+              }),
+            )
+            .catch(() => {});
+          continue;
+        }
+      }
       const meta = platformMetaForKind(kind);
       const linkedInv = pickInvoiceForService(ps.id);
       const expiresAt = ps.nextDueDate || ps.expiresAt || null;

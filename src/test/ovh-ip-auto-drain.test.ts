@@ -1109,4 +1109,132 @@ describe("OVH IP Pool Allocation & Awaiting-IP Auto-Drain", () => {
     expect(released?.assignedVmid).toBeUndefined();
     expect(released?.assignedServerId).toBeUndefined();
   });
+
+  it("syncs VPS termination to Paymenter and removes the terminated VPS from Master Client Area overview", async () => {
+    const pay = await import("@/services/billing/server/paymenter-engine.server");
+    const { getUnifiedClientOverview } = await import(
+      "@/services/platform/server/unified-client-services.server"
+    );
+    pay.resetPaymenterStoreForTests();
+
+    try {
+      await addOvhTunnelIp({
+        publicIpv4: "139.99.210.20",
+        tunnelPrivateIp: "10.10.20.20",
+        gateway: "10.10.20.1",
+        bridge: "vmbr2",
+        region: "in-mum",
+      });
+
+      const created = provisionServerFromPaidOrder({
+        orderId: "ORD-MASTER-901",
+        ownerEmail: "client@sparrowx.net",
+        planId: "xeon-vps-1",
+        planName: "Core VPS-1",
+        category: "vps",
+        hostname: "core-901.sparrowx.net",
+        region: "in-mum",
+        os: "Ubuntu 24.04 LTS",
+        osId: "ubuntu-24",
+        monthlyPriceInr: 420,
+      });
+      await waitForProvisioningState(created.id, "ready");
+
+      await pay.syncPaidOrderToPaymenterEngine({
+        orderId: "ORD-MASTER-901",
+        customerEmail: "client@sparrowx.net",
+        customerName: "Client",
+        service: "infra",
+        planId: "xeon-vps-1",
+        planName: "Core VPS-1",
+        amountInr: 420,
+        method: "coins",
+        status: "PAID",
+        paidAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        provisionedServer: { id: created.id, hostname: created.hostname },
+      } as unknown as Parameters<typeof pay.syncPaidOrderToPaymenterEngine>[0]);
+
+      const beforeOverview = await getUnifiedClientOverview({
+        sub: "USR-CLIENT-901",
+        uid: "12345",
+        email: "client@sparrowx.net",
+        fullName: "Client",
+        role: "client",
+        tenantId: null,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      });
+      expect(beforeOverview.services.filter((s) => s.kind === "infra")).toHaveLength(1);
+      expect((await pay.getClientBillingDashboard("client@sparrowx.net")).kpis.activeServices).toBe(1);
+
+      const termRes = await executeServerAction(
+        { serverId: created.id, action: "terminate" },
+        { email: "admin@sparrowx.net", isAdmin: true },
+      );
+      expect(termRes.ok).toBe(true);
+
+      const afterServices = await pay.listServicesForEmail("client@sparrowx.net");
+      expect(afterServices[0]?.status).toBe("terminated");
+      expect(afterServices[0]?.autoRenew).toBe(false);
+      expect((await pay.getClientBillingDashboard("client@sparrowx.net")).kpis.activeServices).toBe(0);
+
+      const afterOverview = await getUnifiedClientOverview({
+        sub: "USR-CLIENT-901",
+        uid: "12345",
+        email: "client@sparrowx.net",
+        fullName: "Client",
+        role: "client",
+        tenantId: null,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      });
+      expect(afterOverview.services.filter((s) => s.kind === "infra")).toHaveLength(0);
+    } finally {
+      pay.resetPaymenterStoreForTests();
+    }
+  });
+
+  it("self-heals orphaned active Paymenter infra records so deleted VPSes never reappear in Master Client Area", async () => {
+    const pay = await import("@/services/billing/server/paymenter-engine.server");
+    const { getUnifiedClientOverview } = await import(
+      "@/services/platform/server/unified-client-services.server"
+    );
+    pay.resetPaymenterStoreForTests();
+
+    try {
+      await pay.adminGrantOrCreateService({
+        email: "atchukriz@gmail.com",
+        serviceKey: "infra",
+        productName: "Core VPS-1",
+        planId: "xeon-vps-1",
+        billingCycle: "monthly",
+        priceInr: 420,
+        status: "active",
+        provisionRef: "srv-spx681dea24a326",
+        orderId: "SPX681DEA24A326",
+      });
+
+      const overview = await getUnifiedClientOverview({
+        sub: "USR-ATCHU",
+        uid: "48291",
+        email: "atchukriz@gmail.com",
+        fullName: "Atchu Kriz",
+        role: "client",
+        tenantId: null,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      });
+      expect(overview.services.filter((s) => s.kind === "infra")).toHaveLength(0);
+
+      // Give best-effort background heal a tick to finish persisting
+      await new Promise((r) => setTimeout(r, 50));
+      const healed = await pay.listServicesForEmail("atchukriz@gmail.com");
+      expect(healed[0]?.status).toBe("terminated");
+      expect(healed[0]?.autoRenew).toBe(false);
+    } finally {
+      pay.resetPaymenterStoreForTests();
+    }
+  });
 });

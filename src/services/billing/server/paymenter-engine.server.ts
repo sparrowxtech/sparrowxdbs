@@ -980,6 +980,7 @@ export async function listAdminMembers(
 
 export async function listServicesForEmail(email: string): Promise<PaymenterService[]> {
   const clean = normalizeEmail(email);
+  await reconcileTerminatedInfraPaymenterServices(clean).catch(() => 0);
   return readDiskStore()
     .services.filter((s) => normalizeEmail(s.userEmail) === clean)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -1776,6 +1777,181 @@ export async function syncServiceLifecycleToBackend(
     backendSynced: false,
     backendNote: `Service ${key} set to ${targetStatus}.`,
   };
+}
+
+/**
+ * One-way sync invoked when a Cloud Infra VPS/VDS is permanently terminated from
+ * the Proxmox/Infra dashboard. Marks linked Paymenter `infra` service records
+ * terminated, disables auto-renew, and cancels open unpaid/overdue renewal
+ * invoices while preserving historical paid invoices.
+ */
+export async function markInfraPaymenterServicesTerminated(input: {
+  serverId: string;
+  ownerEmail?: string | undefined;
+  vmid?: number | undefined;
+  orderId?: string | undefined;
+  reason?: string | undefined;
+}): Promise<PaymenterService[]> {
+  const cleanServerId = input.serverId.trim().toLowerCase();
+  const derivedOrderId =
+    cleanServerId.startsWith("srv-") && cleanServerId.length > 4
+      ? cleanServerId.slice(4)
+      : "";
+  const explicitOrderId = (input.orderId || "").trim().toLowerCase();
+  const cleanEmail = input.ownerEmail ? normalizeEmail(input.ownerEmail) : "";
+  const hasVmid = typeof input.vmid === "number" && Number.isInteger(input.vmid) && input.vmid > 0;
+  if (!cleanServerId && !derivedOrderId && !explicitOrderId && !hasVmid) return [];
+
+  const matchesSvc = (svc: PaymenterService): boolean => {
+    if (normalizeServiceKey(svc.serviceKey) !== "infra") return false;
+    if (svc.status === "terminated") return false;
+    const refLower = (svc.provisionRef || "").trim().toLowerCase();
+    const orderLower = (svc.orderId || "").trim().toLowerCase();
+    if (cleanServerId && refLower === cleanServerId) return true;
+    if (orderLower && (orderLower === derivedOrderId || (explicitOrderId && orderLower === explicitOrderId))) {
+      return true;
+    }
+    if (hasVmid && Number(svc.metadata?.vmid || 0) === input.vmid) return true;
+    if (cleanEmail && normalizeEmail(svc.userEmail) === cleanEmail && refLower && refLower === cleanServerId) {
+      return true;
+    }
+    return false;
+  };
+
+  if (!readDiskStore().services.some(matchesSvc)) {
+    return [];
+  }
+
+  const { updatedServices, cancelledInvoices } = await withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = nowIso();
+    const nextReason = (input.reason || "Server terminated from Cloud Infra").trim().slice(0, 300);
+    const updated: PaymenterService[] = [];
+    const terminatedIds = new Set<string>();
+
+    for (const svc of store.services) {
+      if (!matchesSvc(svc)) continue;
+      svc.status = "terminated";
+      svc.autoRenew = false;
+      svc.cancellationReason = nextReason;
+      svc.updatedAt = ts;
+      terminatedIds.add(svc.id);
+      updated.push({ ...svc });
+    }
+
+    const cancelled: PaymenterInvoice[] = [];
+    if (terminatedIds.size > 0) {
+      for (const inv of store.invoices) {
+        if (
+          inv.serviceId &&
+          terminatedIds.has(inv.serviceId) &&
+          (inv.status === "unpaid" || inv.status === "overdue")
+        ) {
+          inv.status = "cancelled";
+          inv.updatedAt = ts;
+          cancelled.push({ ...inv });
+        }
+      }
+      writeDiskStore(store);
+    }
+    return { updatedServices: updated, cancelledInvoices: cancelled };
+  });
+
+  if (updatedServices.length > 0) {
+    await Promise.all([
+      ...updatedServices.map((s) => upsertServicePg(s)),
+      ...cancelledInvoices.map((inv) => upsertInvoicePg(inv)),
+    ]);
+  }
+  return updatedServices;
+}
+
+/**
+ * Self-heals stale `infra` Paymenter services whose linked Cloud Infra VM is
+ * already marked `terminated` in the Proxmox/Infra server registry (never calls
+ * back into Proxmox APIs — strictly synchronous snapshot read).
+ */
+export async function reconcileTerminatedInfraPaymenterServices(email?: string): Promise<number> {
+  const cleanEmail = email ? normalizeEmail(email) : "";
+  let snap: {
+    terminatedIds: Set<string>;
+    terminatedOrderIds: Set<string>;
+    terminatedVmids: Set<number>;
+    activeIds: Set<string>;
+  } | null = null;
+  try {
+    const proxmox = await import("@/services/infra/server/proxmox.server");
+    if (typeof proxmox.getInfraServerLifecycleSnapshot !== "function") return 0;
+    snap = proxmox.getInfraServerLifecycleSnapshot();
+  } catch {
+    return 0;
+  }
+  if (!snap || (snap.terminatedIds.size === 0 && snap.terminatedOrderIds.size === 0 && snap.terminatedVmids.size === 0)) {
+    return 0;
+  }
+
+  const isStaleTerminated = (svc: PaymenterService): boolean => {
+    if (cleanEmail && normalizeEmail(svc.userEmail) !== cleanEmail) return false;
+    if (normalizeServiceKey(svc.serviceKey) !== "infra") return false;
+    if (svc.status === "terminated") return false;
+    const refLower = (svc.provisionRef || "").trim().toLowerCase();
+    const orderLower = (svc.orderId || "").trim().toLowerCase();
+    const metaVmid = Number(svc.metadata?.vmid || 0);
+    if (refLower && snap!.terminatedIds.has(refLower)) return true;
+    if (orderLower && (snap!.terminatedOrderIds.has(orderLower) || snap!.terminatedIds.has(`srv-${orderLower}`))) {
+      return true;
+    }
+    if (Number.isInteger(metaVmid) && metaVmid > 0 && snap!.terminatedVmids.has(metaVmid)) {
+      return true;
+    }
+    return false;
+  };
+
+  if (!readDiskStore().services.some(isStaleTerminated)) {
+    return 0;
+  }
+
+  const { updatedServices, cancelledInvoices } = await withStoreLock(async () => {
+    const store = readDiskStore();
+    const ts = nowIso();
+    const updated: PaymenterService[] = [];
+    const terminatedIds = new Set<string>();
+
+    for (const svc of store.services) {
+      if (!isStaleTerminated(svc)) continue;
+      svc.status = "terminated";
+      svc.autoRenew = false;
+      svc.cancellationReason = svc.cancellationReason || "Reconciled: Cloud Infra server terminated";
+      svc.updatedAt = ts;
+      terminatedIds.add(svc.id);
+      updated.push({ ...svc });
+    }
+
+    const cancelled: PaymenterInvoice[] = [];
+    if (terminatedIds.size > 0) {
+      for (const inv of store.invoices) {
+        if (
+          inv.serviceId &&
+          terminatedIds.has(inv.serviceId) &&
+          (inv.status === "unpaid" || inv.status === "overdue")
+        ) {
+          inv.status = "cancelled";
+          inv.updatedAt = ts;
+          cancelled.push({ ...inv });
+        }
+      }
+      writeDiskStore(store);
+    }
+    return { updatedServices: updated, cancelledInvoices: cancelled };
+  });
+
+  if (updatedServices.length > 0) {
+    await Promise.all([
+      ...updatedServices.map((s) => upsertServicePg(s)),
+      ...cancelledInvoices.map((inv) => upsertInvoicePg(inv)),
+    ]);
+  }
+  return updatedServices.length;
 }
 
 function findMatchingGameService(

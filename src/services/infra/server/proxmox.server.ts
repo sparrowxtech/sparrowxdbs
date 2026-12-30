@@ -195,6 +195,34 @@ export function invalidateInfraListCache(): void {
   infraListInFlight = null;
 }
 
+export function getInfraServerLifecycleSnapshot(): {
+  terminatedIds: Set<string>;
+  terminatedOrderIds: Set<string>;
+  terminatedVmids: Set<number>;
+  activeIds: Set<string>;
+} {
+  hydrateServerStoreFromDisk();
+  const terminatedIds = new Set<string>();
+  const terminatedOrderIds = new Set<string>();
+  const terminatedVmids = new Set<number>();
+  const activeIds = new Set<string>();
+  for (const srv of serverStore.values()) {
+    const idLower = srv.id.trim().toLowerCase();
+    if (srv.subscriptionStatus === "terminated") {
+      if (idLower) terminatedIds.add(idLower);
+      if (idLower.startsWith("srv-") && idLower.length > 4) {
+        terminatedOrderIds.add(idLower.slice(4));
+      }
+      if (Number.isInteger(srv.vmid) && srv.vmid > 0) {
+        terminatedVmids.add(srv.vmid);
+      }
+    } else if (idLower) {
+      activeIds.add(idLower);
+    }
+  }
+  return { terminatedIds, terminatedOrderIds, terminatedVmids, activeIds };
+}
+
 function invalidateVmRealMetadataCache(node: string, vmid: number): void {
   vmRealMetadataCache.delete(getVmAgentKey(node, vmid));
 }
@@ -3684,6 +3712,21 @@ export async function executeServerAction(
       }
       invalidateInfraListCache();
       persistServerStoreToDisk();
+      await import("@/services/billing/server/paymenter-engine.server")
+        .then(({ markInfraPaymenterServicesTerminated }) =>
+          markInfraPaymenterServicesTerminated({
+            serverId: server.id,
+            ownerEmail: server.ownerEmail,
+            vmid: hasValidVmid ? server.vmid : undefined,
+            reason: note || `Server ${server.name} terminated from Cloud Infra`,
+          }),
+        )
+        .catch((err) => {
+          console.warn(
+            `[SparrowX Infra] Could not sync termination to Paymenter for ${server.id}:`,
+            err,
+          );
+        });
       return {
         ok: true,
         message:
