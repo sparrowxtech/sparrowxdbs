@@ -1,4 +1,5 @@
-import React, { memo, useId, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useId, useMemo, useState } from "react";
+import { estimateFiberLatency, measureLiveHttpPing } from "@/services/infra/lib/latency-probe";
 
 // =============================================================================
 // SPARROWX DOT-MATRIX & HALFTONE VISUAL PRIMITIVES
@@ -995,6 +996,37 @@ interface TelemetryWindowDataset {
   }>;
 }
 
+const BOM_CORRIDOR = estimateFiberLatency({ lat: 19.076, lon: 72.8777 }, "in-mum");
+const BLR_CORRIDOR = estimateFiberLatency({ lat: 12.9716, lon: 77.5946 }, "in-mum");
+const DEL_CORRIDOR = estimateFiberLatency({ lat: 28.6139, lon: 77.209 }, "in-mum");
+
+const HONEST_CORRIDOR_POPS: TelemetryWindowDataset["pops"] = [
+  {
+    code: "BOM",
+    city: "Mumbai",
+    share: "Metro Core",
+    latency: `~${BOM_CORRIDOR.typicalMs}ms est.`,
+    reqBlocks: 9,
+    scrubBlocks: 4,
+  },
+  {
+    code: "BLR",
+    city: "Bengaluru",
+    share: `${BLR_CORRIDOR.distanceKm} km`,
+    latency: `~${BLR_CORRIDOR.typicalMs}ms est.`,
+    reqBlocks: 6,
+    scrubBlocks: 3,
+  },
+  {
+    code: "DEL",
+    city: "New Delhi",
+    share: `${DEL_CORRIDOR.distanceKm} km`,
+    latency: `~${DEL_CORRIDOR.typicalMs}ms est.`,
+    reqBlocks: 5,
+    scrubBlocks: 3,
+  },
+];
+
 const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
   all: {
     label: "All-Time",
@@ -1034,12 +1066,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "2026 Q4 · W2", totalCells: 15, scrubCells: 6, requestsText: "638,910", scrubbedText: "268,500", latencyMs: 10 },
       { period: "2026 Q4 · LIVE", totalCells: 16, scrubCells: 7, requestsText: "684,520", scrubbedText: "301,840", latencyMs: 10 },
     ],
-    pops: [
-      { code: "BOM", city: "Mumbai", share: "42%", latency: "8ms", reqBlocks: 8, scrubBlocks: 4 },
-      { code: "MAA", city: "Chennai", share: "24%", latency: "10ms", reqBlocks: 6, scrubBlocks: 3 },
-      { code: "BLR", city: "Bengaluru", share: "19%", latency: "12ms", reqBlocks: 5, scrubBlocks: 3 },
-      { code: "FRA", city: "Frankfurt", share: "15%", latency: "34ms", reqBlocks: 4, scrubBlocks: 2 },
-    ],
+    pops: HONEST_CORRIDOR_POPS,
   },
   "30d": {
     label: "30d Window",
@@ -1079,12 +1106,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "Nov 30", totalCells: 15, scrubCells: 6, requestsText: "90,480", scrubbedText: "36,400", latencyMs: 10 },
       { period: "Dec 01 · LIVE", totalCells: 16, scrubCells: 6, requestsText: "94,620", scrubbedText: "38,150", latencyMs: 9 },
     ],
-    pops: [
-      { code: "BOM", city: "Mumbai", share: "44%", latency: "8ms", reqBlocks: 9, scrubBlocks: 4 },
-      { code: "MAA", city: "Chennai", share: "25%", latency: "9ms", reqBlocks: 6, scrubBlocks: 3 },
-      { code: "BLR", city: "Bengaluru", share: "18%", latency: "11ms", reqBlocks: 5, scrubBlocks: 2 },
-      { code: "FRA", city: "Frankfurt", share: "13%", latency: "33ms", reqBlocks: 4, scrubBlocks: 2 },
-    ],
+    pops: HONEST_CORRIDOR_POPS,
   },
   "24h": {
     label: "24h Live",
@@ -1124,12 +1146,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "22:40 UTC", totalCells: 15, scrubCells: 5, requestsText: "4,620", scrubbedText: "1,690", latencyMs: 9 },
       { period: "LIVE · NOW", totalCells: 16, scrubCells: 6, requestsText: "4,820", scrubbedText: "1,890", latencyMs: 9 },
     ],
-    pops: [
-      { code: "BOM", city: "Mumbai", share: "46%", latency: "8ms", reqBlocks: 9, scrubBlocks: 4 },
-      { code: "MAA", city: "Chennai", share: "24%", latency: "9ms", reqBlocks: 6, scrubBlocks: 3 },
-      { code: "BLR", city: "Bengaluru", share: "17%", latency: "11ms", reqBlocks: 5, scrubBlocks: 2 },
-      { code: "FRA", city: "Frankfurt", share: "13%", latency: "32ms", reqBlocks: 4, scrubBlocks: 2 },
-    ],
+    pops: HONEST_CORRIDOR_POPS,
   },
 };
 
@@ -1242,6 +1259,34 @@ export function DotMatrixTelemetryBoard({
 }) {
   const [windowKey, setWindowKey] = useState<TelemetryWindowKey>("all");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [livePing, setLivePing] = useState<{
+    status: "probing" | "live" | "unavailable";
+    rttMs: number;
+    jitterMs: number;
+  }>({ status: "probing", rttMs: 0, jitterMs: 0 });
+
+  const runLivePing = useCallback(async () => {
+    try {
+      const res = await measureLiveHttpPing("/api/infra/latency-probe", 3);
+      if (res.status === "success" && res.rttMs > 0) {
+        setLivePing({ status: "live", rttMs: res.rttMs, jitterMs: res.jitterMs });
+      } else {
+        setLivePing({ status: "unavailable", rttMs: 0, jitterMs: 0 });
+      }
+    } catch {
+      setLivePing({ status: "unavailable", rttMs: 0, jitterMs: 0 });
+    }
+  }, []);
+
+  useEffect(() => {
+    void runLivePing();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void runLivePing();
+      }
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [runLivePing]);
 
   const activeDataset = TELEMETRY_WINDOWS[windowKey];
   const displayValue = windowKey === "all" ? value : activeDataset.totalValue;
@@ -1377,7 +1422,32 @@ export function DotMatrixTelemetryBoard({
               Scrubbed <strong className="text-emerald-300 font-semibold">{inspected.scrubbedText}</strong>
             </span>
             <span className="text-zinc-500">
-              Edge p95 <strong className="text-zinc-300 font-semibold">{inspected.latencyMs}ms</strong>
+              {livePing.status === "live" ? (
+                <>
+                  Live RTT{" "}
+                  <strong
+                    className={
+                      livePing.rttMs > 120
+                        ? "text-amber-300 font-semibold tabular-nums"
+                        : "text-emerald-300 font-semibold tabular-nums"
+                    }
+                  >
+                    {livePing.rttMs}ms
+                  </strong>{" "}
+                  <span className="text-zinc-500 tabular-nums">±{livePing.jitterMs}ms</span>
+                </>
+              ) : livePing.status === "probing" ? (
+                <>
+                  Live RTT <strong className="text-zinc-300 font-semibold">probing…</strong>
+                </>
+              ) : (
+                <>
+                  Mumbai Hub{" "}
+                  <strong className="text-zinc-300 font-semibold tabular-nums">
+                    ~{BOM_CORRIDOR.typicalMs}ms
+                  </strong>
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -1577,8 +1647,85 @@ export function DotMatrixTelemetryBoard({
           </div>
         </div>
 
-        {/* Regional Edge PoP Quantized Block Meters (4 architectural sub-cells) */}
+        {/* Live Client Ping + Honest Fiber Corridor Block Meters (4 architectural sub-cells) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-white/[0.08] divide-y lg:divide-y-0 sm:divide-x divide-white/[0.08] bg-[#06080F]/90 font-mono">
+          {/* Cell 1: Real Live Browser-to-Server RTT (click to re-ping) */}
+          {(() => {
+            const totalSegments = 14;
+            const liveReqBlocks =
+              livePing.status === "live"
+                ? Math.max(2, Math.min(10, Math.round(10 - Math.min(8, livePing.rttMs / 25))))
+                : 0;
+            const liveScrubBlocks =
+              livePing.status === "live" ? Math.max(1, Math.min(3, Math.round(liveReqBlocks / 3))) : 0;
+            const isHighRtt = livePing.status === "live" && livePing.rttMs > 120;
+            return (
+              <button
+                type="button"
+                onClick={() => void runLivePing()}
+                title="Click to re-measure your live round-trip latency"
+                className="px-3.5 sm:px-4 py-3 space-y-2 text-left transition-colors hover:bg-white/[0.03] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-zinc-200 font-semibold">
+                    <span
+                      aria-hidden="true"
+                      className={`size-1.5 rounded-full ${
+                        livePing.status === "live"
+                          ? isHighRtt
+                            ? "bg-amber-400"
+                            : "bg-emerald-400 animate-pulse"
+                          : livePing.status === "probing"
+                            ? "bg-[#5B87FF] animate-pulse"
+                            : "bg-zinc-500"
+                      }`}
+                    />
+                    YOU <span className="text-zinc-500 font-normal">· Live Ping</span>
+                  </span>
+                  <span className="text-zinc-400">
+                    {livePing.status === "live" ? (
+                      <>
+                        ±{livePing.jitterMs}ms{" "}
+                        <span className={isHighRtt ? "text-amber-300" : "text-emerald-400/90"}>
+                          ({livePing.rttMs}ms)
+                        </span>
+                      </>
+                    ) : livePing.status === "probing" ? (
+                      <span className="text-zinc-400">testing…</span>
+                    ) : (
+                      <span className="text-zinc-400 underline">retry</span>
+                    )}
+                  </span>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="grid grid-cols-14 gap-[3px]"
+                  style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
+                >
+                  {Array.from({ length: totalSegments }).map((_, sIdx) => {
+                    const isReq = sIdx < liveReqBlocks;
+                    const isScrub = !isReq && sIdx < liveReqBlocks + liveScrubBlocks;
+                    return (
+                      <span
+                        key={sIdx}
+                        className={`h-1.5 rounded-[1px] transition-colors ${
+                          isReq
+                            ? "bg-[#5B87FF]"
+                            : isScrub
+                              ? isHighRtt
+                                ? "bg-amber-400/85"
+                                : "bg-emerald-400/85"
+                              : "bg-[#18223C]/65"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </button>
+            );
+          })()}
+
+          {/* Cells 2-4: Honest Physics-Based India Optical Fiber Corridor Estimates to Mumbai */}
           {activeDataset.pops.map((pop) => {
             const totalSegments = 14;
             return (
@@ -1619,22 +1766,28 @@ export function DotMatrixTelemetryBoard({
         </div>
 
         <figcaption className="sr-only">
-          SparrowX Global Edge stepped quantized traffic and threat-scrubbing telemetry ({activeDataset.label}):{" "}
+          SparrowX telemetry ({activeDataset.label}):{" "}
           {displayValue} total events ({displayPrimaryCount} {primaryLabel}, {displaySecondaryCount}{" "}
-          {secondaryLabel}, {activeDataset.passRate} clean pass rate).
+          {secondaryLabel}, {activeDataset.passRate} clean pass rate). Live client round-trip latency:{" "}
+          {livePing.status === "live" ? `${livePing.rttMs}ms (±${livePing.jitterMs}ms)` : livePing.status}.
         </figcaption>
 
         {/* Accessible semantic data table alternative for screen readers */}
         <table className="sr-only">
-          <caption>SparrowX Edge PoP Traffic Distribution ({activeDataset.label})</caption>
+          <caption>SparrowX Live Client Latency &amp; India Fiber Corridors</caption>
           <thead>
             <tr>
-              <th scope="col">Edge PoP</th>
-              <th scope="col">Traffic Share</th>
-              <th scope="col">p95 Latency</th>
+              <th scope="col">Origin</th>
+              <th scope="col">Corridor / Jitter</th>
+              <th scope="col">Latency</th>
             </tr>
           </thead>
           <tbody>
+            <tr>
+              <th scope="row">YOU (Live Browser Ping)</th>
+              <td>{livePing.status === "live" ? `±${livePing.jitterMs}ms jitter` : livePing.status}</td>
+              <td>{livePing.status === "live" ? `${livePing.rttMs}ms` : livePing.status}</td>
+            </tr>
             {activeDataset.pops.map((pop) => (
               <tr key={pop.code}>
                 <th scope="row">

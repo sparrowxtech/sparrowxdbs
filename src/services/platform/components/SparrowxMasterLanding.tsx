@@ -1956,7 +1956,7 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">priced honestly.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    One dedicated Mumbai, India node—strictly partitioned into isolated KVM, VDS,
+                    Dedicated Mumbai, India hardware—strictly partitioned into isolated KVM, VDS,
                     and game slices with zero overselling and flat INR &amp; USD pricing.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
@@ -1988,15 +1988,15 @@ export function SparrowxMasterLanding({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-zinc-200">
-                          sparrowx/node-01 <span className="text-zinc-400">·</span>{" "}
+                          sparrowx/dedicated-core <span className="text-zinc-400">·</span>{" "}
                           <span className={activeSlice?.tone === "emerald" ? "text-emerald-300" : "text-rose-300"}>
-                            {activeSlice ? activeSlice.name : "mumbai-bom-01"}
+                            {activeSlice ? activeSlice.name : "mumbai-bom"}
                           </span>
                         </span>
                         <span className="text-zinc-400 text-[11px] tabular-nums">
                           {activeSlice
                             ? `${activeSlice.slotsLabel} · ${activeSlice.status}`
-                            : "1 NODE · 0% OVERSELL"}
+                            : "DEDICATED · 0% OVERSELL"}
                         </span>
                       </div>
 
@@ -2051,7 +2051,7 @@ export function SparrowxMasterLanding({
                       {/* Keyboard & touch-accessible single-node partition selector */}
                       <div
                         role="group"
-                        aria-label="Inspect single-node partition slice"
+                        aria-label="Inspect dedicated partition slice"
                         className="flex flex-wrap gap-1.5"
                       >
                         {NODE_PARTITION_SLICES.map((slice) => {
@@ -2079,7 +2079,7 @@ export function SparrowxMasterLanding({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-                        <span>1 physical node · Hard resource caps</span>
+                        <span>Dedicated hardware · Strict isolation</span>
                         <span className="text-emerald-400">Zero overallocation</span>
                       </div>
                     </div>
@@ -2114,7 +2114,7 @@ export function SparrowxMasterLanding({
                           <ArrowUpRight className="size-3.5 text-zinc-400 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          Dedicated KVM VPS &amp; 1:1 pinned VDS carved cleanly on our Mumbai node.
+                          Dedicated KVM VPS &amp; 1:1 pinned VDS with strict isolation and zero overselling.
                         </p>
                         <div className="text-[10px] text-zinc-400 pt-1">
                           Mumbai · BOM · Zero oversell
