@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BillingRouteImport } from './routes/billing'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DbRouteImport } from './routes/db'
 import { Route as DeployRouteImport } from './routes/deploy'
 import { Route as DeploymentsRouteImport } from './routes/deployments'
@@ -20,6 +21,7 @@ import { Route as ErrorsRouteImport } from './routes/errors'
 import { Route as FreeHostingRouteImport } from './routes/free-hosting'
 import { Route as GatewayRouteImport } from './routes/gateway'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RefundRouteImport } from './routes/refund'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as StoryRouteImport } from './routes/story'
@@ -35,6 +37,8 @@ import { Route as FIdRouteImport } from './routes/f.$id'
 import { Route as GameIndexRouteImport } from './routes/game.index'
 import { Route as GameDashboardRouteImport } from './routes/game.dashboard'
 import { Route as GamePanelLaunchRouteImport } from './routes/game.panel-launch'
+import { Route as GuidesIndexRouteImport } from './routes/guides.index'
+import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
 import { Route as InfraIndexRouteImport } from './routes/infra.index'
 import { Route as InfraConfigureRouteImport } from './routes/infra.configure'
 import { Route as InfraDashboardRouteImport } from './routes/infra.dashboard'
@@ -118,6 +122,11 @@ const BillingRoute = BillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DbRoute = DbRouteImport.update({
   id: '/db',
   path: '/db',
@@ -161,6 +170,11 @@ const GatewayRoute = GatewayRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RefundRoute = RefundRouteImport.update({
@@ -236,6 +250,16 @@ const GameDashboardRoute = GameDashboardRouteImport.update({
 const GamePanelLaunchRoute = GamePanelLaunchRouteImport.update({
   id: '/game/panel-launch',
   path: '/game/panel-launch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesSlugRoute = GuidesSlugRouteImport.update({
+  id: '/guides/$slug',
+  path: '/guides/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InfraIndexRoute = InfraIndexRouteImport.update({
@@ -608,6 +632,7 @@ const ApiDeployDeploymentsIdStreamRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/billing': typeof BillingRoute
+  '/contact': typeof ContactRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
@@ -617,6 +642,7 @@ export interface FileRoutesByFullPath {
   '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/refund': typeof RefundRoute
   '/security': typeof SecurityRoute
   '/story': typeof StoryRoute
@@ -629,12 +655,14 @@ export interface FileRoutesByFullPath {
   '/f/$id': typeof FIdRoute
   '/game/dashboard': typeof GameDashboardRoute
   '/game/panel-launch': typeof GamePanelLaunchRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/infra/configure': typeof InfraConfigureRoute
   '/infra/dashboard': typeof InfraDashboardRoute
   '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
   '/f/': typeof FIndexRoute
   '/game/': typeof GameIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/infra/': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
@@ -708,6 +736,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/billing': typeof BillingRoute
+  '/contact': typeof ContactRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
@@ -717,6 +746,7 @@ export interface FileRoutesByTo {
   '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/refund': typeof RefundRoute
   '/security': typeof SecurityRoute
   '/story': typeof StoryRoute
@@ -729,12 +759,14 @@ export interface FileRoutesByTo {
   '/f/$id': typeof FIdRoute
   '/game/dashboard': typeof GameDashboardRoute
   '/game/panel-launch': typeof GamePanelLaunchRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/infra/configure': typeof InfraConfigureRoute
   '/infra/dashboard': typeof InfraDashboardRoute
   '/projects/$id': typeof ProjectsIdRoute
   '/docs': typeof DocsIndexRoute
   '/f': typeof FIndexRoute
   '/game': typeof GameIndexRoute
+  '/guides': typeof GuidesIndexRoute
   '/infra': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
@@ -809,6 +841,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/billing': typeof BillingRoute
+  '/contact': typeof ContactRoute
   '/db': typeof DbRoute
   '/deploy': typeof DeployRouteWithChildren
   '/deployments': typeof DeploymentsRoute
@@ -818,6 +851,7 @@ export interface FileRoutesById {
   '/free-hosting': typeof FreeHostingRoute
   '/gateway': typeof GatewayRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/refund': typeof RefundRoute
   '/security': typeof SecurityRoute
   '/story': typeof StoryRoute
@@ -830,12 +864,14 @@ export interface FileRoutesById {
   '/f/$id': typeof FIdRoute
   '/game/dashboard': typeof GameDashboardRoute
   '/game/panel-launch': typeof GamePanelLaunchRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/infra/configure': typeof InfraConfigureRoute
   '/infra/dashboard': typeof InfraDashboardRoute
   '/projects/$id': typeof ProjectsIdRoute
   '/docs/': typeof DocsIndexRoute
   '/f/': typeof FIndexRoute
   '/game/': typeof GameIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/infra/': typeof InfraIndexRoute
   '/api/admin/coins': typeof ApiAdminCoinsRoute
   '/api/admin/free-hosting': typeof ApiAdminFreeHostingRoute
@@ -911,6 +947,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/billing'
+    | '/contact'
     | '/db'
     | '/deploy'
     | '/deployments'
@@ -920,6 +957,7 @@ export interface FileRouteTypes {
     | '/free-hosting'
     | '/gateway'
     | '/login'
+    | '/privacy'
     | '/refund'
     | '/security'
     | '/story'
@@ -932,12 +970,14 @@ export interface FileRouteTypes {
     | '/f/$id'
     | '/game/dashboard'
     | '/game/panel-launch'
+    | '/guides/$slug'
     | '/infra/configure'
     | '/infra/dashboard'
     | '/projects/$id'
     | '/docs/'
     | '/f/'
     | '/game/'
+    | '/guides/'
     | '/infra/'
     | '/api/admin/coins'
     | '/api/admin/free-hosting'
@@ -1011,6 +1051,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/billing'
+    | '/contact'
     | '/db'
     | '/deploy'
     | '/deployments'
@@ -1020,6 +1061,7 @@ export interface FileRouteTypes {
     | '/free-hosting'
     | '/gateway'
     | '/login'
+    | '/privacy'
     | '/refund'
     | '/security'
     | '/story'
@@ -1032,12 +1074,14 @@ export interface FileRouteTypes {
     | '/f/$id'
     | '/game/dashboard'
     | '/game/panel-launch'
+    | '/guides/$slug'
     | '/infra/configure'
     | '/infra/dashboard'
     | '/projects/$id'
     | '/docs'
     | '/f'
     | '/game'
+    | '/guides'
     | '/infra'
     | '/api/admin/coins'
     | '/api/admin/free-hosting'
@@ -1111,6 +1155,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/billing'
+    | '/contact'
     | '/db'
     | '/deploy'
     | '/deployments'
@@ -1120,6 +1165,7 @@ export interface FileRouteTypes {
     | '/free-hosting'
     | '/gateway'
     | '/login'
+    | '/privacy'
     | '/refund'
     | '/security'
     | '/story'
@@ -1132,12 +1178,14 @@ export interface FileRouteTypes {
     | '/f/$id'
     | '/game/dashboard'
     | '/game/panel-launch'
+    | '/guides/$slug'
     | '/infra/configure'
     | '/infra/dashboard'
     | '/projects/$id'
     | '/docs/'
     | '/f/'
     | '/game/'
+    | '/guides/'
     | '/infra/'
     | '/api/admin/coins'
     | '/api/admin/free-hosting'
@@ -1212,6 +1260,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BillingRoute: typeof BillingRoute
+  ContactRoute: typeof ContactRoute
   DbRoute: typeof DbRoute
   DeployRoute: typeof DeployRouteWithChildren
   DeploymentsRoute: typeof DeploymentsRoute
@@ -1221,6 +1270,7 @@ export interface RootRouteChildren {
   FreeHostingRoute: typeof FreeHostingRoute
   GatewayRoute: typeof GatewayRoute
   LoginRoute: typeof LoginRoute
+  PrivacyRoute: typeof PrivacyRoute
   RefundRoute: typeof RefundRoute
   SecurityRoute: typeof SecurityRoute
   StoryRoute: typeof StoryRoute
@@ -1232,12 +1282,14 @@ export interface RootRouteChildren {
   FIdRoute: typeof FIdRoute
   GameDashboardRoute: typeof GameDashboardRoute
   GamePanelLaunchRoute: typeof GamePanelLaunchRoute
+  GuidesSlugRoute: typeof GuidesSlugRoute
   InfraConfigureRoute: typeof InfraConfigureRoute
   InfraDashboardRoute: typeof InfraDashboardRoute
   ProjectsIdRoute: typeof ProjectsIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
   FIndexRoute: typeof FIndexRoute
   GameIndexRoute: typeof GameIndexRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
   InfraIndexRoute: typeof InfraIndexRoute
   ApiAdminCoinsRoute: typeof ApiAdminCoinsRoute
   ApiAdminFreeHostingRoute: typeof ApiAdminFreeHostingRoute
@@ -1323,6 +1375,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BillingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/db': {
       id: '/db'
       path: '/db'
@@ -1384,6 +1443,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/refund': {
@@ -1489,6 +1555,20 @@ declare module '@tanstack/react-router' {
       path: '/game/panel-launch'
       fullPath: '/game/panel-launch'
       preLoaderRoute: typeof GamePanelLaunchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/$slug': {
+      id: '/guides/$slug'
+      path: '/guides/$slug'
+      fullPath: '/guides/$slug'
+      preLoaderRoute: typeof GuidesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/infra/': {
@@ -2034,6 +2114,7 @@ const ApiDeployProjectsRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BillingRoute: BillingRoute,
+  ContactRoute: ContactRoute,
   DbRoute: DbRoute,
   DeployRoute: DeployRouteWithChildren,
   DeploymentsRoute: DeploymentsRoute,
@@ -2043,6 +2124,7 @@ const rootRouteChildren: RootRouteChildren = {
   FreeHostingRoute: FreeHostingRoute,
   GatewayRoute: GatewayRoute,
   LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
   RefundRoute: RefundRoute,
   SecurityRoute: SecurityRoute,
   StoryRoute: StoryRoute,
@@ -2054,12 +2136,14 @@ const rootRouteChildren: RootRouteChildren = {
   FIdRoute: FIdRoute,
   GameDashboardRoute: GameDashboardRoute,
   GamePanelLaunchRoute: GamePanelLaunchRoute,
+  GuidesSlugRoute: GuidesSlugRoute,
   InfraConfigureRoute: InfraConfigureRoute,
   InfraDashboardRoute: InfraDashboardRoute,
   ProjectsIdRoute: ProjectsIdRoute,
   DocsIndexRoute: DocsIndexRoute,
   FIndexRoute: FIndexRoute,
   GameIndexRoute: GameIndexRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
   InfraIndexRoute: InfraIndexRoute,
   ApiAdminCoinsRoute: ApiAdminCoinsRoute,
   ApiAdminFreeHostingRoute: ApiAdminFreeHostingRoute,

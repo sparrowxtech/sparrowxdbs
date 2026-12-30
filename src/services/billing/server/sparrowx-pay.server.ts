@@ -792,7 +792,15 @@ export async function confirmRazorpayOrderPayment(input: {
     if (order.status === "PAID") {
       return { verified: true, order, message: "Payment already confirmed." };
     }
-    if (order.razorpayOrderId && order.razorpayOrderId !== cleanRzOrderId) {
+    if (order.method !== "razorpay") {
+      return {
+        verified: false,
+        order,
+        badSignature: true,
+        message: "Order was not created for Razorpay checkout.",
+      };
+    }
+    if (!order.razorpayOrderId || order.razorpayOrderId !== cleanRzOrderId) {
       return {
         verified: false,
         order,
@@ -800,7 +808,6 @@ export async function confirmRazorpayOrderPayment(input: {
         message: "Payment order ID mismatch.",
       };
     }
-    order.razorpayOrderId = cleanRzOrderId;
     const finalized = await finalizePaidOrder(ledger, order, cleanPaymentId, "razorpay");
     return { verified: true, order: finalized, message: "Payment verified via SparrowX Pay." };
   });

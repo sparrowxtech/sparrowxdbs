@@ -504,6 +504,7 @@ CREATE POLICY invoices_update_own ON invoices
         heading: "3. Avoiding RLS Performance Traps & Verifying Policies",
         paragraphs: [
           "Calling volatile functions inside an RLS predicate forces PostgreSQL to re-evaluate the check per row. Wrap JWT claim lookups in a STABLE subselect (SELECT current_setting('request.jwt.claim.tenant_id', true)) when policies run over large scans so PostgreSQL evaluates the claim once per statement.",
+          "Always create composite indexes leading with tenant_id on every multi-tenant table so PostgreSQL satisfies RLS predicates via index scans rather than sequential scans as row counts grow into the millions.",
           "Treat RLS policies like production code: write automated integration tests that authenticate as Tenant A, try to read, update, and delete Tenant B's IDs, and assert zero rows returned or updated.",
         ],
       },
@@ -787,6 +788,7 @@ sudo dpkg-reconfigure -plow unattended-upgrades`,
         heading: "3. Sensible sysctl Hardening & Runtime Least Privilege",
         paragraphs: [
           "Basic kernel hardening prevents IP spoofing, ignores rogue ICMP redirects, and enables TCP SYN cookies automatically. Beyond the OS layer, run every web app, API worker, and bot under its own dedicated non-login system user with systemd sandboxing directives such as NoNewPrivileges=true and ProtectSystem=strict.",
+          "Forward authentication logs and Fail2ban ban events to an alerting channel or centralized log collector so credential-stuffing bursts and unexpected sudo escalations trigger immediate visibility rather than sitting unnoticed on disk.",
         ],
         bullets: [
           "Disable unused services and verify listening sockets regularly with sudo ss -tulpn.",
@@ -850,6 +852,7 @@ sudo dpkg-reconfigure -plow unattended-upgrades`,
         heading: "2. How to Measure CPU Steal & Memory Contention Yourself",
         paragraphs: [
           "You never need to guess whether a server is experiencing noisy-neighbor contention. Run vmstat 1 10 or inspect the st column inside top. Sustained steal above 2–5% causes jitter in game servers and tail-latency spikes in synchronous HTTP APIs.",
+          "In addition to CPU steal, track disk I/O wait (%wa) and 4K random read/write completion times with fio. Transactional databases like PostgreSQL flush write-ahead logs continuously, so high fsync latency quickly stalls active connections even when CPU usage looks low.",
         ],
         code: {
           label: "Bash — Check CPU Steal (%st) and Disk I/O Wait (%wa)",
@@ -868,6 +871,7 @@ fio --name=randread --ioengine=libaio --iodepth=16 \\
         heading: "3. Choosing the Right Compute Tier for Your Workload",
         paragraphs: [
           "Dedicated VDS instances pair KVM hardware isolation with 1:1 pinned physical cores, unshared ECC memory channels, and priority network queues — giving you bare-metal predictability while preserving instant snapshots, cloud-init automation, and rapid OS reinstalls.",
+          "When planning capacity for India-facing traffic, start by measuring peak concurrent requests, active database working-set size in RAM, and sustained disk throughput during backups or index builds. Keeping hot indexes inside ECC RAM reduces disk pressure and lets smaller compute plans serve far higher throughput cleanly.",
         ],
         bullets: [
           "Choose KVM VPS for marketing sites, REST microservices, staging clusters, Discord bots, and low-traffic APIs.",
@@ -1011,6 +1015,7 @@ mtr -r -c 50 -n -T -P 443 your-server-ip`,
         heading: "2. Handling SIGTERM and Readiness Probes Cleanly",
         paragraphs: [
           "During a blue-green or rolling cutover, your reverse proxy shifts new traffic to the new container and sends SIGTERM to the old one. If your Node.js or Python server exits immediately without draining active sockets, users in the middle of a checkout or upload receive abrupt connection resets.",
+          "Configure your upstream proxy with short connect timeouts and passive health checks so any unhealthy replica is automatically removed from rotation before end users ever notice a 502 error.",
         ],
         code: {
           label: "TypeScript — Graceful HTTP Shutdown Pattern",
@@ -1035,6 +1040,7 @@ process.on("SIGINT", () => shutdown("SIGINT"));`,
         heading: "3. Safe Expand-and-Contract Database Migrations",
         paragraphs: [
           "Even perfect container swaps fail if a deploy renames or drops a database column that the currently running version still queries. Split breaking schema changes into three steps: first add the new column and dual-write, second backfill historical rows and switch reads, and finally remove the legacy column in a subsequent deploy.",
+          "Pair schema discipline with automated post-deploy smoke tests that hit critical login, API, and checkout routes immediately after cutover. If error rates or p95 latency climb past your threshold, trigger an instant rollback to the previous immutable image tag.",
         ],
         bullets: [
           "Keep the previous two container images cached locally so rollbacks complete in seconds rather than waiting for a rebuild.",
@@ -1314,7 +1320,7 @@ set sv_scriptHookAllowed 0`,
         heading: "3. Streaming Asset Hygiene & Anti-DDoS Considerations",
         paragraphs: [
           "Uncompressed 4K livery textures and bloated MLO interiors force players on Indian broadband connections to download gigabytes during join and cause texture loss glitches mid-drive. Audit your resources folder periodically and downsample textures that exceed 16 MB in YTD files.",
-          "Enable sv_endpointprivacy true so public server browsers do not broadcast player IPs, and host your FiveM node behind stateful UDP DDoS scrubbing tuned for FiveM's ENet and voice traffic patterns.",
+          "Enable sv_endpointprivacy true so public server browsers do not broadcast player IPs, and host your FiveM node behind stateful UDP DDoS scrubbing tuned for FiveM's ENet and voice traffic patterns. Schedule clean off-peak restarts in txAdmin to reclaim fragmented entity memory and verify oxmysql connection pools stay non-blocking under peak RP traffic.",
         ],
         bullets: [
           "Never run unverified leaked scripts; they frequently contain hidden backdoors and mining loops.",
@@ -1426,6 +1432,7 @@ process.on("SIGTERM", async () => {
         heading: "3. Persistence, Rate Limits & Error Observability",
         paragraphs: [
           "Avoid storing economy balances, moderation warnings, or ticket records in flat JSON files; a crash mid-write truncates the file and corrupts your community's data. Use PostgreSQL or SQLite in WAL mode with atomic transactions, and rely on discord.js's built-in REST queue rather than bypassing it with raw parallel fetch loops that risk global HTTP 429 bans.",
+          "Once your bot approaches 2,000 guilds, enable Discord's ShardingManager and expose a lightweight internal HTTP health endpoint so PM2 or Docker restarts wedged shards automatically without dropping commands across the rest of your communities.",
         ],
         bullets: [
           "Register slash commands via a separate deploy-commands script rather than re-registering globally on every bot restart.",

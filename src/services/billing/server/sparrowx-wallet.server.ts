@@ -212,6 +212,22 @@ export async function getUnifiedWalletForEmail(email: string, limit = 20): Promi
   };
 }
 
+let diskWalletMutex: Promise<void> = Promise.resolve();
+
+async function withDiskWalletLock<T>(fn: () => Promise<T> | T): Promise<T> {
+  const prev = diskWalletMutex;
+  let release!: () => void;
+  diskWalletMutex = new Promise<void>((r) => {
+    release = r;
+  });
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
 /**
  * Idempotently credits SparrowX Coins (e.g. from verified UPI / Binance USDT wallet top-up or bonus).
  */
@@ -239,25 +255,27 @@ export async function creditUnifiedWalletCoins(input: {
     }
   }
 
-  const store = readDiskStore();
-  if (ref && store.appliedReferences.includes(ref)) {
-    const existing = store.accounts[clean]?.coins ?? 0;
-    return { balance: existing, applied: false };
-  }
-  const acct = store.accounts[clean] ?? { email: clean, coins: 0, transactions: [] };
-  acct.coins += amount;
-  acct.transactions.unshift({
-    id: `ctx_${crypto.randomBytes(6).toString("hex")}`,
-    amount,
-    type: txType,
-    description: input.description,
-    reference: ref,
-    createdAt: new Date().toISOString(),
+  return withDiskWalletLock(() => {
+    const store = readDiskStore();
+    if (ref && store.appliedReferences.includes(ref)) {
+      const existing = store.accounts[clean]?.coins ?? 0;
+      return { balance: existing, applied: false };
+    }
+    const acct = store.accounts[clean] ?? { email: clean, coins: 0, transactions: [] };
+    acct.coins += amount;
+    acct.transactions.unshift({
+      id: `ctx_${crypto.randomBytes(6).toString("hex")}`,
+      amount,
+      type: txType,
+      description: input.description,
+      reference: ref,
+      createdAt: new Date().toISOString(),
+    });
+    store.accounts[clean] = acct;
+    if (ref) store.appliedReferences.push(ref);
+    writeDiskStore(store);
+    return { balance: acct.coins, applied: true };
   });
-  store.accounts[clean] = acct;
-  if (ref) store.appliedReferences.push(ref);
-  writeDiskStore(store);
-  return { balance: acct.coins, applied: true };
 }
 
 /**
@@ -301,27 +319,29 @@ export async function spendUnifiedWalletCoins(input: {
     }
   }
 
-  const store = readDiskStore();
-  const acct = store.accounts[clean] ?? { email: clean, coins: 0, transactions: [] };
-  if (acct.coins < cost) {
-    return {
-      ok: false,
-      balance: acct.coins,
-      shortfall: cost - acct.coins,
-      error: `Insufficient SparrowX Coins: need ${cost.toLocaleString("en-IN")} Coins, current balance is ${acct.coins.toLocaleString("en-IN")} Coins.`,
-    };
-  }
-  acct.coins -= cost;
-  acct.transactions.unshift({
-    id: `ctx_${crypto.randomBytes(6).toString("hex")}`,
-    amount: -cost,
-    type: "purchase",
-    description: input.description,
-    createdAt: new Date().toISOString(),
+  return withDiskWalletLock(() => {
+    const store = readDiskStore();
+    const acct = store.accounts[clean] ?? { email: clean, coins: 0, transactions: [] };
+    if (acct.coins < cost) {
+      return {
+        ok: false,
+        balance: acct.coins,
+        shortfall: cost - acct.coins,
+        error: `Insufficient SparrowX Coins: need ${cost.toLocaleString("en-IN")} Coins, current balance is ${acct.coins.toLocaleString("en-IN")} Coins.`,
+      };
+    }
+    acct.coins -= cost;
+    acct.transactions.unshift({
+      id: `ctx_${crypto.randomBytes(6).toString("hex")}`,
+      amount: -cost,
+      type: "purchase",
+      description: input.description,
+      createdAt: new Date().toISOString(),
+    });
+    store.accounts[clean] = acct;
+    writeDiskStore(store);
+    return { ok: true, balance: acct.coins };
   });
-  store.accounts[clean] = acct;
-  writeDiskStore(store);
-  return { ok: true, balance: acct.coins };
 }
 
 /**

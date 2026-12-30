@@ -159,7 +159,11 @@ interface TlsInspectionInfo {
   rttMs: number;
 }
 
-async function inspectLiveTlsSocket(host: string, timeoutMs = 3500): Promise<TlsInspectionInfo> {
+async function inspectLiveTlsSocket(
+  host: string,
+  timeoutMs = 3500,
+  pinnedIp?: string,
+): Promise<TlsInspectionInfo> {
   const start = performance.now();
   return new Promise((resolve) => {
     let settled = false;
@@ -171,7 +175,7 @@ async function inspectLiveTlsSocket(host: string, timeoutMs = 3500): Promise<Tls
 
     const socket = tls.connect(
       {
-        host,
+        host: pinnedIp || host,
         port: 443,
         servername: host,
         rejectUnauthorized: false,
@@ -436,7 +440,7 @@ export async function runServerDeepDomainScan(rawInput: string): Promise<ServerD
   // Use redirect: "manual" on all probes to prevent SSRF via open HTTP redirects to internal/metadata hosts.
   const [tlsInfo, httpRes, secTxtRes, envProbeRes, gitProbeRes, openApiProbeRes] =
     await Promise.allSettled([
-      inspectLiveTlsSocket(cleanHost, 3500),
+      inspectLiveTlsSocket(cleanHost, 3500, resolvedIps[0] || ipv6Records[0]),
       fetch(fullUrl, {
         method: "GET",
         redirect: "manual",

@@ -68,12 +68,17 @@ export const Route = createFileRoute("/api/system/backbone")({
             probeTcp(pgHost, pgPort),
             probeHttp(postgrestUrl),
             probeTcp(smtpHost, smtpPort),
-            isAdmin ? probeHttp("http://sparrowx-phpmyadmin:80") : Promise.resolve({ ok: false, status: 0 }),
+            isAdmin ? probeHttp("http://sparrowx-phpmyadmin:80") : Promise.resolve({ ok: false, status: -1 }),
           ]);
           probes = { expiresAt: now + 10_000, pgUp, postgrest, smtpUp, pma };
           cachedBackboneProbes = probes;
+        } else if (isAdmin && probes.pma.status === -1) {
+          const pma = await probeHttp("http://sparrowx-phpmyadmin:80");
+          probes = { ...probes, pma };
+          cachedBackboneProbes = probes;
         }
         const { pgUp, postgrest, smtpUp, pma } = probes;
+        const { isServiceEnabled } = await import("@/services/platform/lib/service-availability");
 
         const googleOAuthConfigured = Boolean(
           process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim(),
@@ -113,7 +118,7 @@ export const Route = createFileRoute("/api/system/backbone")({
               pterodactyl: { configured: Boolean(pteroUrl && process.env.PTERO_APPLICATION_API_KEY) },
               googleOAuth: { configured: googleOAuthConfigured },
               githubOAuth: { configured: githubOAuthConfigured },
-              deployRunner: { active: true },
+              deployRunner: { active: isServiceEnabled("deploy") },
             },
           },
           { headers: { "Cache-Control": "no-store" } },

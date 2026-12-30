@@ -149,11 +149,22 @@ export const Route = createFileRoute("/api/auth/google/callback")({
             return failRedirect("Your Google account must have a verified email address.");
           }
 
+          const { isMemberBlocked, recordMemberLogin } = await import(
+            "@/services/billing/server/paymenter-engine.server"
+          );
+          const blockCheck = await isMemberBlocked(profile.email);
+          if (blockCheck.blocked) {
+            return failRedirect(
+              blockCheck.reason || "Your SparrowX account is suspended. Contact support.",
+            );
+          }
+
           const user = await upsertGoogleSsoUserInDb({
             email: profile.email,
             fullName: profile.name || profile.email.split("@")[0] || "Operator",
             googleSub: profile.sub || null,
           });
+          await recordMemberLogin(user.email, user.fullName).catch(() => {});
 
           // Proactively provision/link Pterodactyl Game Panel user on sign-in
           await import("@/services/game/server/portal.server")
@@ -166,7 +177,8 @@ export const Route = createFileRoute("/api/auth/google/callback")({
             .catch(() => {});
 
           const masterToken = await createMasterSsoToken(user);
-          const dest = new URL(fallbackNext);
+          const safeNext = sanitizeGoogleNextUrl(verifiedState?.next, origin, { role: user.role });
+          const dest = new URL(safeNext);
           dest.searchParams.delete("auth_error");
           dest.searchParams.set("google_auth", "1");
 

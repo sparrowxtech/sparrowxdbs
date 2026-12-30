@@ -59,6 +59,14 @@ export const Route = createFileRoute("/api/webhooks/github")({
           return Response.json({ ok: true, ignored: true, eventType });
         }
 
+        const { isServiceTemporarilyDisabled } = await import("@/services/platform/lib/service-availability");
+        if (isServiceTemporarilyDisabled("deploy")) {
+          return Response.json(
+            { ok: false, error: "SparrowX Deploy is temporarily disabled." },
+            { status: 503, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+
         let payload: {
           ref?: string;
           after?: string;

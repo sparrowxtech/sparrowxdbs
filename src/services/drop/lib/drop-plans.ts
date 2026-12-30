@@ -259,30 +259,33 @@ export function resolveDropPlanFromEntitlement(
   if (
     label.includes("drop-vault-60") ||
     label.includes("vault 60") ||
-    label.includes("60 gb") ||
-    label.includes("2 tb") ||
     label.includes("pro max") ||
-    label.includes("1 tb") ||
+    /\b60\s*gb\b/.test(label) ||
+    /\b2\s*tb\b/.test(label) ||
     label.includes("administrator")
   ) {
     return DROP_PAID_PLANS[5]!;
   }
-  if (label.includes("drop-vault-50") || label.includes("vault 50") || label.includes("50 gb")) {
+  if (
+    label.includes("drop-vault-50") ||
+    label.includes("vault 50") ||
+    /\b50\s*gb\b/.test(label)
+  ) {
     return DROP_PAID_PLANS[4]!;
   }
   if (
     label.includes("drop-vault-40") ||
     label.includes("vault 40") ||
-    label.includes("40 gb") ||
-    label.includes("750 gb")
+    /\b40\s*gb\b/.test(label) ||
+    /\b750\s*gb\b/.test(label)
   ) {
     return DROP_PAID_PLANS[3]!;
   }
   if (
     label.includes("drop-vault-30") ||
     label.includes("vault 30") ||
-    label.includes("30 gb") ||
-    label.includes("500 gb") ||
+    /\b30\s*gb\b/.test(label) ||
+    /\b500\s*gb\b/.test(label) ||
     label.includes("pro vault") ||
     label.includes("drop pro")
   ) {
@@ -291,18 +294,22 @@ export function resolveDropPlanFromEntitlement(
   if (
     label.includes("drop-vault-20") ||
     label.includes("vault 20") ||
-    label.includes("20 gb") ||
-    label.includes("250 gb")
+    /\b20\s*gb\b/.test(label) ||
+    /\b250\s*gb\b/.test(label)
   ) {
     return DROP_PAID_PLANS[1]!;
   }
   if (
     label.includes("drop-vault-10") ||
     label.includes("vault 10") ||
-    label.includes("10 gb") ||
-    label.includes("100 gb")
+    /\b10\s*gb\b/.test(label) ||
+    /\b100\s*gb\b/.test(label)
   ) {
     return DROP_PAID_PLANS[0]!;
+  }
+  // Legacy 1 TB tier label (only reached when no explicit Vault 10–50 label matched)
+  if (/\b1\s*tb\b/.test(label)) {
+    return DROP_PAID_PLANS[5]!;
   }
   return DROP_PAID_PLANS[0]!;
 }

@@ -4,7 +4,7 @@ export const Route = createFileRoute("/api/client-protect/heartbeat")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+        const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
         const { readClientVpsRegistry } = await import("@/services/security/server/client-protect.server");
 
         const claims = await readMasterSsoFromRequest(request);
@@ -13,11 +13,11 @@ export const Route = createFileRoute("/api/client-protect/heartbeat")({
         }
 
         try {
+          const isAdmin = await isActiveAdminClaims(claims);
           const all = await readClientVpsRegistry();
-          const visible =
-            claims.role === "admin"
-              ? all
-              : all.filter((item) => item.email.toLowerCase() === claims.email.toLowerCase());
+          const visible = isAdmin
+            ? all
+            : all.filter((item) => item.email.toLowerCase() === claims.email.toLowerCase());
 
           return Response.json(
             {

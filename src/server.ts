@@ -1053,6 +1053,22 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
         };
       };
       const service = body.service || "wallet";
+      const serviceRaw = String(service).trim().toLowerCase();
+      if (serviceRaw === "shield" || serviceRaw === "agents" || serviceRaw === "dpdp") {
+        return new Response(
+          JSON.stringify({ ok: false, error: "This service has been permanently retired and is no longer accepting orders." }),
+          { status: 410, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders } },
+        );
+      }
+      if (serviceRaw === "db" || serviceRaw === "deploy" || serviceRaw === "gateway") {
+        const { isServiceTemporarilyDisabled } = await import("@/services/platform/lib/service-availability");
+        if (isServiceTemporarilyDisabled(serviceRaw)) {
+          return new Response(
+            JSON.stringify({ ok: false, error: "This service is temporarily disabled and not accepting new orders right now." }),
+            { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders } },
+          );
+        }
+      }
       let amount = Math.round(Number(body.amountInr || 0));
       let planName = String(body.planName || "SparrowX Cloud Service").slice(0, 120);
       let safeMeta: Parameters<typeof createUpiOrder>[0]["metadata"];
@@ -1268,29 +1284,37 @@ async function handleSparrowxApi(request: Request): Promise<Response | null> {
       );
     }
     try {
-      const body = (await request.json()) as { orderId?: string; utr?: string };
       const auth = await authorizeDbRequest(request);
+      if (!auth.authorized) {
+        return new Response(
+          JSON.stringify({ ok: false, message: "Sign in to verify UPI payment." }),
+          { status: 401, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders } },
+        );
+      }
+      const body = (await request.json()) as { orderId?: string; utr?: string };
+      const existingOrder = getUpiOrder(String(body.orderId || ""));
+      if (!existingOrder) {
+        return new Response(
+          JSON.stringify({ ok: false, message: "UPI order not found." }),
+          { status: 404, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders } },
+        );
+      }
+      const isOwnerOrAdmin = Boolean(
+        auth.isAdmin ||
+          (auth.actorEmail &&
+            auth.actorEmail.toLowerCase() === existingOrder.customerEmail.toLowerCase()),
+      );
+      if (!isOwnerOrAdmin) {
+        return new Response(
+          JSON.stringify({ ok: false, message: "Forbidden: order belongs to another account." }),
+          { status: 403, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders } },
+        );
+      }
       const result = verifyUpiUtr({
         orderId: String(body.orderId || ""),
         utr: String(body.utr || ""),
       });
-      const isOwnerOrAdmin = Boolean(
-        auth.authorized &&
-        result.order &&
-        (auth.isAdmin ||
-          (auth.actorEmail &&
-            auth.actorEmail.toLowerCase() === result.order.customerEmail.toLowerCase())),
-      );
-      const safeResult =
-        result.order && !isOwnerOrAdmin
-          ? {
-            ...result,
-            order: (() => {
-              const { provisionedServer: _ps, utr: _u, ...rest } = result.order!;
-              return { ...rest, customerEmail: "***" };
-            })(),
-          }
-          : result;
+      const safeResult = result;
       if (result.ok && result.order) {
         const paidOrder = result.order;
         void import("@/services/platform/server/discord-webhook.server")

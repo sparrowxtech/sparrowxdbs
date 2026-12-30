@@ -51,10 +51,7 @@ export const Route = createFileRoute("/api/pay/verify")({
             return { ...rest, customerEmail: l && d ? `${l.slice(0, 2)}***@${d}` : "***" };
           };
 
-          if (
-            existing.method === "razorpay" ||
-            (typeof body.razorpayPaymentId === "string" && typeof body.razorpaySignature === "string")
-          ) {
+          if (existing.method === "razorpay") {
             const razorpayOrderId =
               typeof body.razorpayOrderId === "string"
                 ? body.razorpayOrderId

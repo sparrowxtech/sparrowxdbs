@@ -128,12 +128,40 @@ describe("2026 Comprehensive Security Audit & Service Elevation Guards", () => {
         }),
       }),
     });
-    // Either rejects invalid planId (400) or overrides amountInr strictly above ₹1
+    // Disabled service (db) returns 503; if enabled, must either reject (400) or override amountInr strictly above ₹1
     if (tamperedDb.status === 200 || tamperedDb.status === 201) {
       const json = (await tamperedDb.json()) as { order?: { amountInr?: number } };
       expect(json.order?.amountInr).toBeGreaterThan(100);
     } else {
-      expect(tamperedDb.status).toBe(400);
+      expect([400, 503]).toContain(tamperedDb.status);
+    }
+
+    const prevUpi = process.env.SPARROWX_UPI_ID;
+    process.env.SPARROWX_UPI_ID = "sparrowx-test@okaxis";
+    try {
+      const tamperedDrop = await postH({
+        request: new Request("https://sparrowx.net/api/pay/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: cookie, "x-real-ip": "198.51.100.45" },
+          body: JSON.stringify({
+            method: "upi",
+            service: "drop",
+            planId: "drop-vault-20",
+            planName: "Tampered Drop",
+            amountInr: 1,
+            customerEmail: "buyer@acme.in",
+          }),
+        }),
+      });
+      if (tamperedDrop.status === 200 || tamperedDrop.status === 201) {
+        const json = (await tamperedDrop.json()) as { order?: { amountInr?: number } };
+        expect(json.order?.amountInr).toBeGreaterThanOrEqual(199);
+      } else {
+        expect(tamperedDrop.status).toBe(400);
+      }
+    } finally {
+      if (prevUpi === undefined) delete process.env.SPARROWX_UPI_ID;
+      else process.env.SPARROWX_UPI_ID = prevUpi;
     }
   });
 

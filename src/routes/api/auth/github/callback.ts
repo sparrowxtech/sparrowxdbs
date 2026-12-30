@@ -275,11 +275,22 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             return failRedirect("Your GitHub account must have a verified email address.");
           }
 
+          const { isMemberBlocked, recordMemberLogin } = await import(
+            "@/services/billing/server/paymenter-engine.server"
+          );
+          const blockCheck = await isMemberBlocked(verifiedEmail);
+          if (blockCheck.blocked) {
+            return failRedirect(
+              blockCheck.reason || "Your SparrowX account is suspended. Contact support.",
+            );
+          }
+
           const user = await upsertGoogleSsoUserInDb({
             email: verifiedEmail,
             fullName: profile.name || profile.login || verifiedEmail.split("@")[0] || "Operator",
             googleSub: profile.id ? `github:${profile.id}` : null,
           });
+          await recordMemberLogin(user.email, user.fullName).catch(() => {});
 
           // Store AES-256-GCM encrypted GitHub OAuth token for SparrowX Deploy repo import & webhooks
           await import("@/services/deploy/server/deploy-store.server")
@@ -310,7 +321,8 @@ export const Route = createFileRoute("/api/auth/github/callback")({
             .catch(() => {});
 
           const masterToken = await createMasterSsoToken(user);
-          const dest = new URL(fallbackNext);
+          const safeNext = sanitizeGoogleNextUrl(verifiedState?.next, origin, { role: user.role });
+          const dest = new URL(safeNext);
           dest.searchParams.delete("auth_error");
           dest.searchParams.set("google_auth", "1");
 

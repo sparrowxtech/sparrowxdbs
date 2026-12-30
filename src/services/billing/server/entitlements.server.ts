@@ -86,7 +86,7 @@ function readGrantStore(): GrantStoreDisk {
 function writeGrantStore(store: GrantStoreDisk): void {
   const fp = getGrantStorePath();
   fs.mkdirSync(path.dirname(fp), { recursive: true });
-  const tmp = `${fp}.${process.pid}.${Date.now()}.tmp`;
+  const tmp = `${fp}.${process.pid}.${Date.now()}.${crypto.randomUUID().slice(0, 8)}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
   fs.renameSync(tmp, fp);
 }

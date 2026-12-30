@@ -1,7 +1,14 @@
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { lookup as dnsLookup, Resolver } from "node:dns/promises";
-import { createHash, createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual as cryptoTimingSafeEqual,
+} from "node:crypto";
 import { createReadStream, createWriteStream, readFileSync } from "node:fs";
 import { readFile, stat, writeFile, mkdir, unlink, rename, readdir, open } from "node:fs/promises";
 import { Transform } from "node:stream";
@@ -250,13 +257,14 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
   }
   try {
     const cookie = String(req.headers.cookie || "");
-    if (cookie && typeof serverModule?.fetch === "function") {
-      const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim() || "https";
-      const host = String(req.headers.host || `file.${SPARROWX_DOMAIN}`);
-      const entRes = await serverModule.fetch(
-        new Request(`${proto}://${host}/api/client/entitlements`, {
+    const ssrHandler = serverModule?.default ?? serverModule;
+    if (cookie && typeof ssrHandler?.fetch === "function") {
+      const entRes = await ssrHandler.fetch(
+        new Request(`https://file.${SPARROWX_DOMAIN}/api/client/entitlements`, {
           headers: { cookie },
         }),
+        process.env,
+        { waitUntil() {}, passThroughOnException() {} },
       );
       if (entRes.ok) {
         const data = await entRes.json();
@@ -274,11 +282,10 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
           if (
             plan.includes("drop-vault-60") ||
             plan.includes("vault 60") ||
-            plan.includes("60 gb") ||
-            plan.includes("2 tb") ||
             plan.includes("pro max") ||
-            plan.includes("1 tb") ||
-            plan.includes("599")
+            /\b60\s*gb\b/.test(plan) ||
+            /\b2\s*tb\b/.test(plan) ||
+            /\b599\b/.test(plan)
           ) {
             return {
               tier: "drop_vault_60",
@@ -288,7 +295,12 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
               unlimitedDownloads: true,
             };
           }
-          if (plan.includes("drop-vault-50") || plan.includes("vault 50") || plan.includes("50 gb") || plan.includes("499")) {
+          if (
+            plan.includes("drop-vault-50") ||
+            plan.includes("vault 50") ||
+            /\b50\s*gb\b/.test(plan) ||
+            /\b499\b/.test(plan)
+          ) {
             return {
               tier: "drop_vault_50",
               label: "Vault 50 (50 GB Upload · 1 TB)",
@@ -297,7 +309,13 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
               unlimitedDownloads: true,
             };
           }
-          if (plan.includes("drop-vault-40") || plan.includes("vault 40") || plan.includes("40 gb") || plan.includes("750 gb") || plan.includes("399")) {
+          if (
+            plan.includes("drop-vault-40") ||
+            plan.includes("vault 40") ||
+            /\b40\s*gb\b/.test(plan) ||
+            /\b750\s*gb\b/.test(plan) ||
+            /\b399\b/.test(plan)
+          ) {
             return {
               tier: "drop_vault_40",
               label: "Vault 40 (40 GB Upload · 750 GB)",
@@ -309,11 +327,11 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
           if (
             plan.includes("drop-vault-30") ||
             plan.includes("vault 30") ||
-            plan.includes("30 gb") ||
-            plan.includes("500 gb") ||
+            /\b30\s*gb\b/.test(plan) ||
+            /\b500\s*gb\b/.test(plan) ||
             plan.includes("pro vault") ||
             plan.includes("drop pro") ||
-            plan.includes("299")
+            /\b299\b/.test(plan)
           ) {
             return {
               tier: "drop_vault_30",
@@ -323,12 +341,43 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
               unlimitedDownloads: true,
             };
           }
-          if (plan.includes("drop-vault-20") || plan.includes("vault 20") || plan.includes("20 gb") || plan.includes("250 gb") || plan.includes("199")) {
+          if (
+            plan.includes("drop-vault-20") ||
+            plan.includes("vault 20") ||
+            /\b20\s*gb\b/.test(plan) ||
+            /\b250\s*gb\b/.test(plan) ||
+            /\b199\b/.test(plan)
+          ) {
             return {
               tier: "drop_vault_20",
               label: "Vault 20 (20 GB Upload · 250 GB)",
               quotaBytes: 250 * GIB,
               maxFileBytes: 20 * GIB,
+              unlimitedDownloads: true,
+            };
+          }
+          if (
+            plan.includes("drop-vault-10") ||
+            plan.includes("vault 10") ||
+            /\b10\s*gb\b/.test(plan) ||
+            /\b100\s*gb\b/.test(plan) ||
+            /\b99\b/.test(plan)
+          ) {
+            return {
+              tier: "drop_vault_10",
+              label: "Vault 10 (10 GB Upload · 100 GB)",
+              quotaBytes: 100 * GIB,
+              maxFileBytes: 10 * GIB,
+              unlimitedDownloads: true,
+            };
+          }
+          // Legacy tier labels (only reached when no explicit Vault 10–50 label matched)
+          if (plan.includes("pro max") || /\b1\s*tb\b/.test(plan)) {
+            return {
+              tier: "drop_vault_60",
+              label: "Vault 60 Max (60 GB Upload · 2 TB)",
+              quotaBytes: 2 * TIB,
+              maxFileBytes: 60 * GIB,
               unlimitedDownloads: true,
             };
           }
@@ -403,6 +452,9 @@ async function loadChunkUploadSession(uploadId) {
     const raw = await readFile(getUploadMetaPath(uploadId), "utf-8");
     const meta = JSON.parse(raw);
     if (!meta || meta.uploadId !== uploadId || !meta.tempPath) return null;
+    const resolvedTempPath = resolve(String(meta.tempPath));
+    if (!resolvedTempPath.startsWith(`${STORAGE_DIR}${sep}`)) return null;
+    meta.tempPath = resolvedTempPath;
     let diskBytes = 0;
     try {
       const st = await stat(meta.tempPath);
@@ -763,19 +815,87 @@ function withTargetJobsLock(fn) {
 
 const runningTargetJobs = new Map(); // jobId -> { abortController }
 
+function getTargetSecretKey() {
+  const seed =
+    process.env.SPARROWX_DEPLOY_ENCRYPTION_KEY?.trim() ||
+    process.env.SPARROWX_JWT_SECRET?.trim() ||
+    process.env.JWT_SECRET?.trim() ||
+    process.env.SPARROWX_ADMIN_API_KEY?.trim() ||
+    "sparrowx-target-job-ephemeral-key";
+  return createHash("sha256").update(`sparrowx:target-jobs:v1:${seed}`).digest();
+}
+
+function encryptTargetSecret(plain) {
+  if (!plain || typeof plain !== "string") return "";
+  if (plain.startsWith("enc:v1:")) return plain;
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", getTargetSecretKey(), iv);
+  const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString("base64url")}.${tag.toString("base64url")}.${enc.toString("base64url")}`;
+}
+
+function decryptTargetSecret(stored) {
+  if (!stored || typeof stored !== "string") return "";
+  if (!stored.startsWith("enc:v1:")) return stored;
+  try {
+    const [ivB64, tagB64, ctB64] = stored.slice("enc:v1:".length).split(".");
+    if (!ivB64 || !tagB64 || !ctB64) return "";
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      getTargetSecretKey(),
+      Buffer.from(ivB64, "base64url"),
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, "base64url"));
+    const dec = Buffer.concat([
+      decipher.update(Buffer.from(ctB64, "base64url")),
+      decipher.final(),
+    ]);
+    return dec.toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
 async function getTargetJobs() {
   try {
     const raw = await readFile(TARGET_JOBS_FILE, "utf-8");
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((job) =>
+      job && typeof job === "object"
+        ? {
+            ...job,
+            ...(typeof job.authHeader === "string" && job.authHeader
+              ? { authHeader: decryptTargetSecret(job.authHeader) }
+              : {}),
+            ...(typeof job.sftpPassword === "string" && job.sftpPassword
+              ? { sftpPassword: decryptTargetSecret(job.sftpPassword) }
+              : {}),
+          }
+        : job,
+    );
   } catch {
     return [];
   }
 }
 
 async function saveTargetJobs(jobs) {
+  const sanitizedForDisk = jobs.map((job) => {
+    if (!job || typeof job !== "object") return job;
+    const terminal = job.status === "completed" || job.status === "cancelled" || job.status === "failed";
+    return {
+      ...job,
+      ...(typeof job.authHeader === "string"
+        ? { authHeader: terminal ? "" : encryptTargetSecret(job.authHeader) }
+        : {}),
+      ...(typeof job.sftpPassword === "string"
+        ? { sftpPassword: terminal ? "" : encryptTargetSecret(job.sftpPassword) }
+        : {}),
+    };
+  });
   const tmp = `${TARGET_JOBS_FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await writeFile(tmp, JSON.stringify(jobs, null, 2), { encoding: "utf-8", mode: 0o600 });
+  await writeFile(tmp, JSON.stringify(sanitizedForDisk, null, 2), { encoding: "utf-8", mode: 0o600 });
   await rename(tmp, TARGET_JOBS_FILE);
 }
 
@@ -793,18 +913,26 @@ function isBlockedIpv4(ip) {
 }
 
 function isBlockedIpAddress(rawIp) {
-  const ip = String(rawIp || "").trim().toLowerCase();
+  const ip = String(rawIp || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
   if (!ip) return true;
   if (ip.includes(".")) {
-    // Handle IPv4-mapped IPv6 like ::ffff:127.0.0.1
-    const v4Part = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+    // Handle IPv4-mapped IPv6 like ::ffff:127.0.0.1 or 0:0:0:0:0:ffff:127.0.0.1
+    const v4Part = ip.replace(/^(?:0{1,4}:){5}ffff:/, "").replace(/^::ffff:/, "");
     if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v4Part)) return isBlockedIpv4(v4Part);
   }
   if (ip === "::1" || ip === "::" || ip === "0:0:0:0:0:0:0:1" || ip === "0:0:0:0:0:0:0:0") return true;
-  // IPv6 fc00::/7 (unique local) and fe80::/10 (link-local) and ff00::/8 (multicast)
-  if (/^(fc|fd|fe[89ab]|ff)[0-9a-f]{2}:/.test(ip) || /^fe[89ab][0-9a-f]?:/.test(ip)) return true;
-  // IPv4-mapped hex form ::ffff:7f00:1
-  const v4MappedHex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  // IPv6 fc00::/7 (unique local), fe80::/10 (link-local), ff00::/8 (multicast), 64:ff9b::/96 (NAT64), 100::/64 (discard), 2001:db8::/32 (docs)
+  if (
+    /^(fc|fd|fe[89ab]|ff)[0-9a-f]{2}:/.test(ip) ||
+    /^fe[89ab][0-9a-f]?:/.test(ip) ||
+    /^64:ff9b(?:1)?:/.test(ip) ||
+    /^100::/.test(ip) ||
+    /^2001:0?db8:/.test(ip)
+  ) {
+    return true;
+  }
+  // IPv4-mapped hex form ::ffff:7f00:1 or 0:0:0:0:0:ffff:7f00:1
+  const v4MappedHex = ip.match(/^(?:::ffff:|(?:0{1,4}:){5}ffff:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
   if (v4MappedHex) {
     const hi = parseInt(v4MappedHex[1], 16);
     const lo = parseInt(v4MappedHex[2], 16);
@@ -2073,8 +2201,9 @@ async function recoverTargetJobsOnStartup() {
 // In-Memory Ephemeral Drop Store (15-min RAM Burn, Zero Disk)
 const ephemeralDropStore = new Map();
 
-function storeEphemeralDrop(id, payload) {
+function storeEphemeralDrop(id, payload, ttlMs = 15 * 60 * 1000) {
   const now = Date.now();
+  const safeTtlMs = Math.max(60_000, Math.min(24 * 60 * 60 * 1000, Number(ttlMs) || 15 * 60 * 1000));
   if (!ephemeralDropStore.has(id) && ephemeralDropStore.size >= MAX_EPHEMERAL_DROPS) {
     for (const [k, v] of ephemeralDropStore.entries()) {
       if (v.expiresAt <= now) {
@@ -2096,12 +2225,12 @@ function storeEphemeralDrop(id, payload) {
 
   const timer = setTimeout(() => {
     ephemeralDropStore.delete(id);
-  }, 15 * 60 * 1000);
+  }, safeTtlMs);
   if (typeof timer.unref === "function") timer.unref();
 
   ephemeralDropStore.set(id, {
     ...payload,
-    expiresAt: now + 15 * 60 * 1000,
+    expiresAt: now + safeTtlMs,
     timer,
   });
 }
@@ -2615,11 +2744,7 @@ const server = createServer(async (req, res) => {
             expiresAt,
             deleteToken,
           };
-          storeEphemeralDrop(dropId, dropRecord);
-          if (clampedTtlMs !== 15 * 60 * 1000 && dropRecord.timer) {
-            clearTimeout(dropRecord.timer);
-            dropRecord.timer = setTimeout(() => ephemeralDropStore.delete(dropId), clampedTtlMs);
-          }
+          storeEphemeralDrop(dropId, dropRecord, clampedTtlMs);
 
           res.writeHead(201, {
             "Content-Type": "application/json",
@@ -2964,15 +3089,6 @@ const server = createServer(async (req, res) => {
           res.end(JSON.stringify({ error: `File exceeds single-file limit of ${maxLabel}.` }));
           return;
         }
-        const existingFiles = await getStoredFiles();
-        const currentUsedBytes = existingFiles
-          .filter((f) => String(f.ownerEmail || "").toLowerCase() === ownerKey)
-          .reduce((sum, f) => sum + (Number(f.size) || 0), 0);
-        if (currentUsedBytes + totalSize > tierInfo.quotaBytes) {
-          res.writeHead(507, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
-          res.end(JSON.stringify({ error: `Storage quota exceeded for your ${tierInfo.label} plan.` }));
-          return;
-        }
         await mkdir(STORAGE_DIR, { recursive: true }).catch(() => {});
 
         // Torrent-style automatic resume: if the exact same file already has an unfinished session, pick up its verified bitfield
@@ -3005,6 +3121,22 @@ const server = createServer(async (req, res) => {
             }));
             return;
           }
+        }
+
+        const existingFiles = await getStoredFiles();
+        const currentUsedBytes = existingFiles
+          .filter((f) => String(f.ownerEmail || "").toLowerCase() === ownerKey)
+          .reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+        let pendingBytes = 0;
+        for (const sess of pendingChunkUploads.values()) {
+          if (String(sess.ownerKey || "").toLowerCase() === ownerKey) {
+            pendingBytes += Number(sess.expectedSize) || 0;
+          }
+        }
+        if (currentUsedBytes + pendingBytes + totalSize > tierInfo.quotaBytes) {
+          res.writeHead(507, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: `Storage quota exceeded for your ${tierInfo.label} plan.` }));
+          return;
         }
 
         const pieceSizeBytes = chooseTorrentPieceSizeBytes(totalSize);
@@ -4493,10 +4625,10 @@ const server = createServer(async (req, res) => {
         "/", "/db", "/infra", "/infra/dashboard", "/infra/configure", "/game", "/game/dashboard", "/game/panel-launch",
         "/drop", "/gateway", "/docs", "/docs/errors",
         "/docs/db", "/docs/infra", "/docs/game", "/docs/drop", "/docs/api",
-        "/errors", "/story", "/terms", "/refund", "/security", "/deploy", "/deploy/new", "/deployments", "/domains", "/usage", "/login", "/f", "/billing", "/free-hosting",
+        "/errors", "/story", "/terms", "/refund", "/privacy", "/contact", "/guides", "/security", "/netsec", "/deploy", "/deploy/new", "/deployments", "/domains", "/usage", "/login", "/f", "/billing", "/free-hosting",
       ]);
       const normPath = pathname.replace(/\/{2,}/g, "/").replace(/\/+$/, "").toLowerCase() || "/";
-      if (!validPaths.has(normPath) && normPath.length <= 128) {
+      if (!validPaths.has(normPath) && !normPath.startsWith("/guides/") && normPath.length <= 128) {
         const lev = (a, b) => {
           const m = a.length, n = b.length;
           const dp = Array.from({ length: n + 1 }, (_, i) => i);

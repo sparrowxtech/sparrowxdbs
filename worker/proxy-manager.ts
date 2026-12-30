@@ -259,12 +259,12 @@ server {
     access_log /var/log/nginx/apps/app-${safeSlug}.log spx_app_json;
 
     # Block sensitive dotfiles & common exploit probes at the edge
-    location ~* (/\.(env|git|svn|htaccess)|/wp-login\.php|/xmlrpc\.php|/phpmyadmin) {
+    location ~* (/\\.(env|git|svn|htaccess)|/wp-login\\.php|/xmlrpc\\.php|/phpmyadmin) {
         return 403;
     }
 
     # Block common SQLi / XSS / path traversal signatures
-    if ($query_string ~* "(union.*select|<script|\.\./|/etc/passwd)") {
+    if ($query_string ~* "(union.*select|<script|\\.\\./|/etc/passwd)") {
         return 403;
     }
 

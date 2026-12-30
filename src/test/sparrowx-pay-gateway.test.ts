@@ -340,6 +340,15 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
         { service: "gateway", planId: "gateway-starter", planName: "SparrowX API Gateway — Starter", amountInr: 799 },
       ];
 
+      const { isServiceTemporarilyDisabled } = await import(
+        "@/services/platform/lib/service-availability"
+      );
+      const disabledSwitchMap: Record<string, "db" | "deploy" | "gateway"> = {
+        db: "db",
+        deploy: "deploy",
+        gateway: "gateway",
+      };
+
       for (let i = 0; i < catalogPlans.length; i += 1) {
         const plan = catalogPlans[i]!;
         const res = await postH({
@@ -359,6 +368,11 @@ describe("Self-Hosted SparrowX Pay Gateway (UPI + Binance Spot USDT)", () => {
             }),
           }),
         });
+        const switchKey = disabledSwitchMap[plan.service];
+        if (switchKey && isServiceTemporarilyDisabled(switchKey)) {
+          expect(res.status, `${plan.service}/${plan.planId} disabled`).toBe(503);
+          continue;
+        }
         expect(res.status, `${plan.service}/${plan.planId}`).toBe(201);
         const json = (await res.json()) as {
           ok: boolean;

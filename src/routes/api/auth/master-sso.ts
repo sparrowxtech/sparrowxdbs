@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+        const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
         const claims = await readMasterSsoFromRequest(request);
         if (!claims) {
           return Response.json(
@@ -19,6 +19,13 @@ export const Route = createFileRoute("/api/auth/master-sso")({
             { status: 401, headers: NO_STORE_AUTH_HEADERS },
           );
         }
+
+        const effectiveRole =
+          claims.role === "admin"
+            ? (await isActiveAdminClaims(claims))
+              ? "admin"
+              : "member"
+            : claims.role;
 
         if (claims.email) {
           void import("@/services/game/server/free-hosting.server")
@@ -35,7 +42,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
               uid: claims.uid,
               email: claims.email,
               fullName: claims.fullName,
-              role: claims.role,
+              role: effectiveRole,
               tenantId: claims.tenantId,
               exp: claims.exp,
             },

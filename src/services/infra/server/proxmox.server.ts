@@ -250,6 +250,24 @@ function mapBridgeOrIpToRegionLabel(bridge?: string, privateIp?: string): string
   return null;
 }
 
+function normalizeRegionDisplayLabel(
+  region?: string | null,
+  bridge?: string,
+  privateIp?: string,
+): string | null {
+  const r = (region || "").trim().toLowerCase();
+  if (r === "in-mum" || r === "in-mum1" || r === "mumbai" || r === "mumbai, india") {
+    return "Mumbai, India";
+  }
+  if (r === "sg-sin" || r === "sg-sin1" || r === "singapore") {
+    return "Singapore";
+  }
+  if (r === "au-syd" || r === "au-syd1" || r === "sydney" || r === "sydney, australia") {
+    return "Sydney, Australia";
+  }
+  return mapBridgeOrIpToRegionLabel(bridge, privateIp) || (region?.trim() || null);
+}
+
 function getVmAgentKey(node: string, vmid: number): string {
   return `${resolveRealProxmoxNode(node)}:${vmid}`;
 }
@@ -2004,7 +2022,12 @@ export async function listManagedInfraServers(options?: {
           category: existing?.category || "vps",
           planId: existing?.planId || "proxmox-vm",
           planName: existing?.planName || "SparrowX KVM Instance",
-          region: existing?.region || mappedIp?.region || "Mumbai, India",
+          region:
+            normalizeRegionDisplayLabel(
+              existing?.region || mappedIp?.region,
+              existing?.tunnelBridge || mappedIp?.bridge,
+              existing?.tunnelPrivateIp || mappedIp?.tunnelPrivateIp,
+            ) || "Mumbai, India",
           os: existing?.os || "Linux (Cloud-Init)",
           ...(existing?.osId ? { osId: existing.osId } : {}),
           status,
@@ -2260,9 +2283,11 @@ export async function listManagedInfraServers(options?: {
                   }
                 }
 
-                const inferredRegion =
-                  poolMatch?.region ||
-                  mapBridgeOrIpToRegionLabel(updatedServer.tunnelBridge || effectiveBridge, finalPriv);
+                const inferredRegion = normalizeRegionDisplayLabel(
+                  poolMatch?.region,
+                  updatedServer.tunnelBridge || effectiveBridge,
+                  finalPriv,
+                );
                 if (
                   inferredRegion &&
                   (!existing?.region || updatedServer.id.startsWith("pve-")) &&

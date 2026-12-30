@@ -177,6 +177,15 @@ export const Route = createFileRoute("/api/pay/order")({
           const requestedInvoiceId =
             typeof rawMeta.invoiceId === "string" ? rawMeta.invoiceId.trim().slice(0, 80) : "";
           if (!requestedInvoiceId && service !== "wallet") {
+            if (service === "agents" || service === "dpdp") {
+              return Response.json(
+                {
+                  ok: false,
+                  error: "This service has been permanently retired and is no longer accepting orders.",
+                },
+                { status: 410, headers: { "Cache-Control": "no-store" } },
+              );
+            }
             const { getServiceStatus } = await import(
               "@/services/platform/lib/service-availability"
             );

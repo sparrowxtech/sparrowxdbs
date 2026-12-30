@@ -31,6 +31,8 @@ import {
 } from "@/services/deploy/components/deploy-ui";
 
 import { buildNoIndexHead } from "@/services/platform/lib/seo-profiles";
+import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
+import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 
 export const Route = createFileRoute("/deploy/new")({
   head: () =>
@@ -39,8 +41,15 @@ export const Route = createFileRoute("/deploy/new")({
       "Create and configure a new Git-to-Edge deployment on SparrowX Deploy.",
       "/logos/sparrowx-network.png",
     ),
-  component: NewDeployProjectPage,
+  component: GuardedNewDeployProjectPage,
 });
+
+function GuardedNewDeployProjectPage() {
+  if (isServiceTemporarilyDisabled("deploy")) {
+    return <ServiceDisabledNotice service="deploy" />;
+  }
+  return <NewDeployProjectPage />;
+}
 
 const TIER_OPTIONS = [
   {

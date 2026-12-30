@@ -265,6 +265,23 @@ export function processUpiAutoWebhook(input: {
     };
   }
 
+  if (target.status === "PAID") {
+    return {
+      ok: true,
+      status: 200,
+      message: `Order ${target.orderId} is already paid & provisioned.`,
+      order: target,
+    };
+  }
+  if (target.status === "EXPIRED" || Date.now() > Date.parse(target.expiresAt)) {
+    target.status = "EXPIRED";
+    return {
+      ok: false,
+      status: 410,
+      message: `Order ${target.orderId} has expired. Create a fresh payment order.`,
+    };
+  }
+
   usedLegacyUtrs.add(utr);
   const finalized = finalizePaidOrder(target, utr, verifiedSource);
   return {
@@ -289,14 +306,21 @@ export function verifyUpiUtr(input: {
   if (order.status === "PAID") {
     return { ok: true, message: "Order is already paid & provisioned.", order };
   }
+  if (order.status === "EXPIRED") {
+    return { ok: false, message: "UPI order has expired. Please generate a new payment QR." };
+  }
   const cleanUtr = input.utr.trim().replace(/\s+/g, "").toUpperCase();
   if (!/^[A-Z0-9]{10,22}$/.test(cleanUtr)) {
     return { ok: false, message: "Enter a valid 12-digit UPI UTR / Reference number." };
+  }
+  if (usedLegacyUtrs.has(cleanUtr)) {
+    return { ok: false, message: `UTR ${cleanUtr} has already been redeemed.` };
   }
 
   const receipt = unmatchedBridgeReceipts.get(cleanUtr);
   if (receipt && receipt.amountInr.toFixed(2) === order.exactAmountInr) {
     unmatchedBridgeReceipts.delete(cleanUtr);
+    usedLegacyUtrs.add(cleanUtr);
     const finalized = finalizePaidOrder(order, cleanUtr, "utr_auto_match");
     return {
       ok: true,

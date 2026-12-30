@@ -423,6 +423,7 @@ export const Route = createFileRoute("/api/infra/ip-pool")({
                   updated: [],
                   geoAdaptedCount: 0,
                   skipped: [],
+                  endpointUsed: undefined as string | undefined,
                   error: err instanceof Error ? err.message : "OVH API sync failed",
                 })),
               tuneFleetProxmoxNetwork({ email: auth.email, isAdmin: true }),

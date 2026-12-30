@@ -78,7 +78,7 @@ export function InfraPriceCard({
 
         <InteractiveXeonProcessor
           size="md"
-          label={`${plan.name} Intel Xeon processor`}
+          label={`${plan.name} Interactive 3D Core Compute Node`}
         />
       </div>
 

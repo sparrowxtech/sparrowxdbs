@@ -36,6 +36,20 @@ export const Route = createFileRoute("/api/auth/verify-email")({
           }
 
           if (email && token) {
+            const { checkDbRateLimit, extractClientIp } = await import(
+              "@/services/database/server/db-auth.server"
+            );
+            const ip = extractClientIp(request);
+            const rate = checkDbRateLimit(`email-verify-get:${ip}`, 20, 60_000);
+            if (!rate.allowed) {
+              return Response.json(
+                { ok: false, error: `Too many requests. Retry in ${rate.retryAfterSec}s.` },
+                {
+                  status: 429,
+                  headers: { "Retry-After": String(rate.retryAfterSec), "Cache-Control": "no-store" },
+                },
+              );
+            }
             const res = await verifyEmailCodeOrToken({ email, token });
             const target = res.verified
               ? `${origin}/?email_verified=1&email=${encodeURIComponent(email)}`
