@@ -3705,8 +3705,9 @@ server {
     server_tokens off;
     resolver 127.0.0.11 valid=5s ipv6=off;
 
-    limit_conn spx_conn_limit 40;
-    limit_req zone=spx_edge_req burst=90 nodelay;
+    limit_conn spx_conn_limit 200;
+    limit_conn_status 429;
+    limit_req zone=spx_edge_req burst=300 nodelay;
     limit_req_status 429;
 
     add_header X-Frame-Options "SAMEORIGIN" always;

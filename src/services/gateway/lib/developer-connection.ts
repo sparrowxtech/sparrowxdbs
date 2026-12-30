@@ -45,7 +45,13 @@ export function getCachedDeveloperConnection(
 
   for (const key of candidates) {
     try {
-      const raw = window.localStorage.getItem(key);
+      // Clean up any legacy secret-bearing entry left in persistent localStorage
+      window.localStorage.removeItem(key);
+    } catch {
+      // Ignore storage errors
+    }
+    try {
+      const raw = window.sessionStorage.getItem(key);
       if (raw) {
         const parsed = JSON.parse(raw) as DeveloperDbConnectionInfo;
         if (parsed && parsed.dbName) return parsed;
@@ -63,7 +69,9 @@ export function cacheDeveloperConnection(
   email?: string | null,
 ): void {
   if (typeof window === "undefined") return;
-  const serialized = JSON.stringify(info);
+  // Never persist plaintext database credentials into browser storage
+  const { dbPassword: _pw, connectionString: _cs, ...safeMetadata } = info;
+  const serialized = JSON.stringify(safeMetadata);
   const keys = new Set<string>();
   if (tenantId) keys.add(`${CONNECTION_STORAGE_PREFIX}${tenantId}`);
   if (info.tenantId && info.tenantId !== "-") keys.add(`${CONNECTION_STORAGE_PREFIX}${info.tenantId}`);
@@ -71,7 +79,8 @@ export function cacheDeveloperConnection(
 
   for (const key of keys) {
     try {
-      window.localStorage.setItem(key, serialized);
+      window.localStorage.removeItem(key);
+      window.sessionStorage.setItem(key, serialized);
     } catch {
       // Ignore storage quota errors
     }

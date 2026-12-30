@@ -534,6 +534,30 @@ function clearUnifiedSessionCookie(): void {
   }
 }
 
+function utf8ToBase64(input: string): string {
+  try {
+    const bytes = new TextEncoder().encode(input);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i] ?? 0);
+    }
+    return btoa(binary);
+  } catch {
+    return btoa(unescape(encodeURIComponent(input)));
+  }
+}
+
+function base64ToUtf8(input: string): string {
+  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "===".slice((normalized.length + 3) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 export function issueSignedSessionToken(user: {
   id: string;
   email: string;
@@ -559,14 +583,18 @@ export function issueSignedSessionToken(user: {
     permissions,
   };
 
-  const headerB64 = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const payloadB64 = btoa(JSON.stringify(payload));
+  const headerB64 = utf8ToBase64(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payloadB64 = utf8ToBase64(JSON.stringify(payload));
   // Lightweight browser signature verification hash
-  const signatureB64 = btoa(`sparrowx_sig_${payload.sub}_${payload.issuedAt}`);
+  const signatureB64 = utf8ToBase64(`sparrowx_sig_${payload.sub}_${payload.issuedAt}`);
   const jwt = `${headerB64}.${payloadB64}.${signatureB64}`;
 
   if (typeof window !== "undefined") {
-    window.localStorage.setItem(JWT_STORAGE_KEY, jwt);
+    try {
+      window.localStorage.setItem(JWT_STORAGE_KEY, jwt);
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
     writeUnifiedSessionCookie(jwt, 24 * 60 * 60);
   }
   return jwt;
@@ -575,7 +603,12 @@ export function issueSignedSessionToken(user: {
 export function verifySessionToken(): SessionTokenPayload | null {
   if (typeof window !== "undefined") {
     const cookieRaw = readUnifiedSessionCookie();
-    const localRaw = window.localStorage.getItem(JWT_STORAGE_KEY);
+    let localRaw: string | null = null;
+    try {
+      localRaw = window.localStorage.getItem(JWT_STORAGE_KEY);
+    } catch {
+      localRaw = null;
+    }
     // Server-issued `spx_unified_session` cookie always takes precedence over stale localStorage
     // so switching accounts or re-authenticating never resurrects a previous user's token.
     const candidates = cookieRaw
@@ -588,19 +621,40 @@ export function verifySessionToken(): SessionTokenPayload | null {
     for (const raw of candidates) {
       try {
         const parts = raw.split(".");
-        if (parts.length !== 3) continue;
-        const payload: SessionTokenPayload = JSON.parse(atob(parts[1] ?? ""));
-        if (Date.now() > payload.expiresAt) {
+        if (parts.length !== 3) {
+          if (raw === localRaw) window.localStorage.removeItem(JWT_STORAGE_KEY);
+          if (raw === cookieRaw) clearUnifiedSessionCookie();
+          continue;
+        }
+        const payload = JSON.parse(base64ToUtf8(parts[1] ?? "")) as Partial<SessionTokenPayload>;
+        const isMalformed =
+          !payload ||
+          typeof payload.sub !== "string" ||
+          !payload.sub ||
+          typeof payload.email !== "string" ||
+          !payload.email ||
+          typeof payload.expiresAt !== "number";
+        if (isMalformed || Date.now() > (payload.expiresAt as number)) {
           if (raw === localRaw) window.localStorage.removeItem(JWT_STORAGE_KEY);
           if (raw === cookieRaw) clearUnifiedSessionCookie();
           continue;
         }
         if (raw === cookieRaw && localRaw !== cookieRaw) {
-          window.localStorage.setItem(JWT_STORAGE_KEY, cookieRaw);
+          try {
+            window.localStorage.setItem(JWT_STORAGE_KEY, cookieRaw);
+          } catch {
+            // Ignore restricted storage
+          }
         }
-        return payload;
+        return payload as SessionTokenPayload;
       } catch {
-        // Try next candidate
+        // Purge corrupted/unparseable session tokens immediately
+        try {
+          if (raw === localRaw) window.localStorage.removeItem(JWT_STORAGE_KEY);
+          if (raw === cookieRaw) clearUnifiedSessionCookie();
+        } catch {
+          // Ignore cleanup errors
+        }
       }
     }
   }
@@ -618,6 +672,8 @@ const AUTH_STORAGE_KEYS_TO_PURGE = [
 const AUTH_STORAGE_PREFIXES_TO_PURGE = [
   "spx_dev_db_conn_",
   "spx_user_db_api_key_",
+  "sparrowx_provisioned_db_",
+  "spx_cache_",
 ] as const;
 
 export function clearSessionToken(): void {
@@ -627,15 +683,17 @@ export function clearSessionToken(): void {
         window.localStorage.removeItem(key);
         window.sessionStorage.removeItem(key);
       }
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < window.localStorage.length; i++) {
-        const k = window.localStorage.key(i);
-        if (k && AUTH_STORAGE_PREFIXES_TO_PURGE.some((p) => k.startsWith(p))) {
-          keysToRemove.push(k);
+      for (const store of [window.localStorage, window.sessionStorage]) {
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (k && AUTH_STORAGE_PREFIXES_TO_PURGE.some((p) => k.startsWith(p))) {
+            keysToRemove.push(k);
+          }
         }
-      }
-      for (const k of keysToRemove) {
-        window.localStorage.removeItem(k);
+        for (const k of keysToRemove) {
+          store.removeItem(k);
+        }
       }
     } catch {
       // Ignore restricted storage environments
@@ -643,8 +701,13 @@ export function clearSessionToken(): void {
     clearUnifiedSessionCookie();
     try {
       window.dispatchEvent(new CustomEvent("sparrowx:signed-out"));
+      if (typeof BroadcastChannel !== "undefined") {
+        const bc = new BroadcastChannel("sparrowx_auth_sync");
+        bc.postMessage({ type: "signed-out", ts: Date.now() });
+        bc.close();
+      }
     } catch {
-      // Ignore event dispatch issues in non-browser environments
+      // Ignore event/channel issues in non-browser environments
     }
   }
 }

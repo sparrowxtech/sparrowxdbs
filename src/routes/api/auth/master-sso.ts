@@ -11,13 +11,53 @@ export const Route = createFileRoute("/api/auth/master-sso")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { isActiveAdminClaims, readMasterSsoFromRequest } = await import("@/services/auth/server/master-sso.server");
+        const {
+          MASTER_SSO_COOKIE_NAME,
+          UNIFIED_CLIENT_SESSION_COOKIE_NAME,
+          buildAllAuthClearCookieHeaders,
+          isActiveAdminClaims,
+          readMasterSsoFromRequest,
+        } = await import("@/services/auth/server/master-sso.server");
         const claims = await readMasterSsoFromRequest(request);
         if (!claims) {
+          const headers = new Headers(NO_STORE_AUTH_HEADERS);
+          const rawCookie = request.headers.get("cookie") || "";
+          if (
+            rawCookie.includes(`${MASTER_SSO_COOKIE_NAME}=`) ||
+            rawCookie.includes(`${UNIFIED_CLIENT_SESSION_COOKIE_NAME}=`)
+          ) {
+            for (const clearHeader of buildAllAuthClearCookieHeaders(request)) {
+              headers.append("Set-Cookie", clearHeader);
+            }
+          }
           return Response.json(
             { ok: false, authenticated: false, error: "No active SparrowX Master SSO session." },
-            { status: 401, headers: NO_STORE_AUTH_HEADERS },
+            { status: 401, headers },
           );
+        }
+
+        // Enforce live ban/suspension check on active SSO sessions and auto-revoke cookies if blocked
+        try {
+          const { isMemberBlocked } = await import(
+            "@/services/billing/server/paymenter-engine.server"
+          );
+          const blocked = await isMemberBlocked(claims.email);
+          if (blocked.blocked) {
+            const headers = new Headers(NO_STORE_AUTH_HEADERS);
+            for (const clearHeader of buildAllAuthClearCookieHeaders(request)) {
+              headers.append("Set-Cookie", clearHeader);
+            }
+            return Response.json(
+              {
+                ok: false,
+                authenticated: false,
+                error: blocked.message || "Your account is currently suspended.",
+              },
+              { status: 403, headers },
+            );
+          }
+        } catch {
+          // Non-fatal if member store is temporarily unreachable
         }
 
         const effectiveRole =
@@ -77,7 +117,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
           });
           return Response.json(
             { ok: false, error: `Too many requests. Retry in ${rate.retryAfterSec}s.` },
-            { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+            { status: 429, headers: { ...NO_STORE_AUTH_HEADERS, "Retry-After": String(rate.retryAfterSec) } },
           );
         }
 
@@ -92,7 +132,7 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         try {
           body = await request.json();
         } catch {
-          return Response.json({ ok: false, error: "Invalid JSON payload" }, { status: 400 });
+          return Response.json({ ok: false, error: "Invalid JSON payload" }, { status: 400, headers: NO_STORE_AUTH_HEADERS });
         }
 
         const email = String(body.email || "").trim().toLowerCase();
@@ -100,25 +140,25 @@ export const Route = createFileRoute("/api/auth/master-sso")({
         if (!email || !password) {
           return Response.json(
             { ok: false, error: "Email and password are required to issue Master SSO." },
-            { status: 400 },
+            { status: 400, headers: NO_STORE_AUTH_HEADERS },
           );
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) {
           return Response.json(
             { ok: false, error: "Please enter a valid email address." },
-            { status: 400 },
+            { status: 400, headers: NO_STORE_AUTH_HEADERS },
           );
         }
         if (password.length > 128) {
           return Response.json(
             { ok: false, error: "Password exceeds maximum length of 128 characters." },
-            { status: 400 },
+            { status: 400, headers: NO_STORE_AUTH_HEADERS },
           );
         }
         if (body.mode === "register" && password.length < 8) {
           return Response.json(
             { ok: false, error: "Password must be at least 8 characters long." },
-            { status: 400 },
+            { status: 400, headers: NO_STORE_AUTH_HEADERS },
           );
         }
 
