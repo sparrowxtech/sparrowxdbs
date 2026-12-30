@@ -375,6 +375,14 @@ export function SparrowxFooter({
                   </a>
                 </li>
                 <li className="min-w-0">
+                  <a
+                    href={buildMasterHref("/guides")}
+                    className={LINK_CLASSES}
+                  >
+                    Engineering Guides
+                  </a>
+                </li>
+                <li className="min-w-0">
                   <a href={statusHref} className={LINK_CLASSES}>
                     Live System Status
                   </a>
@@ -412,6 +420,14 @@ export function SparrowxFooter({
                     className={LINK_CLASSES}
                   >
                     Contact Engineering
+                  </a>
+                </li>
+                <li className="min-w-0">
+                  <a
+                    href={buildMasterHref("/contact")}
+                    className={LINK_CLASSES}
+                  >
+                    Contact
                   </a>
                 </li>
                 {!IAAS_ONLY_REVIEW_MODE && (
@@ -517,7 +533,7 @@ export function SparrowxFooter({
               Data Security
             </a>
             <a
-              href={buildMasterHref("/security")}
+              href={buildMasterHref("/privacy")}
               className="min-h-10 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"
             >
               Privacy Policy

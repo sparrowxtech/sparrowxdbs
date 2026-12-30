@@ -19,11 +19,14 @@
 
 ## Support, Documentation & Trust
 
-- [Support & Documentation](https://sparrowx.net/docs): Direct engineering support channels and policy links.
+- [Engineering Guides](https://sparrowx.net/guides): 15 practical tutorials on PostgreSQL 16, PgBouncer, pgvector, eBPF/XDP DDoS mitigation, WireGuard origin cloaking, Ubuntu 24.04 hardening, PaperMC, FiveM, and Discord bots.
+- [Support & Documentation](https://sparrowx.net/docs): Quickstart docs, direct engineering support channels, and policy links.
+- [Contact SparrowX](https://sparrowx.net/contact): Engineering, billing, privacy, and security contact directory and inquiry form.
 - [Server Configurator](https://infra.sparrowx.net/infra/configure): Interactive Intel Xeon Gold & AMD Ryzen 9 9950X APAC server configurator (Mumbai, Singapore, Sydney).
 - [NetSec Documentation](https://netsec.sparrowx.net/docs): Linux DDoS defense, eBPF/XDP, and WireGuard onboarding guide.
 - [About SparrowX](https://sparrowx.net/story): Independent engineering story and mission.
-- [Privacy & Data Security](https://sparrowx.net/security): Infrastructure security practices and disclosures.
+- [Privacy Policy](https://sparrowx.net/privacy): Data privacy practices, cookie controls, and Google AdSense disclosures.
+- [Data Security](https://sparrowx.net/security): Infrastructure security practices and disclosures.
 - [Terms of Service](https://sparrowx.net/terms): Terms governing SparrowX services.
 - [Refund Policy](https://sparrowx.net/refund): Billing and provisioning policy.
 - [Vulnerability Disclosure](https://sparrowx.net/.well-known/security.txt): RFC 9116 security contact.

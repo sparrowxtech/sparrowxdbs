@@ -19,7 +19,7 @@ import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
 import { buildMasterHref } from "@/services/platform/lib/routing";
 import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
-export type LegalTabKey = "terms" | "refund" | "security" | "services";
+export type LegalTabKey = "terms" | "privacy" | "refund" | "security" | "services";
 
 export interface SparrowxLegalCenterProps {
   initialTab?: LegalTabKey;
@@ -101,6 +101,19 @@ export function SparrowxLegalCenter({
 
             <button
               type="button"
+              onClick={() => setActiveTab("privacy")}
+              className={`min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === "privacy"
+                  ? "bg-[#FFA14A] text-black shadow-lg shadow-[#FFA14A]/20"
+                  : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10 border border-white/10"
+              }`}
+            >
+              <ShieldCheck className="size-4 shrink-0" />
+              <span>Privacy Policy</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("refund")}
               className={`min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
                 activeTab === "refund"
@@ -163,7 +176,7 @@ export function SparrowxLegalCenter({
                   </>
                 )}
                 <code className="text-white font-mono">db.sparrowx.net</code>,{" "}
-                <code className="text-white font-mono">sec.sparrowx.net</code>, and related endpoints), you enter into a legally binding contract with SparrowX Technologies.
+                <code className="text-white font-mono">netsec.sparrowx.net</code>, and related endpoints), you enter into a legally binding contract with SparrowX Technologies.
               </p>
             </div>
 
@@ -238,6 +251,214 @@ export function SparrowxLegalCenter({
                   Services are provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis. SparrowX Technologies
                   shall not be liable for indirect, incidental, special, consequential, or punitive damages, including loss of profits,
                   loss of data, or business interruption.
+                </p>
+              </div>
+            </section>
+          </article>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 1B: PRIVACY POLICY & GOOGLE ADSENSE COOKIE DISCLOSURE                */}
+        {/* ========================================================================= */}
+        {activeTab === "privacy" && (
+          <article className="space-y-8 animate-in fade-in duration-300">
+            {/* Summary Notice */}
+            <div className="p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.08] shadow-xl space-y-3">
+              <div className="flex items-center gap-2.5 text-[#FFA14A] font-bold text-sm uppercase tracking-wider">
+                <ShieldCheck className="size-4.5" />
+                <span>Privacy Policy &amp; Cookie Disclosure</span>
+              </div>
+              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                Effective &amp; Last Updated: <strong>December 2026</strong>. This Privacy Policy explains how{" "}
+                <strong>SparrowX Technologies</strong> (operating <code className="text-white font-mono">sparrowx.net</code> and its
+                official subdomains) collects, uses, stores, and protects personal information when you browse our public guides,
+                use our free utilities, contact engineering support, or operate paid cloud infrastructure. Questions or privacy
+                requests can be sent to{" "}
+                <a href="mailto:privacy@sparrowx.net" className="text-[#FFA14A] hover:underline font-medium">
+                  privacy@sparrowx.net
+                </a>{" "}
+                or{" "}
+                <a href="mailto:support@sparrowx.net" className="text-[#FFA14A] hover:underline font-medium">
+                  support@sparrowx.net
+                </a>
+                .
+              </p>
+            </div>
+
+            {/* Section 1: Information We Collect */}
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">1</span>
+                Information We Collect
+              </h2>
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
+                <p>We collect only the information required to deliver our documentation, free services, and cloud infrastructure:</p>
+                <ul className="list-disc pl-5 space-y-1.5 text-zinc-400">
+                  <li><strong className="text-zinc-200">Account &amp; OAuth Profile Data:</strong> When you sign in with email, Google, or GitHub, we store your display name, email address, account identifier, and linked OAuth metadata strictly for authentication and account security.</li>
+                  <li><strong className="text-zinc-200">Contact &amp; Support Submissions:</strong> Messages submitted via our <a href={buildMasterHref("/contact")} className="text-[#FFA14A] hover:underline">Contact page</a> store your name, email address, topic, message content, and a one-way cryptographic hash of your IP address for spam and rate-limit protection.</li>
+                  <li><strong className="text-zinc-200">Billing &amp; Order Records:</strong> When you purchase SparrowCoins, VPS/VDS plans, databases, or game servers, we retain invoice identifiers, transaction timestamps, and payment gateway confirmation references. Card numbers and UPI PINs are processed directly by our payment partners and never stored on SparrowX servers.</li>
+                  <li><strong className="text-zinc-200">Technical Server &amp; Security Logs:</strong> Edge servers process standard HTTP request metadata (browser type, requested path, status code, timestamp, and security threat signals) to mitigate DDoS attacks, enforce rate limits, and keep services reliable.</li>
+                </ul>
+              </div>
+            </section>
+
+            {/* Section 2: Google AdSense, Advertising Cookies & Third-Party Vendors */}
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">2</span>
+                Google AdSense, Advertising Cookies &amp; Third-Party Vendors
+              </h2>
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
+                <p>
+                  To help keep our engineering guides, public documentation, and free community tools accessible at no cost,
+                  SparrowX displays advertisements served by <strong>Google AdSense</strong> on select free public pages and
+                  technical guides (<code className="text-white font-mono">sparrowx.net/guides</code>,{" "}
+                  <code className="text-white font-mono">sparrowx.net/free-hosting</code>, and free public utilities).
+                  Paid client dashboards, managed database studios, encrypted file payloads, billing pages, and authentication
+                  screens do <strong>not</strong> display ads.
+                </p>
+                <div className="p-4 rounded-xl bg-[#0A0A0A] border border-white/[0.1] space-y-2 text-zinc-300">
+                  <p>
+                    Third-party vendors, including Google, use cookies to serve ads based on a user&apos;s prior visits to
+                    SparrowX or other websites.
+                  </p>
+                  <p>
+                    Google&apos;s use of advertising cookies enables it and its partners to serve ads to users based on their
+                    visit to SparrowX and/or other sites on the Internet.
+                  </p>
+                </div>
+                <p>
+                  You can manage or opt out of personalized advertising at any time using the official resources below:
+                </p>
+                <ul className="list-disc pl-5 space-y-1.5 text-zinc-400">
+                  <li>
+                    <strong className="text-zinc-200">Google Ads Settings:</strong> Opt out of personalized Google ads at{" "}
+                    <a
+                      href="https://www.google.com/settings/ads"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#FFA14A] hover:underline break-all"
+                    >
+                      https://www.google.com/settings/ads
+                    </a>
+                    .
+                  </li>
+                  <li>
+                    <strong className="text-zinc-200">How Google Uses Partner Site Data:</strong> Learn how Google collects and processes data across partner sites at{" "}
+                    <a
+                      href="https://policies.google.com/technologies/partner-sites"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#FFA14A] hover:underline break-all"
+                    >
+                      https://policies.google.com/technologies/partner-sites
+                    </a>
+                    .
+                  </li>
+                  <li>
+                    <strong className="text-zinc-200">Industry Opt-Out Portal:</strong> Opt out of third-party vendor cookies for personalized advertising at{" "}
+                    <a
+                      href="https://www.aboutads.info/choices/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#FFA14A] hover:underline break-all"
+                    >
+                      https://www.aboutads.info/choices/
+                    </a>
+                    .
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            {/* Section 3: Essential Cookies, Local Storage & Consent Choices */}
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">3</span>
+                Essential Cookies, Local Storage &amp; Consent Choices
+              </h2>
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
+                <p>SparrowX uses three categories of browser storage:</p>
+                <ul className="list-disc pl-5 space-y-1.5 text-zinc-400">
+                  <li><strong className="text-zinc-200">Strictly Necessary Session Cookies:</strong> HttpOnly, Secure cookies that keep signed-in users authenticated across SparrowX consoles and prevent cross-site request forgery.</li>
+                  <li><strong className="text-zinc-200">Functional Preferences:</strong> Local storage entries storing UI preferences such as dark or light theme selection.</li>
+                  <li><strong className="text-zinc-200">Advertising Cookies (Public Ad-Supported Pages Only):</strong> Loaded strictly on eligible free public pages via Google AdSense as described in Section 2.</li>
+                </ul>
+                <p>
+                  You can configure your browser to block or clear cookies at any time. Blocking strictly necessary cookies
+                  may prevent signing in to authenticated consoles, while blocking advertising cookies only affects ad personalization.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 4: How We Use & Protect Data */}
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">4</span>
+                How We Use &amp; Protect Data
+              </h2>
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
+                <p>
+                  We use collected information solely to provision and maintain services, respond to support tickets, enforce
+                  our Acceptable Use Policy, prevent fraud and DDoS abuse, and publish relevant developer guides. We never sell
+                  customer databases, personal contact details, or account metadata to third-party data brokers.
+                </p>
+                <p>
+                  Files uploaded through <strong>SparrowX Drop</strong> are encrypted directly in your browser using W3C Web Crypto
+                  AES-256-GCM before upload, ensuring plaintext file contents and decryption keys are not exposed to our storage servers.
+                  Database connections enforce TLS 1.3 encryption in transit and isolated per-tenant roles.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 5: Data Retention, Deletion & User Rights */}
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">5</span>
+                Data Retention, Deletion &amp; Your Privacy Rights
+              </h2>
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
+                <p>
+                  We retain account records while your account remains active and retain financial/invoice records only as required
+                  by applicable tax and accounting laws. Temporary RAM file drops expire automatically upon download limit or timer
+                  expiration, and security telemetry logs are rotated on a rolling schedule.
+                </p>
+                <p>
+                  Depending on your jurisdiction — including India&apos;s Digital Personal Data Protection (DPDP) framework, the
+                  EU/UK GDPR, and the California Consumer Privacy Act (CCPA) — you may request to access, correct, export, or delete
+                  your personal data, or withdraw consent for optional processing. Submit requests to{" "}
+                  <a href="mailto:privacy@sparrowx.net" className="text-[#FFA14A] hover:underline font-medium">
+                    privacy@sparrowx.net
+                  </a>{" "}
+                  or{" "}
+                  <a href="mailto:support@sparrowx.net" className="text-[#FFA14A] hover:underline font-medium">
+                    support@sparrowx.net
+                  </a>
+                  . We respond to verified requests within <strong>7 business days</strong>.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 6: Children's Privacy & Policy Updates */}
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <span className="size-6 rounded-lg bg-[#FFA14A]/15 text-[#FFA14A] flex items-center justify-center text-xs font-mono font-bold">6</span>
+                Children&apos;s Privacy &amp; Policy Updates
+              </h2>
+              <div className="text-sm text-zinc-300 space-y-3 leading-relaxed pl-0 sm:pl-8 break-words">
+                <p>
+                  SparrowX services and technical guides are intended for developers, businesses, and individuals aged 18 or older
+                  (or the age of majority in their jurisdiction). We do not knowingly collect personal information from children under 13.
+                  If you believe a child has submitted personal data to us, contact{" "}
+                  <a href="mailto:privacy@sparrowx.net" className="text-[#FFA14A] hover:underline font-medium">
+                    privacy@sparrowx.net
+                  </a>{" "}
+                  so we can promptly remove it.
+                </p>
+                <p>
+                  We may update this Privacy Policy periodically to reflect new platform capabilities, regulatory updates, or
+                  advertising partner disclosures. Material updates will be reflected by updating the &ldquo;Last Updated&rdquo;
+                  date at the top of this page.
                 </p>
               </div>
             </section>
@@ -445,7 +666,13 @@ export function SparrowxLegalCenter({
                 </div>
                 <h3 className="text-base font-bold text-white">Zero Third-Party Data Brokers</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  We never monetize, scrape, inspect, or sell customer traffic or metadata. There are zero tracking pixels or behavioral ad scripts injected into your applications or management portals.
+                  We never sell customer databases, private files, or account metadata to data brokers. Paid workspaces,
+                  database studios, and authenticated consoles remain completely ad-free with zero behavioral ad scripts; only
+                  select free public guides and free-tier pages display Google AdSense ads as disclosed in our{" "}
+                  <a href={buildMasterHref("/privacy")} className="text-[#FFA14A] hover:underline">
+                    Privacy Policy
+                  </a>
+                  .
                 </p>
               </div>
 

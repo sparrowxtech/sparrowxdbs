@@ -1,4 +1,5 @@
 import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
+import { ENGINEERING_GUIDES, isValidGuideSlug } from "@/services/platform/lib/guides-catalog";
 
 export type SeoProfileKey =
   | "master"
@@ -1116,11 +1117,21 @@ export function resolveCanonicalUrlForRequest(
     if (
       normalizedPath === "/story" ||
       normalizedPath === "/security" ||
+      normalizedPath === "/privacy" ||
+      normalizedPath === "/contact" ||
       normalizedPath === "/terms" ||
       normalizedPath === "/refund" ||
-      normalizedPath === "/docs"
+      normalizedPath === "/docs" ||
+      normalizedPath === "/guides"
     ) {
       return `https://sparrowx.net${normalizedPath}`;
+    }
+    if (normalizedPath.startsWith("/guides/")) {
+      const slug = normalizedPath.slice("/guides/".length);
+      if (isValidGuideSlug(slug)) {
+        return `https://sparrowx.net/guides/${slug}`;
+      }
+      return null;
     }
     return null;
   }
@@ -1256,7 +1267,11 @@ export function resolveCanonicalSubdomainRedirect(
         p === "/story" ||
         p === "/terms" ||
         p === "/refund" ||
-        p === "/security",
+        p === "/security" ||
+        p === "/privacy" ||
+        p === "/contact" ||
+        p === "/guides" ||
+        p.startsWith("/guides/"),
       ownerHost: "sparrowx.net",
       destPath: (p) => p,
     },
@@ -1275,9 +1290,14 @@ export function resolveCanonicalSubdomainRedirect(
     }
   }
 
-  // Strip trailing slash on /docs/ on sparrowx.net
-  if (host === "sparrowx.net" && pathname.length > 1 && pathname.endsWith("/") && normalizedPath === "/docs") {
-    return `https://sparrowx.net/docs${suffix}`;
+  // Strip trailing slash on /docs/ and /guides/ on sparrowx.net
+  if (
+    host === "sparrowx.net" &&
+    pathname.length > 1 &&
+    pathname.endsWith("/") &&
+    (normalizedPath === "/docs" || normalizedPath === "/guides")
+  ) {
+    return `https://sparrowx.net${normalizedPath}${suffix}`;
   }
 
   // Canonicalize www.sparrowx.net -> https://sparrowx.net
@@ -1343,6 +1363,9 @@ export function buildHostRobotsTxt(rawHost: string | null | undefined): string {
       ...(!IAAS_ONLY_REVIEW_MODE ? ["Allow: /game"] : []),
       "Allow: /story",
       "Allow: /docs",
+      "Allow: /guides",
+      "Allow: /privacy",
+      "Allow: /contact",
       "Allow: /security",
       "Allow: /terms",
       "Allow: /refund",
@@ -1472,6 +1495,32 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
+  <url>
+    <loc>https://sparrowx.net/privacy</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/contact</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sparrowx.net/guides</loc>
+    <lastmod>${LASTMOD}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+${ENGINEERING_GUIDES.map(
+  (g) => `  <url>
+    <loc>${escapeXml(`https://sparrowx.net/guides/${g.slug}`)}</loc>
+    <lastmod>${escapeXml(g.updatedAt)}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>`,
+).join("\n")}
 </urlset>
 `;
   }

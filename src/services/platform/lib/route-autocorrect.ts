@@ -6,6 +6,8 @@
  * stays inside Cloud DB / /docs/db rather than falling through to 404 or SOC).
  */
 
+import { isValidGuideSlug } from "@/services/platform/lib/guides-catalog";
+
 export type SubdomainKey =
   | "master"
   | "db"
@@ -106,6 +108,10 @@ export const VALID_STATIC_PATHS = new Set<string>([
   "/terms",
   "/refund",
   "/security",
+  "/privacy",
+  "/contact",
+  "/guides",
+  "/free-hosting",
   "/deploy",
   "/deploy/new",
   "/deployments",
@@ -260,8 +266,8 @@ const PATH_ALIASES: Record<string, string> = {
   "/docs": "/docs",
   "/doc": "/docs",
   "/documentation": "/docs",
-  "/guide": "/docs",
-  "/guides": "/docs",
+  "/guide": "/guides",
+  "/guides": "/guides",
   "/help": "/docs",
   "/errors": "/docs/errors",
   "/error": "/docs/errors",
@@ -269,6 +275,10 @@ const PATH_ALIASES: Record<string, string> = {
   "/docs/error": "/docs/errors",
   "/story": "/story",
   "/about": "/story",
+  "/privacy": "/privacy",
+  "/privacy-policy": "/privacy",
+  "/contact": "/contact",
+  "/contact-us": "/contact",
   "/deploy": "/deploy",
 };
 
@@ -447,8 +457,6 @@ function isDocsIntent(normalized: string): boolean {
     first === "doc" ||
     first === "docs" ||
     first === "documentation" ||
-    first === "guide" ||
-    first === "guides" ||
     first === "help" ||
     editDistance(first, "docs") <= 1 ||
     editDistance(first, "documentation") <= 3
@@ -502,8 +510,19 @@ export function resolveAutoCorrectedPath(
 
   const ctx = detectSubdomainContext(rawHost);
 
+  // 0. Preserve valid `/guides/<slug>` articles and recover unknown guide slugs to `/guides`
+  if (normalized.startsWith("/guides/")) {
+    const slug = normalized.slice("/guides/".length).split("/")[0] ?? "";
+    if (slug && isValidGuideSlug(slug) && !normalized.slice("/guides/".length).includes("/")) {
+      return normalized !== rawPathname.replace(/\/+$/, "") || rawPathname.endsWith("/")
+        ? normalized
+        : null;
+    }
+    return "/guides";
+  }
+
   // 1. Handle `/docs/<typo>` or `/doc/<slug>` anywhere
-  const docMatch = normalized.match(/^\/(?:documentation|docs|doc|guides|guide|help)(?:\/([^/]+))?$/);
+  const docMatch = normalized.match(/^\/(?:documentation|docs|doc|help)(?:\/([^/]+))?$/);
   if (docMatch) {
     const rawSub = docMatch[1];
     if (!rawSub) {

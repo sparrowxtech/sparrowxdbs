@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
 import { FreeServiceAdSense } from "@/services/platform/lib/adsense";
+import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
+import { buildMasterHref } from "@/services/platform/lib/routing";
 import { IAAS_ONLY_REVIEW_MODE, resolveComplianceRedirectTarget } from "@/services/security/lib/compliance-mode";
 import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
@@ -37,7 +39,6 @@ export const Route = createFileRoute("/free-hosting")({
       throw redirect({ to: "/", replace: true });
     }
   },
-  ssr: false,
   head: () => ({
     meta: [
       { title: "Free Game Hosting India (Batch #1) — SparrowX Game Hosting" },
@@ -1194,7 +1195,91 @@ function FreeHostingPage() {
             </div>
           )}
         </section>
+
+        {/* SSR Editorial & Fair-Use Guide */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 sm:p-8 space-y-6">
+          <div className="space-y-2 max-w-3xl">
+            <p className="font-mono text-xs uppercase tracking-wider text-zinc-400">
+              How Free Hosting Works
+            </p>
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Low-Ping Community Game Servers in India &amp; Fair-Use Policy
+            </h2>
+            <p className="text-sm text-zinc-300 leading-relaxed">
+              SparrowX Free Game Hosting (Batch #1) provides real, container-isolated game server slots
+              for indie communities, testing environments, and friends playing together in India without
+              requiring a credit card. Free slots are sustained by community upgrades and clearly labeled
+              Google AdSense placements on public pages — as detailed in our{" "}
+              <a href={buildMasterHref("/privacy")} className="text-white underline underline-offset-4">
+                Privacy Policy
+              </a>
+              .
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-2">
+              <h3 className="font-semibold text-white">Supported Games &amp; Engines</h3>
+              <p className="text-zinc-400 leading-relaxed">
+                Launch PaperMC, Minecraft Bedrock, open.mp, SA-MP, Terraria, and CS 1.6 containers with
+                live web console access, SFTP file management, startup variable controls, and automated
+                crash diagnostics.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-2">
+              <h3 className="font-semibold text-white">Activity Auto-Sleep &amp; 1-Click Wake</h3>
+              <p className="text-zinc-400 leading-relaxed">
+                To keep Batch #1 slots fast for active players, idle servers automatically stop after 12
+                hours without panel login or active players. Your files remain preserved so you can wake
+                your server anytime with a single click from your dashboard.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-2">
+              <h3 className="font-semibold text-white">Anti-Abuse &amp; One-Server Limit</h3>
+              <p className="text-zinc-400 leading-relaxed">
+                Each verified user is limited to one active free server to prevent alt-account abuse.
+                Crypto mining, outbound DDoS/scanning, and phishing workloads trigger immediate suspension
+                under our{" "}
+                <a href={buildMasterHref("/terms")} className="text-zinc-200 underline underline-offset-4">
+                  Terms of Service
+                </a>
+                .
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-zinc-400">
+            <span className="font-mono uppercase tracking-wider text-zinc-500">Helpful Guides:</span>
+            <a
+              href={buildMasterHref("/guides/papermc-minecraft-server-optimization-guide")}
+              className="text-zinc-200 hover:text-white underline underline-offset-4"
+            >
+              PaperMC 20 TPS Optimization Guide
+            </a>
+            <a
+              href={buildMasterHref("/guides/fivem-server-txadmin-performance-tuning")}
+              className="text-zinc-200 hover:text-white underline underline-offset-4"
+            >
+              FiveM Performance Tuning
+            </a>
+            <a
+              href={buildMasterHref("/guides/discord-bot-24-7-nodejs-pm2-docker-guide")}
+              className="text-zinc-200 hover:text-white underline underline-offset-4"
+            >
+              24/7 Discord Bot Hosting Guide
+            </a>
+            <a
+              href={buildMasterHref("/guides")}
+              className="text-zinc-200 hover:text-white underline underline-offset-4"
+            >
+              All Engineering Guides
+            </a>
+          </div>
+        </section>
       </main>
+      <SparrowxFooter service="game" />
     </div>
   );
 }

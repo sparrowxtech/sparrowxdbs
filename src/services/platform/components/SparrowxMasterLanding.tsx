@@ -955,6 +955,9 @@ export function SparrowxMasterLanding({
                 <SparrowxCoinIcon className="size-3.5" size={14} />
                 <span>Coins</span>
               </a>
+              <a href="/guides" className="hover:text-white transition-colors">
+                Guides
+              </a>
               <a href="/docs" className="hover:text-white transition-colors">
                 Docs
               </a>
@@ -1072,6 +1075,14 @@ export function SparrowxMasterLanding({
                   <SparrowxCoinIcon className="size-4" size={16} />
                   <span>SparrowX Coins</span>
                 </span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href="/guides"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] px-3 py-2.5 rounded-md bg-[#0A0A0A] border border-white/[0.08] text-zinc-200 flex items-center justify-between"
+              >
+                <span>Engineering Guides</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </a>
               <a
