@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { PayService, SparrowxPayOrder } from "@/services/billing/server/sparrowx-pay.server";
+import type { SwitchableServiceKey } from "@/services/platform/lib/service-availability";
 
 function sanitizeOrderForCaller(
   order: SparrowxPayOrder,
@@ -176,7 +177,7 @@ export const Route = createFileRoute("/api/pay/order")({
           const requestedInvoiceId =
             typeof rawMeta.invoiceId === "string" ? rawMeta.invoiceId.trim().slice(0, 80) : "";
           if (!requestedInvoiceId && service !== "wallet") {
-            const { getServiceStatus, type SwitchableServiceKey } = await import(
+            const { getServiceStatus } = await import(
               "@/services/platform/lib/service-availability"
             );
             const switchMap: Partial<Record<PayService, SwitchableServiceKey>> = {
