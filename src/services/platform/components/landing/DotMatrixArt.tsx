@@ -1182,15 +1182,20 @@ export function DotMatrixTelemetryBoard({
   secondaryLabel?: string;
   secondaryCount?: string;
 }) {
+  const pingHintId = useId();
   const [windowKey, setWindowKey] = useState<TelemetryWindowKey>("all");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [isManualProbing, setIsManualProbing] = useState(false);
   const [livePing, setLivePing] = useState<{
     status: "probing" | "live" | "unavailable";
     rttMs: number;
     jitterMs: number;
   }>({ status: "probing", rttMs: 0, jitterMs: 0 });
 
-  const runLivePing = useCallback(async () => {
+  const runLivePing = useCallback(async (manual = false) => {
+    if (manual) {
+      setIsManualProbing(true);
+    }
     try {
       const res = await measureLiveHttpPing("/api/infra/latency-probe", 3);
       if (res.status === "success" && res.rttMs > 0) {
@@ -1200,14 +1205,18 @@ export function DotMatrixTelemetryBoard({
       }
     } catch {
       setLivePing({ status: "unavailable", rttMs: 0, jitterMs: 0 });
+    } finally {
+      if (manual) {
+        setIsManualProbing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void runLivePing();
+    void runLivePing(false);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void runLivePing();
+        void runLivePing(false);
       }
     }, 15_000);
     return () => window.clearInterval(timer);
@@ -1570,6 +1579,142 @@ export function DotMatrixTelemetryBoard({
               </span>
             ))}
           </div>
+        </div>
+
+        {/* Live Client Ping + Honest Fiber Corridor Block Meters (4 architectural sub-cells) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-white/[0.08] divide-y lg:divide-y-0 sm:divide-x divide-white/[0.08] bg-[#06080F]/90 font-mono">
+          {/* Cell 1: Real Live Browser-to-Server RTT (click to re-ping) */}
+          {(() => {
+            const totalSegments = 14;
+            const isMeasuring = isManualProbing || livePing.status === "probing";
+            const liveReqBlocks =
+              livePing.status === "live"
+                ? Math.max(2, Math.min(10, Math.round(10 - Math.min(8, livePing.rttMs / 25))))
+                : 0;
+            const liveScrubBlocks =
+              livePing.status === "live" ? Math.max(1, Math.min(3, Math.round(liveReqBlocks / 3))) : 0;
+            const isHighRtt = livePing.status === "live" && livePing.rttMs > 120;
+            return (
+              <button
+                type="button"
+                onClick={() => void runLivePing(true)}
+                aria-busy={isMeasuring}
+                aria-describedby={pingHintId}
+                className="group px-3.5 sm:px-4 py-3 space-y-2 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-zinc-200 font-semibold">
+                    <span
+                      aria-hidden="true"
+                      className={`size-1.5 rounded-full ${
+                        isMeasuring
+                          ? "bg-[#5B87FF] animate-pulse"
+                          : livePing.status === "live"
+                            ? isHighRtt
+                              ? "bg-amber-400"
+                              : "bg-emerald-400 animate-pulse"
+                            : "bg-zinc-500"
+                      }`}
+                    />
+                    YOU <span className="text-zinc-500 font-normal">· Live Ping</span>
+                  </span>
+                  <span className="text-zinc-400" aria-live="polite">
+                    {isMeasuring ? (
+                      <span className="text-[#93B4FF]">testing…</span>
+                    ) : livePing.status === "live" ? (
+                      <>
+                        ±{livePing.jitterMs}ms{" "}
+                        <span className={isHighRtt ? "text-amber-300" : "text-emerald-400/90"}>
+                          ({livePing.rttMs}ms)
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-zinc-400 underline">retry</span>
+                    )}
+                  </span>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="grid grid-cols-14 gap-[3px]"
+                  style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
+                >
+                  {Array.from({ length: totalSegments }).map((_, sIdx) => {
+                    const isReq = sIdx < liveReqBlocks;
+                    const isScrub = !isReq && sIdx < liveReqBlocks + liveScrubBlocks;
+                    return (
+                      <span
+                        key={sIdx}
+                        className={`h-1.5 rounded-[1px] transition-colors ${
+                          isReq
+                            ? "bg-[#5B87FF]"
+                            : isScrub
+                              ? isHighRtt
+                                ? "bg-amber-400/85"
+                                : "bg-emerald-400/85"
+                              : "bg-[#18223C]/65"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <div
+                  id={pingHintId}
+                  className="flex items-center justify-between gap-2 text-[10px] tracking-tight text-[#7DA4FF] group-hover:text-white transition-colors"
+                >
+                  <span>
+                    {isMeasuring
+                      ? "Measuring ping from your machine…"
+                      : "Click to get your ping from your machine"}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block shrink-0 ${isMeasuring ? "animate-spin text-white" : "opacity-80 group-hover:opacity-100"}`}
+                  >
+                    ↻
+                  </span>
+                </div>
+              </button>
+            );
+          })()}
+
+          {/* Cells 2-4: Honest Physics-Based India Optical Fiber Corridor Estimates to Mumbai */}
+          {activeDataset.pops.map((pop) => {
+            const totalSegments = 14;
+            return (
+              <div key={pop.code} className="px-3.5 sm:px-4 py-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                  <span className="text-zinc-200 font-semibold">
+                    {pop.code} <span className="text-zinc-500 font-normal">· {pop.city}</span>
+                  </span>
+                  <span className="text-zinc-400">
+                    {pop.share} <span className="text-emerald-400/90">({pop.latency})</span>
+                  </span>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="grid grid-cols-14 gap-[3px]"
+                  style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
+                >
+                  {Array.from({ length: totalSegments }).map((_, sIdx) => {
+                    const isReq = sIdx < pop.reqBlocks;
+                    const isScrub = !isReq && sIdx < pop.reqBlocks + pop.scrubBlocks;
+                    return (
+                      <span
+                        key={sIdx}
+                        className={`h-1.5 rounded-[1px] ${
+                          isReq
+                            ? "bg-[#5B87FF]"
+                            : isScrub
+                              ? "bg-emerald-400/85"
+                              : "bg-[#18223C]/65"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <figcaption className="sr-only">

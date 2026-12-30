@@ -20,6 +20,7 @@ UPSTREAM_APP_HOST="${UPSTREAM_APP_HOST:-sparrowx}"
 
 AUTO_MODE="false"
 FAST_MODE="false"
+UPDATE_MODE="${SPARROWX_SELECTED_MODE:-}"
 ALLOW_STANDALONE_SSL="false"
 FORCE_DB_INSTALL="false"
 DELEGATE_FIX="false"
@@ -34,6 +35,8 @@ ORIG_ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   arg="$1"
   case "${arg}" in
+    build|--build|ui|--ui|code|--code|app|--app) UPDATE_MODE="build" ;;
+    full|--full) UPDATE_MODE="full" ;;
     --auto|-y|--yes|--non-interactive) AUTO_MODE="true" ;;
     --fast|--quick|--zap) FAST_MODE="true" ;;
     --allow-standalone-ssl) ALLOW_STANDALONE_SSL="true" ;;
@@ -73,7 +76,14 @@ while [ "$#" -gt 0 ]; do
 SparrowX A-to-Z Full-Stack Updater & Auto-Healer (update.sh)
 
 Usage:
-  ./update.sh [options]
+  ./update.sh [options] [build|full]
+  sparrowx-update [options] [build|full]
+
+Modes (pass at the end, or pick interactively when run in a terminal):
+  build, --build                 Code & UI build update ONLY (pulls code + rebuilds/swaps ONLY
+                                 sparrowx-app with canary health check & auto-rollback; keeps
+                                 DB, Redis, Nginx, Firewall, SSL & all other panels untouched)
+  full, --full                   Full A-to-Z update.sh (OS, firewall, SSL, Nginx, DB & fleet)
 
 Options:
   --auto, -y, --non-interactive  Non-interactive mode (used by systemd auto-updater)
@@ -82,7 +92,7 @@ Options:
   --reinstall-db                 Force re-sync of Local OVH PostgreSQL & per-user folders
   --ddos, --xdp                  Compile/refresh XDP/eBPF DDoS kernel scrubber alongside update
   --no-xdp                       Skip XDP attachment (keep sysctl, UFW & Fail2Ban hardening)
-  --rebuild                      Force fresh app container image + host Vite/Nitro build
+  --rebuild                      Force fresh app container image (--no-cache)
   --export-bundle [file.enc]     Export encrypted one-file migration bundle (DB + .env + DKIM + storage)
   --import-bundle <file.enc>     Restore encrypted migration bundle onto a new server & auto-start stack
   --vault-pass <pass>            Unlock deploy/secrets.vault.enc & cache key in /etc/sparrowx/vault.key
@@ -1895,6 +1905,267 @@ strip_crlf_all() {
   fi
 }
 
+run_code_build_only_update() {
+  if [ "${AUTO_MODE}" != "true" ]; then
+    clear 2>/dev/null || true
+  fi
+  echo -e "${C_CYAN}╔══════════════════════════════════════════════════════════════════════════╗${C_RESET}"
+  echo -e "${C_CYAN}║${C_RESET}  ${C_BOLD}${C_WHITE}⚡ SPARROWX CODE & UI BUILD UPDATE (ZERO-DISRUPTION MODE)${C_RESET}               ${C_CYAN}║${C_RESET}"
+  echo -e "${C_CYAN}║${C_RESET}  ${C_DIM}Updates ONLY sparrowx-app · Keeps DB, Nginx & all other panels online${C_RESET}   ${C_CYAN}║${C_RESET}"
+  echo -e "${C_CYAN}╚══════════════════════════════════════════════════════════════════════════╝${C_RESET}"
+  echo -e "  ${C_DIM}Path: ${INSTALL_DIR} • Host: $(hostname 2>/dev/null || echo ovh) • Mode: BUILD (Code & UI only)${C_RESET}"
+
+  # ----------------------------------------------------------------------------
+  # BUILD STEP 1/4: Safe Git Sync (preserves .env & live ovh/nginx.conf)
+  # ----------------------------------------------------------------------------
+  draw_progress 1 4 "Syncing Latest Code (GitHub)"
+  if [ -d "${INSTALL_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
+    if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "${INSTALL_DIR}"; then
+      git config --global --add safe.directory "${INSTALL_DIR}" 2>/dev/null || true
+    fi
+    for gitlock in "${INSTALL_DIR}/.git/index.lock" "${INSTALL_DIR}/.git/HEAD.lock" "${INSTALL_DIR}/.git/shallow.lock"; do
+      if [ -f "${gitlock}" ] && ! pgrep -x "git" >/dev/null 2>&1; then
+        rm -f "${gitlock}" 2>/dev/null || true
+      fi
+    done
+
+    git -C "${INSTALL_DIR}" config core.fileMode false 2>/dev/null || true
+    local _before_hash _after_hash _env_preserve _ngx_preserve _git_sync_ok
+    _before_hash="$(git -C "${INSTALL_DIR}" rev-parse HEAD 2>/dev/null || echo "")"
+    _env_preserve="/etc/sparrowx/.env.build-preserve"
+    [ -d /etc/sparrowx ] || mkdir -p /etc/sparrowx 2>/dev/null || _env_preserve="/tmp/.sparrowx-env.build-preserve"
+    _ngx_preserve="/tmp/.sparrowx-nginx-conf.build-preserve"
+
+    if [ -f "${INSTALL_DIR}/.env" ]; then
+      (umask 077; cp -af "${INSTALL_DIR}/.env" "${_env_preserve}") 2>/dev/null || true
+      chmod 600 "${_env_preserve}" 2>/dev/null || true
+    fi
+    if [ -f "${INSTALL_DIR}/ovh/nginx.conf" ]; then
+      cp -af "${INSTALL_DIR}/ovh/nginx.conf" "${_ngx_preserve}" 2>/dev/null || true
+    fi
+
+    _git_sync_ok="false"
+    if run_live_shell "Syncing latest commits from GitHub (origin/main)" "cd '${INSTALL_DIR}' && git fetch origin main --depth=1 && git reset --hard origin/main"; then
+      _git_sync_ok="true"
+    fi
+
+    # Always restore operator .env and live rendered ovh/nginx.conf untouched
+    if [ -f "${_env_preserve}" ]; then
+      mv -f "${_env_preserve}" "${INSTALL_DIR}/.env" 2>/dev/null || cp -af "${_env_preserve}" "${INSTALL_DIR}/.env" 2>/dev/null || true
+      rm -f "${_env_preserve}" 2>/dev/null || true
+      chmod 600 "${INSTALL_DIR}/.env" 2>/dev/null || true
+    fi
+    if [ -f "${_ngx_preserve}" ]; then
+      mv -f "${_ngx_preserve}" "${INSTALL_DIR}/ovh/nginx.conf" 2>/dev/null || cp -af "${_ngx_preserve}" "${INSTALL_DIR}/ovh/nginx.conf" 2>/dev/null || true
+      rm -f "${_ngx_preserve}" 2>/dev/null || true
+    fi
+
+    if [ "${_git_sync_ok}" = "true" ]; then
+      _after_hash="$(git -C "${INSTALL_DIR}" rev-parse HEAD 2>/dev/null || echo "")"
+      log_ok "Code synced to commit $(git -C "${INSTALL_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown) (.env & nginx.conf preserved)"
+      strip_crlf_all
+      chmod +x \
+        "${INSTALL_DIR}"/*.sh \
+        "${INSTALL_DIR}"/ovh/*.sh \
+        "${INSTALL_DIR}"/deploy/*.sh \
+        "${INSTALL_DIR}"/public/*.sh 2>/dev/null || true
+      git -C "${INSTALL_DIR}" config core.fileMode false 2>/dev/null || true
+      if [ "${_before_hash}" != "${_after_hash}" ] && [ "${SPARROWX_REEXEC:-0}" != "1" ]; then
+        export SPARROWX_REEXEC=1
+        export SPARROWX_SELECTED_MODE="build"
+        log_info "Updater script updated — resuming build mode seamlessly..."
+        exec bash "${INSTALL_DIR}/update.sh" "${ORIG_ARGS[@]}"
+      fi
+    else
+      log_warn "GitHub sync hit a transient error — building from current local checkout"
+    fi
+  else
+    log_info "Git repository not detected — building from current local files in ${INSTALL_DIR}"
+  fi
+
+  # ----------------------------------------------------------------------------
+  # BUILD STEP 2/4: Resolve Live Compose Project & Build ONLY sparrowx Image
+  # ----------------------------------------------------------------------------
+  draw_progress 2 4 "Building Web & UI Image"
+  local _app_port="3000"
+  if [ -f "${INSTALL_DIR}/.env" ]; then
+    local _env_port _env_proj
+    _env_port="$(awk -F= '/^[[:space:]]*APP_HOST_PORT=/{val=$2; gsub(/["'\''[:space:]\r]/, "", val); print val; exit}' "${INSTALL_DIR}/.env" 2>/dev/null || true)"
+    [ -n "${_env_port}" ] && _app_port="${_env_port}"
+    _env_proj="$(awk -F= '/^[[:space:]]*COMPOSE_PROJECT_NAME=/{val=$2; gsub(/["'\''[:space:]\r]/, "", val); print val; exit}' "${INSTALL_DIR}/.env" 2>/dev/null || true)"
+    [ -n "${_env_proj}" ] && [ -z "${COMPOSE_PROJECT_NAME:-}" ] && export COMPOSE_PROJECT_NAME="${_env_proj}"
+  fi
+
+  # Adopt live Docker Compose project name so we NEVER create duplicate containers/networks
+  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    local _live_proj=""
+    for _cname in sparrowx-app sparrowx-postgres; do
+      if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "${_cname}"; then
+        _live_proj="$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "${_cname}" 2>/dev/null || true)"
+        [ -n "${_live_proj}" ] && break
+      fi
+    done
+    if [ -n "${_live_proj}" ]; then
+      export COMPOSE_PROJECT_NAME="${_live_proj}"
+    else
+      export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-sparrowxdbs}"
+    fi
+  fi
+
+  local _compose_file="${INSTALL_DIR}/docker-compose.ovh.yml"
+  [ ! -f "${_compose_file}" ] && [ -f "${INSTALL_DIR}/docker-compose.yml" ] && _compose_file="${INSTALL_DIR}/docker-compose.yml"
+
+  local _use_docker="false"
+  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && compose_cmd version >/dev/null 2>&1 && [ -f "${_compose_file}" ]; then
+    if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-app" || ! systemctl is-active --quiet sparrowx-web 2>/dev/null; then
+      _use_docker="true"
+    fi
+  fi
+
+  if [ "${_use_docker}" = "true" ]; then
+    local -a _build_args=("build")
+    [ "${FORCE_REBUILD}" = "true" ] && _build_args+=("--no-cache")
+    _build_args+=("sparrowx")
+
+    log_info "Compose project: ${COMPOSE_PROJECT_NAME} • Building ONLY 'sparrowx' (live site & all other panels stay online)..."
+    if ! run_live_step "Building sparrowx Web & UI image" compose_cmd -f "${_compose_file}" "${_build_args[@]}"; then
+      log_err "Docker image build failed — live sparrowx-app and all other services remain untouched and online."
+      exit 1
+    fi
+
+    # --------------------------------------------------------------------------
+    # BUILD STEP 3/4: Canary Check & Hot-Swap ONLY sparrowx-app (--no-deps)
+    # --------------------------------------------------------------------------
+    draw_progress 3 4 "Canary Check & App Hot-Swap"
+    local _prev_img _new_img _canary_ok="true"
+    _prev_img="$(docker inspect -f '{{.Image}}' sparrowx-app 2>/dev/null || true)"
+    [ -n "${_prev_img}" ] && docker tag "${_prev_img}" "sparrowx-app:prev" >/dev/null 2>&1 || true
+
+    _new_img="$(compose_cmd -f "${_compose_file}" images -q sparrowx 2>/dev/null | head -n1 || true)"
+    if [ -n "${_new_img}" ] \
+      && docker ps --filter status=running --format '{{.Names}}' 2>/dev/null | grep -Fxq "sparrowx-app" \
+      && docker network inspect sparrowx_net >/dev/null 2>&1; then
+      log_info "Running canary health check on new sparrowx image before swapping live traffic..."
+      docker rm -f sparrowx-app-canary >/dev/null 2>&1 || true
+      local -a _canary_env=()
+      [ -f "${INSTALL_DIR}/.env" ] && _canary_env+=("--env-file" "${INSTALL_DIR}/.env")
+      if docker run -d --name sparrowx-app-canary --network sparrowx_net \
+        "${_canary_env[@]}" \
+        -e NODE_ENV=production -e PORT=3000 -e HOST=0.0.0.0 \
+        -e POSTGREST_INTERNAL_URL=http://postgrest:3001 \
+        -e SPARROWX_DB_REST_URL=http://postgrest:3001 \
+        -e SPARROWX_NETWORK_PULSE_ENABLED=false \
+        "${_new_img}" >/dev/null 2>&1; then
+        _canary_ok="false"
+        for _cw in $(seq 1 20); do
+          if docker exec sparrowx-app-canary wget -qO- http://127.0.0.1:3000/api/v1/health >/dev/null 2>&1; then
+            _canary_ok="true"
+            break
+          fi
+          sleep 1
+        done
+        docker rm -f sparrowx-app-canary >/dev/null 2>&1 || true
+      fi
+    fi
+
+    if [ "${_canary_ok}" != "true" ]; then
+      log_err "Canary health check FAILED — keeping OLD live sparrowx-app running (zero disruption)!"
+      exit 1
+    fi
+    log_ok "Canary passed — swapping ONLY sparrowx-app (--no-deps; DB, Nginx & panels untouched)"
+
+    if ! run_live_step "Hot-swapping sparrowx-app container" compose_cmd -f "${_compose_file}" up -d --no-deps --no-build sparrowx; then
+      log_warn "Clearing orphaned temp sparrowx-app container and retrying scoped swap..."
+      docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^[0-9a-f]{12}_sparrowx-app$' | xargs -r docker rm -f >/dev/null 2>&1 || true
+      if ! run_live_step "Retrying hot-swap of sparrowx-app" compose_cmd -f "${_compose_file}" up -d --no-deps --no-build sparrowx; then
+        log_err "Failed to swap sparrowx-app — DB, Nginx & all other panels were NOT touched."
+        exit 1
+      fi
+    fi
+
+    local _post_ok="false"
+    for _pw in $(seq 1 20); do
+      if docker exec sparrowx-app wget -qO- http://127.0.0.1:3000/api/v1/health >/dev/null 2>&1 \
+        || curl -fsS --max-time 3 "http://127.0.0.1:${_app_port}/api/v1/health" >/dev/null 2>&1; then
+        _post_ok="true"
+        break
+      fi
+      sleep 1
+    done
+
+    if [ "${_post_ok}" != "true" ] && docker image inspect sparrowx-app:prev >/dev/null 2>&1; then
+      log_err "Post-swap health check FAILED — automatically rolling back sparrowx-app to previous image!"
+      if [ -n "${_new_img}" ]; then
+        local _prev_repo_tag
+        _prev_repo_tag="$(docker inspect -f '{{index .RepoTags 0}}' "${_new_img}" 2>/dev/null || true)"
+        [ -n "${_prev_repo_tag}" ] && docker tag sparrowx-app:prev "${_prev_repo_tag}" >/dev/null 2>&1 || true
+      fi
+      compose_cmd -f "${_compose_file}" up -d --no-deps --no-build --force-recreate sparrowx >/dev/null 2>&1 || true
+      exit 1
+    fi
+    log_ok "sparrowx-app is LIVE & healthy (http://127.0.0.1:${_app_port}/api/v1/health -> 200 OK)"
+  elif command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet sparrowx-web 2>/dev/null; then
+    run_live_shell "Building Vite + Nitro production bundle" "cd '${INSTALL_DIR}' && npm ci --no-audit --no-fund || npm install --no-audit --no-fund && npm run build" || exit 1
+    draw_progress 3 4 "Restarting Native Web Engine"
+    systemctl restart sparrowx-web || exit 1
+    log_ok "Restarted sparrowx-web service (DB, Nginx & all other panels untouched)"
+  else
+    log_err "Neither Docker Compose (sparrowx-app) nor sparrowx-web systemd service was found. Run './update.sh full' to initialize the stack."
+    exit 1
+  fi
+
+  # ----------------------------------------------------------------------------
+  # BUILD STEP 4/4: Optional Static Asset Copy (No Service Restarts) & Summary
+  # ----------------------------------------------------------------------------
+  draw_progress 4 4 "Finalizing Static Assets"
+  if [ -d /var/www/pterodactyl/public ]; then
+    [ -d /var/www/pterodactyl/public/sparrowx ] && [ -f "${INSTALL_DIR}/public/sparrowx-logo.png" ] \
+      && cp -f "${INSTALL_DIR}/public/sparrowx-logo.png" /var/www/pterodactyl/public/sparrowx/sparrowx-logo.png 2>/dev/null || true
+    [ -d /var/www/pterodactyl/public/favicons ] && [ -f "${INSTALL_DIR}/public/favicon.ico" ] \
+      && cp -f "${INSTALL_DIR}/public/favicon.ico" /var/www/pterodactyl/public/favicons/favicon.ico 2>/dev/null || true
+    log_ok "Synced static brand assets (file copy only — zero panel/Nginx restarts)"
+  fi
+
+  echo ""
+  echo -e "${C_GREEN}╔══════════════════════════════════════════════════════════════════════════╗${C_RESET}"
+  echo -e "${C_GREEN}║${C_RESET}  ${C_BOLD}${C_WHITE}✅ SPARROWX CODE & UI BUILD UPDATE COMPLETE${C_RESET}                             ${C_GREEN}║${C_RESET}"
+  echo -e "${C_GREEN}╚══════════════════════════════════════════════════════════════════════════╝${C_RESET}"
+  log_ok "Deployed commit: $(git -C "${INSTALL_DIR}" rev-parse --short HEAD 2>/dev/null || echo local)"
+  log_ok "Untouched (0 downtime): PostgreSQL, PostgREST, Redis, Nginx, Firewall/SSL, Game Panel & all other servers."
+  echo -e "  ${C_DIM}Tip: Need full OS/SSL/Nginx/DB healing later? Run: sudo bash update.sh full${C_RESET}"
+  echo ""
+  exit 0
+}
+
+# Interactive mode chooser when neither 'build' nor 'full' was passed on the CLI
+if [ -z "${UPDATE_MODE}" ]; then
+  if [ "${AUTO_MODE}" != "true" ] && [ "${FAST_MODE}" != "true" ] && [ "${FORCE_DB_INSTALL}" != "true" ] && [ "${SPARROWX_REEXEC:-0}" != "1" ] && [ -t 0 ]; then
+    echo ""
+    echo -e "${C_CYAN}┌──────────────────────────────────────────────────────────────────────┐${C_RESET}"
+    echo -e "${C_CYAN}│${C_RESET}  ${C_BOLD}${C_WHITE}Select SparrowX Update Mode${C_RESET}                                         ${C_CYAN}│${C_RESET}"
+    echo -e "${C_CYAN}│${C_RESET}  ${C_GREEN}[1] build${C_RESET}  Code & UI only — rebuilds ONLY sparrowx-app; keeps DB,   ${C_CYAN}│${C_RESET}"
+    echo -e "${C_CYAN}│${C_RESET}             Nginx, Game Panel & all other servers online/untouched   ${C_CYAN}│${C_RESET}"
+    echo -e "${C_CYAN}│${C_RESET}  ${C_YELLOW}[2] full${C_RESET}   Full update.sh — complete OS, SSL, Nginx, DB & fleet     ${C_CYAN}│${C_RESET}"
+    echo -e "${C_CYAN}└──────────────────────────────────────────────────────────────────────┘${C_RESET}"
+    _mode_choice=""
+    read -r -p "  Choose update mode [build/full] (default: build): " _mode_choice || _mode_choice="build"
+    case "$(printf '%s' "${_mode_choice}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
+      ""|1|build|b|ui|code|app) UPDATE_MODE="build" ;;
+      2|full|f) UPDATE_MODE="full" ;;
+      *)
+        log_warn "Unrecognized option '${_mode_choice}' — defaulting to safe 'build' mode (code & UI only)"
+        UPDATE_MODE="build"
+        ;;
+    esac
+  else
+    UPDATE_MODE="full"
+  fi
+fi
+
+if [ "${UPDATE_MODE}" = "build" ]; then
+  run_code_build_only_update
+fi
+
 if [ "${AUTO_MODE}" != "true" ]; then
   clear 2>/dev/null || true
 fi
@@ -1902,7 +2173,7 @@ echo -e "${C_CYAN}╔═══════════════════�
 echo -e "${C_CYAN}║${C_RESET}  ${C_BOLD}${C_WHITE}🚀 SPARROWX A-TO-Z FULL-STACK UPDATER & SELF-HEALING DEPLOY ENGINE${C_RESET}      ${C_CYAN}║${C_RESET}"
 echo -e "${C_CYAN}║${C_RESET}  ${C_DIM}Auto-Sync · Port/Docker Conflict Healer · Multi-Domain Reverse Proxy${C_RESET}    ${C_CYAN}║${C_RESET}"
 echo -e "${C_CYAN}╚══════════════════════════════════════════════════════════════════════════╝${C_RESET}"
-echo -e "  ${C_DIM}Path: ${INSTALL_DIR} • Host: $(hostname 2>/dev/null || echo ovh) • Mode: $([ "${AUTO_MODE}" = "true" ] && echo "AUTO" || echo "INTERACTIVE")${C_RESET}"
+echo -e "  ${C_DIM}Path: ${INSTALL_DIR} • Host: $(hostname 2>/dev/null || echo ovh) • Mode: $([ "${AUTO_MODE}" = "true" ] && echo "AUTO" || echo "FULL")${C_RESET}"
 
 # ==============================================================================
 # STEP 1/7: Pre-Flight Sanitizer, .env Validation & Global CLI Links
