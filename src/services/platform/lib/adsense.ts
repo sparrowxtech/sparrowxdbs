@@ -17,6 +17,48 @@ export const ADSENSE_HEAD_SCRIPTS = [
 ] as const;
 
 /**
+ * Approved public publisher/content/free-service routes allowed to load the
+ * Google AdSense script. Never load AdSense on auth, billing, error, legal,
+ * contact, API, or authenticated dashboard screens.
+ */
+const APPROVED_ADSENSE_STATIC_PATHS = new Set<string>([
+  "/",
+  "/guides",
+  "/docs",
+  "/free-hosting",
+  "/game",
+  "/story",
+  "/drop",
+]);
+
+/**
+ * Returns true strictly when Google AdSense may load on the given pathname.
+ * Always keeps `<meta name="google-adsense-account">` in `<head>` for domain
+ * ownership verification while restricting `adsbygoogle.js` to publisher content.
+ */
+export function shouldLoadAdSenseOnPath(pathname: string): boolean {
+  if (!pathname) return false;
+  const cleanPath =
+    pathname
+      .split("?")[0]
+      ?.split("#")[0]
+      ?.trim()
+      .toLowerCase()
+      .replace(/\/{2,}/g, "/")
+      .replace(/\/+$/, "") || "/";
+
+  if (APPROVED_ADSENSE_STATIC_PATHS.has(cleanPath)) {
+    return true;
+  }
+
+  if (cleanPath.startsWith("/guides/") && cleanPath.length > "/guides/".length) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Loads Google AdSense strictly while a FREE service page is mounted
  * (File Upload, Password Generator, Free Game Hosting) and removes the tag on
  * unmount so ads never appear on paid dashboards or enterprise routes.

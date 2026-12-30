@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -12,7 +13,11 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportSparrowxError } from "@/services/support/lib/sparrowx-error-reporting";
-import { ADSENSE_CLIENT, ADSENSE_SCRIPT_SRC } from "@/services/platform/lib/adsense";
+import {
+  ADSENSE_CLIENT,
+  ADSENSE_SCRIPT_SRC,
+  shouldLoadAdSenseOnPath,
+} from "@/services/platform/lib/adsense";
 import { useServiceFavicon } from "@/services/platform/lib/service-favicon";
 import { clearSessionToken } from "@/services/platform/lib/advanced-features";
 import {
@@ -187,15 +192,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({
+    select: (s) => s.location.pathname,
+  });
+  const loadAdSense = shouldLoadAdSenseOnPath(pathname);
+
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head suppressHydrationWarning>
         <HeadContent />
-        <script
-          async
-          src={ADSENSE_SCRIPT_SRC}
-          crossOrigin="anonymous"
-        />
+        {loadAdSense && (
+          <script
+            async
+            src={ADSENSE_SCRIPT_SRC}
+            crossOrigin="anonymous"
+          />
+        )}
       </head>
       <body className="min-h-dvh overflow-x-clip" suppressHydrationWarning>
         <a

@@ -1,6 +1,6 @@
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { lookup as dnsLookup } from "node:dns/promises";
+import { lookup as dnsLookup, Resolver } from "node:dns/promises";
 import { createHash, createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, readFileSync } from "node:fs";
 import { readFile, stat, writeFile, mkdir, unlink, rename, readdir } from "node:fs/promises";
@@ -586,6 +586,29 @@ function isBlockedIpAddress(rawIp) {
   return false;
 }
 
+const publicDnsResolver = new Resolver();
+publicDnsResolver.setServers(["1.1.1.1", "8.8.8.8", "9.9.9.9"]);
+
+async function resolvePublicHostRecords(hostname) {
+  const results = [];
+  try {
+    const v4 = await publicDnsResolver.resolve4(hostname);
+    for (const address of v4) results.push({ address, family: 4 });
+  } catch {
+    // Ignore missing A record or transient public resolver failure
+  }
+  try {
+    const v6 = await publicDnsResolver.resolve6(hostname);
+    for (const address of v6) results.push({ address, family: 6 });
+  } catch {
+    // Ignore missing AAAA record or transient public resolver failure
+  }
+  if (results.length > 0) return results;
+  // Fallback to OS resolver if outbound UDP/53 to public resolvers is blocked
+  const osRecords = await dnsLookup(hostname, { all: true, verbatim: true });
+  return [...osRecords].sort((a, b) => (a.family === 4 ? -1 : 1) - (b.family === 4 ? -1 : 1));
+}
+
 async function validateSafeTargetUrl(rawUrl) {
   let urlObj;
   try {
@@ -626,7 +649,7 @@ async function validateSafeTargetUrl(rawUrl) {
     return { ok: true, url: urlObj, resolvedAddress: hostname };
   }
   try {
-    const records = await dnsLookup(hostname, { all: true, verbatim: true });
+    const records = await resolvePublicHostRecords(hostname);
     if (!records || records.length === 0) {
       return { ok: false, error: "Target hostname could not be resolved." };
     }
@@ -761,7 +784,7 @@ async function validateSafeRemoteHost(rawHostOrUrl, defaultPort) {
     };
   }
   try {
-    const records = await dnsLookup(hostname, { all: true, verbatim: true });
+    const records = await resolvePublicHostRecords(hostname);
     if (!records || records.length === 0) {
       return { ok: false, error: "Remote server hostname could not be resolved." };
     }
@@ -787,6 +810,8 @@ function openPinnedSourceStream(sourceValidation, signal, redirectsLeft = 5) {
     const srcUrl = sourceValidation.url;
     const srcIsHttps = srcUrl.protocol === "https:";
     const srcRequester = srcIsHttps ? httpsRequest : httpRequest;
+    const srcCleanHost = String(srcUrl.hostname || "").replace(/^\[|\]$/g, "");
+    const srcIsLiteralIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(srcCleanHost) || srcCleanHost.includes(":");
     const srcReq = srcRequester(
       {
         protocol: srcUrl.protocol,
@@ -796,6 +821,7 @@ function openPinnedSourceStream(sourceValidation, signal, redirectsLeft = 5) {
         method: "GET",
         headers: { "User-Agent": "SparrowX-Drop-TargetDelivery/1.0" },
         timeout: 60_000,
+        ...(srcIsHttps && !srcIsLiteralIp ? { servername: srcCleanHost } : {}),
         ...(sourceValidation.resolvedAddress
           ? {
               lookup: (_host, opts, cb) => {
@@ -1306,6 +1332,8 @@ function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal, so
 
     const startTargetRequest = (overrideHeaders, sourceStream = null, sourceReq = null) => {
       const reqHeaders = overrideHeaders ? { ...headers, ...overrideHeaders } : headers;
+      const targetCleanHost = String(urlObj.hostname || "").replace(/^\[|\]$/g, "");
+      const targetIsLiteralIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(targetCleanHost) || targetCleanHost.includes(":");
       const req = requester(
         {
           protocol: urlObj.protocol,
@@ -1315,6 +1343,7 @@ function sendTargetHttpAttempt(job, fileRecord, filePath, validation, signal, so
           method,
           headers: reqHeaders,
           timeout: 60_000,
+          ...(isHttps && !targetIsLiteralIp ? { servername: targetCleanHost } : {}),
           // Pin lookup to pre-validated IP to prevent DNS rebinding SSRF
           ...(validation.resolvedAddress
             ? {
@@ -1660,7 +1689,12 @@ async function runTargetJob(jobId) {
           return;
         }
         const retryable = err?.retryable !== false;
-        const msg = err instanceof Error ? err.message : "Delivery failed.";
+        const rawMsg = err instanceof Error ? err.message : "Delivery failed.";
+        const ipHint =
+          validation?.resolvedAddress && !rawMsg.includes(validation.resolvedAddress)
+            ? ` (resolved IP: ${validation.resolvedAddress})`
+            : "";
+        const msg = `${rawMsg}${ipHint}`;
         if (!retryable || attempt >= maxAttempts) {
           await updateTargetJobRecord(jobId, (cur) => ({
             ...cur,

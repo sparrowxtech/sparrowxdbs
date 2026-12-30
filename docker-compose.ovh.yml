@@ -95,6 +95,9 @@ services:
         condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     env_file:
       - path: /etc/sparrowx/app.env
         required: false
