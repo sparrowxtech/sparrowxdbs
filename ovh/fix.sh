@@ -3210,6 +3210,30 @@ server {
         if (\$request_method = OPTIONS) { return 204; }
     }
 
+    # Torrent-style parallel verified piece uploads (unbuffered streaming + generous timeouts)
+    location ^~ /api/storage/upload/ {
+        limit_req zone=spx_edge_req burst=500 nodelay;
+        client_max_body_size 150M;
+        client_body_timeout 300s;
+        send_timeout 300s;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        set \$upstream_app http://${UPSTREAM_APP_HOST:-sparrowx}:3000;
+        proxy_pass \$upstream_app;
+        proxy_http_version 1.1;
+        proxy_connect_timeout 30s;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @sparrowx_host_fallback;
+    }
+
     location / {
         set \$upstream_app http://${UPSTREAM_APP_HOST:-sparrowx}:3000;
         proxy_pass \$upstream_app;
@@ -3372,6 +3396,30 @@ server {
         add_header Access-Control-Allow-Methods "GET, POST, PATCH, PUT, DELETE, OPTIONS" always;
         add_header Access-Control-Allow-Headers "Content-Type, Authorization, apikey, Prefer, x-sparrowx-key" always;
         if (\$request_method = OPTIONS) { return 204; }
+    }
+
+    # Torrent-style parallel verified piece uploads (unbuffered streaming + generous timeouts)
+    location ^~ /api/storage/upload/ {
+        limit_req zone=spx_edge_req burst=500 nodelay;
+        client_max_body_size 150M;
+        client_body_timeout 300s;
+        send_timeout 300s;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        set \$upstream_app http://${UPSTREAM_APP_HOST:-sparrowx}:3000;
+        proxy_pass \$upstream_app;
+        proxy_http_version 1.1;
+        proxy_connect_timeout 30s;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @sparrowx_host_fallback;
     }
 
     location / {
