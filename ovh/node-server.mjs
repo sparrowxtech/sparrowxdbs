@@ -3,7 +3,7 @@ import { request as httpsRequest } from "node:https";
 import { lookup as dnsLookup, Resolver } from "node:dns/promises";
 import { createHash, createHmac, randomBytes, timingSafeEqual as cryptoTimingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, readFileSync } from "node:fs";
-import { readFile, stat, writeFile, mkdir, unlink, rename, readdir } from "node:fs/promises";
+import { readFile, stat, writeFile, mkdir, unlink, rename, readdir, open } from "node:fs/promises";
 import { Transform } from "node:stream";
 import { extname, join, resolve, sep } from "node:path";
 
@@ -45,21 +45,136 @@ const MAX_EPHEMERAL_DROPS = 500;
 const MAX_EPHEMERAL_TOTAL_BYTES = 256 * 1024 * 1024; // 256 MB total RAM budget against OOM DoS
 const MAX_EPHEMERAL_ITEM_BYTES = 25 * 1024 * 1024; // 25 MB per ephemeral RAM drop
 const MAX_STORAGE_FILE_BYTES = 100 * 1024 * 1024;
-const SMART_CHUNK_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB binary chunks for unlimited-size uploads (bypasses 150M proxy limit)
-const SMART_MODE_CONCURRENCY_THRESHOLD = 1; // Single upload/download = 100% full speed; 2+ concurrent transfers = Smart Mode fair-share pacing
+const SMART_CHUNK_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB max binary piece cap (bypasses 150M proxy limit)
+const SMART_MODE_CONCURRENCY_THRESHOLD = 1; // Single upload/download session = 100% full speed; 2+ concurrent sessions = Smart Mode fair-share pacing
 const SMART_SERVER_BANDWIDTH_BPS = Math.max(
   10 * 1024 * 1024,
   (Number(process.env.SPARROWX_MAX_BANDWIDTH_MBPS) || 640) * 1024 * 1024 / 8,
 ); // Default 80 MB/s (640 Mbps) shared budget when Smart Mode engages
 const SMART_MIN_STREAM_BPS = 2 * 1024 * 1024; // 2 MB/s floor per stream in Smart Mode
 const pendingChunkUploads = new Map();
+const activeUploadSessionCounts = new Map(); // uploadId -> in-flight piece requests (so 1 user's parallel pieces count as 1 session)
+const uploadSessionLocks = new Map(); // uploadId -> promise chain for atomic bitfield/meta persistence
+const completedUploadCache = new Map(); // uploadId -> { ownerKey, record, completedAt } for idempotent /complete retries
+const COMPLETED_UPLOAD_CACHE_TTL_MS = 10 * 60 * 1000;
 const smartTransferState = {
   activeDownloads: 0,
   activeUploads: 0,
 };
 
+function chooseTorrentPieceSizeBytes(totalBytes) {
+  const MiB = 1024 * 1024;
+  if (!Number.isFinite(totalBytes) || totalBytes <= 256 * MiB) return 2 * MiB;
+  if (totalBytes <= 4 * 1024 * MiB) return 4 * MiB;
+  return SMART_CHUNK_SIZE_BYTES;
+}
+
+function getTorrentPieceCount(totalBytes, pieceSizeBytes) {
+  const safeSize = Math.max(1, Math.floor(pieceSizeBytes || SMART_CHUNK_SIZE_BYTES));
+  if (!Number.isFinite(totalBytes) || totalBytes <= 0) return 1;
+  return Math.ceil(totalBytes / safeSize);
+}
+
+function getTorrentPieceExpectedLength(pieceIndex, totalBytes, pieceSizeBytes) {
+  const start = pieceIndex * pieceSizeBytes;
+  if (start >= totalBytes) return totalBytes === 0 && pieceIndex === 0 ? 0 : -1;
+  return Math.min(pieceSizeBytes, totalBytes - start);
+}
+
+function encodePieceBitfield(verifiedSet, pieceCount) {
+  const count = Math.max(0, Math.floor(pieceCount));
+  const buf = Buffer.alloc(Math.ceil(count / 8));
+  if (verifiedSet) {
+    for (const idx of verifiedSet) {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= count) continue;
+      buf[idx >> 3] |= 1 << (7 - (idx & 7));
+    }
+  }
+  return buf.toString("base64");
+}
+
+function decodePieceBitfield(bitfieldBase64, pieceCount) {
+  const out = new Set();
+  if (!bitfieldBase64 || pieceCount <= 0) return out;
+  try {
+    const buf = Buffer.from(String(bitfieldBase64), "base64");
+    const maxPieces = Math.min(pieceCount, buf.length * 8);
+    for (let idx = 0; idx < maxPieces; idx += 1) {
+      if ((buf[idx >> 3] & (1 << (7 - (idx & 7)))) !== 0) {
+        out.add(idx);
+      }
+    }
+  } catch {
+    // Ignore malformed bitfield
+  }
+  return out;
+}
+
+function computeVerifiedPieceBytes(verifiedSet, totalBytes, pieceSizeBytes) {
+  const count = getTorrentPieceCount(totalBytes, pieceSizeBytes);
+  let sum = 0;
+  if (!verifiedSet) return 0;
+  for (const idx of verifiedSet) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= count) continue;
+    const len = getTorrentPieceExpectedLength(idx, totalBytes, pieceSizeBytes);
+    if (len > 0) sum += len;
+  }
+  return Math.min(Math.max(0, totalBytes), sum);
+}
+
+function listMissingPieces(verifiedSet, pieceCount, limit = 500) {
+  const missing = [];
+  for (let i = 0; i < pieceCount; i += 1) {
+    if (!verifiedSet?.has(i)) {
+      missing.push(i);
+      if (missing.length >= limit) break;
+    }
+  }
+  return missing;
+}
+
+function withUploadSessionLock(uploadId, fn) {
+  const prev = uploadSessionLocks.get(uploadId) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  uploadSessionLocks.set(uploadId, next);
+  const cleanup = () => {
+    if (uploadSessionLocks.get(uploadId) === next) {
+      uploadSessionLocks.delete(uploadId);
+    }
+  };
+  next.then(cleanup, cleanup);
+  return next;
+}
+
+function beginActiveUploadSession(uploadId) {
+  const prev = activeUploadSessionCounts.get(uploadId) || 0;
+  activeUploadSessionCounts.set(uploadId, prev + 1);
+  smartTransferState.activeUploads = activeUploadSessionCounts.size;
+}
+
+function endActiveUploadSession(uploadId) {
+  const prev = activeUploadSessionCounts.get(uploadId) || 0;
+  if (prev <= 1) {
+    activeUploadSessionCounts.delete(uploadId);
+  } else {
+    activeUploadSessionCounts.set(uploadId, prev - 1);
+  }
+  smartTransferState.activeUploads = activeUploadSessionCounts.size;
+}
+
+function rememberCompletedUpload(uploadId, ownerKey, record) {
+  const now = Date.now();
+  completedUploadCache.set(uploadId, { ownerKey, record, completedAt: now });
+  for (const [key, val] of completedUploadCache.entries()) {
+    if (now - val.completedAt > COMPLETED_UPLOAD_CACHE_TTL_MS) {
+      completedUploadCache.delete(key);
+    }
+  }
+}
+
 function getSmartBandwidthStatus(sizeBytes = 0) {
-  const activeTransfers = smartTransferState.activeDownloads + smartTransferState.activeUploads;
+  const activeUploadSessions = Math.max(activeUploadSessionCounts.size, smartTransferState.activeUploads);
+  const activeTransfers = smartTransferState.activeDownloads + activeUploadSessions;
   const isBusy = activeTransfers > SMART_MODE_CONCURRENCY_THRESHOLD;
   const mode = isBusy ? "smart_mode" : "full_speed";
   const effectiveConcurrency = Math.max(1, activeTransfers + (isBusy ? 0 : 1));
@@ -73,12 +188,12 @@ function getSmartBandwidthStatus(sizeBytes = 0) {
   return {
     mode,
     activeDownloads: smartTransferState.activeDownloads,
-    activeUploads: smartTransferState.activeUploads,
+    activeUploads: activeUploadSessions,
     activeTransfers,
     smartThreshold: SMART_MODE_CONCURRENCY_THRESHOLD,
     fairShareBytesPerSec,
     serverBandwidthBps: SMART_SERVER_BANDWIDTH_BPS,
-    chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+    chunkSizeBytes: chooseTorrentPieceSizeBytes(numericSize),
     suggestedDelaySec,
     estimatedUploadSeconds,
   };
@@ -245,13 +360,21 @@ function getUploadMetaPath(uploadId) {
 
 async function persistChunkUploadMeta(session) {
   try {
+    const pieceSizeBytes = Number(session.pieceSizeBytes) || chooseTorrentPieceSizeBytes(session.expectedSize);
+    const pieceCount = Number(session.pieceCount) || getTorrentPieceCount(session.expectedSize, pieceSizeBytes);
+    const verifiedPieces = session.verifiedPieces instanceof Set ? session.verifiedPieces : new Set();
     const meta = {
       uploadId: session.uploadId,
       ownerKey: session.ownerKey,
       filename: session.filename,
+      fingerprint: session.fingerprint || null,
       type: session.type,
       expectedSize: session.expectedSize,
       receivedBytes: session.receivedBytes,
+      pieceSizeBytes,
+      pieceCount,
+      verifiedPiecesCount: verifiedPieces.size,
+      bitfield: encodePieceBitfield(verifiedPieces, pieceCount),
       tempPath: session.tempPath,
       tier: session.tier,
       unlimitedDownloads: session.unlimitedDownloads,
@@ -260,7 +383,10 @@ async function persistChunkUploadMeta(session) {
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
     };
-    await writeFile(getUploadMetaPath(session.uploadId), JSON.stringify(meta), "utf-8");
+    const metaPath = getUploadMetaPath(session.uploadId);
+    const tmpMetaPath = `${metaPath}.${randomBytes(4).toString("hex")}.tmp`;
+    await writeFile(tmpMetaPath, JSON.stringify(meta), "utf-8");
+    await rename(tmpMetaPath, metaPath);
   } catch {
     // Non-fatal: in-memory session continues
   }
@@ -277,16 +403,39 @@ async function loadChunkUploadSession(uploadId) {
     const raw = await readFile(getUploadMetaPath(uploadId), "utf-8");
     const meta = JSON.parse(raw);
     if (!meta || meta.uploadId !== uploadId || !meta.tempPath) return null;
-    let diskBytes = Number(meta.receivedBytes) || 0;
+    let diskBytes = 0;
     try {
       const st = await stat(meta.tempPath);
       diskBytes = st.size;
     } catch {
       diskBytes = 0;
     }
+    const expectedSize = Number(meta.expectedSize) || 0;
+    const pieceSizeBytes = Number(meta.pieceSizeBytes) || SMART_CHUNK_SIZE_BYTES;
+    const pieceCount = Number(meta.pieceCount) || getTorrentPieceCount(expectedSize, pieceSizeBytes);
+    let verifiedPieces;
+    if (typeof meta.bitfield === "string" && meta.bitfield.length > 0 && diskBytes > 0) {
+      verifiedPieces = decodePieceBitfield(meta.bitfield, pieceCount);
+    } else if (diskBytes > 0 && expectedSize > 0) {
+      // Backward-compatible migration for legacy sequential uploads without bitfield
+      verifiedPieces = new Set();
+      const wholePieces = Math.min(pieceCount, Math.floor(diskBytes / pieceSizeBytes));
+      for (let i = 0; i < wholePieces; i += 1) verifiedPieces.add(i);
+      if (diskBytes >= expectedSize) verifiedPieces.add(pieceCount - 1);
+    } else {
+      verifiedPieces = new Set();
+    }
+    const verifiedBytes =
+      verifiedPieces.size > 0
+        ? computeVerifiedPieceBytes(verifiedPieces, expectedSize, pieceSizeBytes)
+        : 0;
     const restored = {
       ...meta,
-      receivedBytes: diskBytes,
+      expectedSize,
+      pieceSizeBytes,
+      pieceCount,
+      verifiedPieces,
+      receivedBytes: verifiedBytes,
       hash: null, // Computed from final file on complete after restart/resume
     };
     pendingChunkUploads.set(uploadId, restored);
@@ -294,6 +443,30 @@ async function loadChunkUploadSession(uploadId) {
   } catch {
     return null;
   }
+}
+
+async function findResumableUploadSession(ownerKey, filename, totalSize, fingerprint) {
+  let best = null;
+  try {
+    const entries = await readdir(STORAGE_DIR);
+    for (const name of entries) {
+      if (!name.startsWith(".upload_") || !name.endsWith(".json")) continue;
+      const uploadId = name.slice(".upload_".length, -".json".length);
+      if (!/^upl_[a-f0-9]+$/.test(uploadId)) continue;
+      const session = await loadChunkUploadSession(uploadId);
+      if (!session) continue;
+      if (session.ownerKey !== ownerKey) continue;
+      if (session.expectedSize !== totalSize || session.filename !== filename) continue;
+      if (fingerprint && session.fingerprint && session.fingerprint !== fingerprint) continue;
+      if (session.verifiedPieces.size >= session.pieceCount && totalSize > 0) continue;
+      if (!best || (session.updatedAt || 0) > (best.updatedAt || 0)) {
+        best = session;
+      }
+    }
+  } catch {
+    // Ignore storage read failure
+  }
+  return best;
 }
 
 async function computeFileSha256(filePath) {
@@ -311,8 +484,8 @@ async function computeFileSha256(filePath) {
 // ============================================================================
 const ABANDONED_UPLOAD_TTL_MS = Math.max(
   30 * 60 * 1000,
-  (Number(process.env.SPARROWX_UPLOAD_GC_HOURS) || 2) * 60 * 60 * 1000,
-); // Default: 2 hours of inactivity for paused/failed chunked uploads
+  (Number(process.env.SPARROWX_UPLOAD_GC_HOURS) || 24) * 60 * 60 * 1000,
+); // Default: 24 hours of inactivity so large torrent-style paused uploads survive disconnects overnight
 const ORPHAN_GARBAGE_GRACE_MS = 10 * 60 * 1000; // 10 min grace so in-flight writes are never touched
 let storageGcRunning = false;
 
@@ -2014,7 +2187,7 @@ function isSafeMutationOrigin(req) {
 function getSafeCorsHeaders(req) {
   const origin = String(req.headers.origin || "").trim();
   const base = {
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, Prefer, x-sparrowx-key, x-sparrowx-admin-key",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, Prefer, x-sparrowx-key, x-sparrowx-admin-key, x-piece-sha256",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     Vary: "Origin",
   };
@@ -2736,7 +2909,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // 3a. Chunked streaming upload (Pro Max unlimited single-file size + Smart Mode queue)
+    // 3a. Torrent-style parallel verified piece upload (unlimited single-file size + bitfield resume)
     //     POST /api/storage/upload/init
     if (pathname === "/api/storage/upload/init" && req.method === "POST") {
       if (!isSafeMutationOrigin(req)) {
@@ -2767,6 +2940,8 @@ const server = createServer(async (req, res) => {
         const parsed = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
         const filename = String(parsed.filename || "").trim().slice(0, 240);
         const totalSize = Number(parsed.size || 0);
+        const fingerprint = parsed.fingerprint ? String(parsed.fingerprint).trim().slice(0, 260) : null;
+        const resumeIfExists = parsed.resumeIfExists !== false;
         const rawMime = String(parsed.type || "application/octet-stream").trim().slice(0, 120);
         const safeMime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(rawMime)
           ? rawMime
@@ -2799,6 +2974,41 @@ const server = createServer(async (req, res) => {
           return;
         }
         await mkdir(STORAGE_DIR, { recursive: true }).catch(() => {});
+
+        // Torrent-style automatic resume: if the exact same file already has an unfinished session, pick up its verified bitfield
+        if (resumeIfExists && totalSize > 0) {
+          const existing = await findResumableUploadSession(ownerKey, filename, totalSize, fingerprint);
+          if (existing) {
+            existing.updatedAt = Date.now();
+            if (fingerprint && !existing.fingerprint) existing.fingerprint = fingerprint;
+            await persistChunkUploadMeta(existing);
+            const smartStatus = getSmartBandwidthStatus(Math.max(0, existing.expectedSize - existing.receivedBytes));
+            res.writeHead(200, {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+              ...corsHeaders,
+              ...SECURITY_HEADERS,
+            });
+            res.end(JSON.stringify({
+              success: true,
+              resumed: true,
+              uploadId: existing.uploadId,
+              chunkSizeBytes: existing.pieceSizeBytes,
+              pieceSizeBytes: existing.pieceSizeBytes,
+              pieceCount: existing.pieceCount,
+              receivedBytes: existing.receivedBytes,
+              verifiedPiecesCount: existing.verifiedPieces.size,
+              bitfield: encodePieceBitfield(existing.verifiedPieces, existing.pieceCount),
+              tier: tierInfo.tier,
+              unlimitedDownloads: tierInfo.unlimitedDownloads,
+              smartStatus,
+            }));
+            return;
+          }
+        }
+
+        const pieceSizeBytes = chooseTorrentPieceSizeBytes(totalSize);
+        const pieceCount = getTorrentPieceCount(totalSize, pieceSizeBytes);
         const uploadId = `upl_${randomBytes(12).toString("hex")}`;
         const tempPath = resolve(STORAGE_DIR, `.tmp_${uploadId}`);
         await writeFile(tempPath, Buffer.alloc(0));
@@ -2806,9 +3016,13 @@ const server = createServer(async (req, res) => {
           uploadId,
           ownerKey,
           filename,
+          fingerprint,
           type: safeMime,
           expectedSize: totalSize,
           receivedBytes: 0,
+          pieceSizeBytes,
+          pieceCount,
+          verifiedPieces: new Set(),
           tempPath,
           tier: tierInfo.tier,
           unlimitedDownloads: tierInfo.unlimitedDownloads,
@@ -2829,8 +3043,14 @@ const server = createServer(async (req, res) => {
         });
         res.end(JSON.stringify({
           success: true,
+          resumed: false,
           uploadId,
-          chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+          chunkSizeBytes: pieceSizeBytes,
+          pieceSizeBytes,
+          pieceCount,
+          receivedBytes: 0,
+          verifiedPiecesCount: 0,
+          bitfield: encodePieceBitfield(newSession.verifiedPieces, pieceCount),
           tier: tierInfo.tier,
           unlimitedDownloads: tierInfo.unlimitedDownloads,
           smartStatus,
@@ -2863,13 +3083,18 @@ const server = createServer(async (req, res) => {
           const session = await loadChunkUploadSession(uploadId);
           if (!session) continue;
           if (!isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) continue;
-          if (session.receivedBytes < session.expectedSize) {
+          if (session.verifiedPieces.size < session.pieceCount || session.receivedBytes < session.expectedSize) {
             active.push({
               uploadId: session.uploadId,
               filename: session.filename,
+              fingerprint: session.fingerprint || null,
               expectedSize: session.expectedSize,
               receivedBytes: session.receivedBytes,
-              chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+              chunkSizeBytes: session.pieceSizeBytes,
+              pieceSizeBytes: session.pieceSizeBytes,
+              pieceCount: session.pieceCount,
+              verifiedPiecesCount: session.verifiedPieces.size,
+              bitfield: encodePieceBitfield(session.verifiedPieces, session.pieceCount),
               updatedAt: session.updatedAt,
             });
           }
@@ -2942,6 +3167,8 @@ const server = createServer(async (req, res) => {
         return;
       }
       pendingChunkUploads.delete(uploadId);
+      activeUploadSessionCounts.delete(uploadId);
+      smartTransferState.activeUploads = activeUploadSessionCounts.size;
       await removeChunkUploadMeta(uploadId);
       if (session?.tempPath) {
         await unlink(session.tempPath).catch(() => {});
@@ -2956,7 +3183,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    //     GET /api/storage/upload/status/:uploadId (for accurate resume after refresh)
+    //     GET /api/storage/upload/status/:uploadId (exact server bitfield for torrent-style resume & reconnect sync)
     const statusUploadMatch = pathname.match(/^\/api\/storage\/upload\/status\/(upl_[a-f0-9]+)$/);
     if (statusUploadMatch && req.method === "GET") {
       const isAdmin = hasValidAdminHeader(req);
@@ -2967,13 +3194,28 @@ const server = createServer(async (req, res) => {
         return;
       }
       const uploadId = statusUploadMatch[1];
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
       const session = await loadChunkUploadSession(uploadId);
       if (!session) {
+        const cachedDone = completedUploadCache.get(uploadId);
+        if (cachedDone && (isAdmin || claims?.role === "admin" || cachedDone.ownerKey === ownerKey)) {
+          res.writeHead(200, {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            ...corsHeaders,
+            ...SECURITY_HEADERS,
+          });
+          res.end(JSON.stringify({
+            uploadId,
+            completed: true,
+            file: cachedDone.record,
+          }));
+          return;
+        }
         res.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Upload session expired or not found" }));
         return;
       }
-      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
       if (!isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) {
         res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Forbidden" }));
@@ -2988,15 +3230,21 @@ const server = createServer(async (req, res) => {
       res.end(JSON.stringify({
         uploadId: session.uploadId,
         filename: session.filename,
+        fingerprint: session.fingerprint || null,
         expectedSize: session.expectedSize,
         receivedBytes: session.receivedBytes,
-        chunkSizeBytes: SMART_CHUNK_SIZE_BYTES,
+        chunkSizeBytes: session.pieceSizeBytes,
+        pieceSizeBytes: session.pieceSizeBytes,
+        pieceCount: session.pieceCount,
+        verifiedPiecesCount: session.verifiedPieces.size,
+        bitfield: encodePieceBitfield(session.verifiedPieces, session.pieceCount),
+        missingPieces: listMissingPieces(session.verifiedPieces, session.pieceCount, 200),
         smartStatus: getSmartBandwidthStatus(Math.max(0, session.expectedSize - session.receivedBytes)),
       }));
       return;
     }
 
-    //     PUT /api/storage/upload/chunk/:uploadId
+    //     PUT /api/storage/upload/chunk/:uploadId (supports parallel out-of-order pieces + per-piece SHA-256 verification)
     const chunkUploadMatch = pathname.match(/^\/api\/storage\/upload\/chunk\/(upl_[a-f0-9]+)$/);
     if (chunkUploadMatch && req.method === "PUT") {
       if (!isSafeMutationOrigin(req)) {
@@ -3024,23 +3272,49 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: "Forbidden" }));
         return;
       }
+
       const chunkUrlObj = new URL(reqUrl, "http://localhost");
+      const rawIndexParam = chunkUrlObj.searchParams.get("index");
       const rawOffsetParam = chunkUrlObj.searchParams.get("offset");
-      const writeOffset =
-        rawOffsetParam !== null && Number.isFinite(Number(rawOffsetParam)) && Number(rawOffsetParam) >= 0
-          ? Math.floor(Number(rawOffsetParam))
-          : session.receivedBytes;
-      const contentLen = Number(req.headers["content-length"] || 0);
-      if (writeOffset > session.receivedBytes) {
-        res.writeHead(409, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+      const pieceSizeBytes = session.pieceSizeBytes || SMART_CHUNK_SIZE_BYTES;
+      const pieceCount = session.pieceCount || getTorrentPieceCount(session.expectedSize, pieceSizeBytes);
+
+      let pieceIndex = -1;
+      if (rawIndexParam !== null && /^\d+$/.test(rawIndexParam)) {
+        pieceIndex = Number(rawIndexParam);
+      } else if (rawOffsetParam !== null && /^\d+$/.test(rawOffsetParam)) {
+        const parsedOffset = Number(rawOffsetParam);
+        if (parsedOffset % pieceSizeBytes === 0) {
+          pieceIndex = Math.floor(parsedOffset / pieceSizeBytes);
+        }
+      } else {
+        // Legacy caller with neither index nor offset: pick next missing piece
+        const firstMissing = listMissingPieces(session.verifiedPieces, pieceCount, 1)[0];
+        pieceIndex = firstMissing !== undefined ? firstMissing : pieceCount - 1;
+      }
+
+      if (!Number.isInteger(pieceIndex) || pieceIndex < 0 || pieceIndex >= pieceCount) {
+        req.resume();
+        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({
-          error: "Offset ahead of server progress; resume from receivedBytes",
+          error: `Invalid piece index ${pieceIndex} (expected 0..${Math.max(0, pieceCount - 1)})`,
+          pieceCount,
           receivedBytes: session.receivedBytes,
         }));
         return;
       }
-      // Idempotent fast-path: chunk already completely written on disk (e.g. retry after 502)
-      if (contentLen > 0 && writeOffset + contentLen <= session.receivedBytes) {
+
+      const writeOffset = pieceIndex * pieceSizeBytes;
+      const expectedPieceLen = getTorrentPieceExpectedLength(pieceIndex, session.expectedSize, pieceSizeBytes);
+      if (expectedPieceLen < 0 || writeOffset + expectedPieceLen > session.quotaRemainingBytes) {
+        req.resume();
+        res.writeHead(413, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Piece exceeds file bounds or storage quota" }));
+        return;
+      }
+
+      // Idempotent fast-path: piece already verified on disk (e.g. retry after 502 or duplicate swarm worker)
+      if (session.verifiedPieces.has(pieceIndex)) {
         req.resume();
         const smartStatus = getSmartBandwidthStatus(Math.max(0, session.expectedSize - session.receivedBytes));
         res.writeHead(200, {
@@ -3053,45 +3327,142 @@ const server = createServer(async (req, res) => {
         });
         res.end(JSON.stringify({
           success: true,
-          receivedBytes: session.receivedBytes,
+          pieceIndex,
+          verified: true,
           skippedDuplicate: true,
+          verifiedPiecesCount: session.verifiedPieces.size,
+          pieceCount,
+          receivedBytes: session.receivedBytes,
+          bitfield: encodePieceBitfield(session.verifiedPieces, pieceCount),
           smartStatus,
         }));
         return;
       }
-      try {
-        await stat(session.tempPath);
-      } catch {
-        await writeFile(session.tempPath, Buffer.alloc(0));
+
+      const expectedSha256Raw = String(req.headers["x-piece-sha256"] || "").trim().toLowerCase();
+      if (expectedSha256Raw && !/^[a-f0-9]{64}$/.test(expectedSha256Raw)) {
+        req.resume();
+        res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({ error: "Invalid X-Piece-Sha256 header format" }));
+        return;
       }
-      smartTransferState.activeUploads += 1;
-      let chunkBytes = 0;
-      const ws = createWriteStream(session.tempPath, { flags: "r+", start: writeOffset });
-      const throttle = createSmartThrottleStream("upload");
+
+      beginActiveUploadSession(uploadId);
       try {
-        await new Promise((resolveDone, rejectDone) => {
+        // Buffer this single verified piece in memory (2-8 MB max) with strict abort & size guards
+        // so truncated/disconnected uploads NEVER corrupt disk state.
+        const maxPieceBytes = Math.max(pieceSizeBytes, SMART_CHUNK_SIZE_BYTES) + 1024 * 1024;
+        const pieceBuf = await new Promise((resolveBuf, rejectBuf) => {
+          const parts = [];
+          let received = 0;
+          let settled = false;
+          const finishErr = (err) => {
+            if (settled) return;
+            settled = true;
+            rejectBuf(err);
+          };
           req.on("data", (chunk) => {
+            if (settled) return;
             const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-            chunkBytes += buf.byteLength;
-            if (
-              chunkBytes > SMART_CHUNK_SIZE_BYTES + 1024 * 1024 ||
-              writeOffset + chunkBytes > session.quotaRemainingBytes
-            ) {
+            received += buf.byteLength;
+            if (received > maxPieceBytes || writeOffset + received > session.quotaRemainingBytes) {
               req.destroy(new Error("CHUNK_LIMIT_EXCEEDED"));
+              finishErr(new Error("CHUNK_LIMIT_EXCEEDED"));
               return;
             }
+            parts.push(buf);
           });
-          req.on("error", rejectDone);
-          ws.on("error", rejectDone);
-          throttle.on("error", rejectDone);
-          ws.on("finish", resolveDone);
-          req.pipe(throttle).pipe(ws);
+          req.on("aborted", () => finishErr(new Error("CLIENT_DISCONNECTED")));
+          req.on("error", finishErr);
+          req.on("close", () => {
+            if (!settled && !req.complete) {
+              finishErr(new Error("CLIENT_DISCONNECTED"));
+            }
+          });
+          req.on("end", () => {
+            if (settled) return;
+            if (!req.complete) {
+              finishErr(new Error("CLIENT_DISCONNECTED"));
+              return;
+            }
+            settled = true;
+            resolveBuf(parts.length === 1 ? parts[0] : Buffer.concat(parts, received));
+          });
         });
-        const newEnd = writeOffset + chunkBytes;
-        if (newEnd > session.receivedBytes) session.receivedBytes = newEnd;
-        session.updatedAt = Date.now();
-        await persistChunkUploadMeta(session);
-        const smartStatus = getSmartBandwidthStatus(Math.max(0, session.expectedSize - session.receivedBytes));
+
+        // Verify exact byte count matches expected piece bounds before writing to disk
+        if (pieceBuf.byteLength !== expectedPieceLen) {
+          res.writeHead(400, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({
+            error: `Truncated or mismatched piece #${pieceIndex + 1} (${pieceBuf.byteLength} != ${expectedPieceLen} bytes) — retry piece`,
+            code: "PIECE_SIZE_MISMATCH",
+            pieceIndex,
+            expectedLength: expectedPieceLen,
+            actualLength: pieceBuf.byteLength,
+          }));
+          return;
+        }
+
+        // BitTorrent-style per-piece SHA-256 verification before touching disk
+        if (expectedSha256Raw) {
+          const actualSha256 = createHash("sha256").update(pieceBuf).digest("hex");
+          const aBuf = Buffer.from(actualSha256, "hex");
+          const bBuf = Buffer.from(expectedSha256Raw, "hex");
+          if (aBuf.length !== bBuf.length || !cryptoTimingSafeEqual(aBuf, bBuf)) {
+            res.writeHead(422, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+            res.end(JSON.stringify({
+              error: `Piece #${pieceIndex + 1} checksum mismatch — auto-retrying piece`,
+              code: "PIECE_CHECKSUM_MISMATCH",
+              pieceIndex,
+            }));
+            return;
+          }
+        }
+
+        // Ensure temp backing file exists, then atomically pwrite this disjoint piece range
+        try {
+          await stat(session.tempPath);
+        } catch {
+          await writeFile(session.tempPath, Buffer.alloc(0));
+        }
+
+        if (pieceBuf.byteLength > 0) {
+          const fh = await open(session.tempPath, "r+");
+          try {
+            let written = 0;
+            while (written < pieceBuf.byteLength) {
+              const { bytesWritten } = await fh.write(
+                pieceBuf,
+                written,
+                pieceBuf.byteLength - written,
+                writeOffset + written,
+              );
+              if (bytesWritten <= 0) throw new Error("SHORT_DISK_WRITE");
+              written += bytesWritten;
+            }
+          } finally {
+            await fh.close();
+          }
+        }
+
+        // Atomically update verified piece bitfield & persist metadata under per-session lock
+        const snapshot = await withUploadSessionLock(uploadId, async () => {
+          session.verifiedPieces.add(pieceIndex);
+          session.receivedBytes = computeVerifiedPieceBytes(
+            session.verifiedPieces,
+            session.expectedSize,
+            pieceSizeBytes,
+          );
+          session.updatedAt = Date.now();
+          await persistChunkUploadMeta(session);
+          return {
+            verifiedPiecesCount: session.verifiedPieces.size,
+            receivedBytes: session.receivedBytes,
+            bitfield: encodePieceBitfield(session.verifiedPieces, pieceCount),
+          };
+        });
+
+        const smartStatus = getSmartBandwidthStatus(Math.max(0, session.expectedSize - snapshot.receivedBytes));
         res.writeHead(200, {
           "Content-Type": "application/json",
           "Cache-Control": "no-store",
@@ -3102,12 +3473,23 @@ const server = createServer(async (req, res) => {
         });
         res.end(JSON.stringify({
           success: true,
-          receivedBytes: session.receivedBytes,
+          pieceIndex,
+          verified: true,
+          verifiedPiecesCount: snapshot.verifiedPiecesCount,
+          pieceCount,
+          receivedBytes: snapshot.receivedBytes,
+          bitfield: snapshot.bitfield,
           smartStatus,
         }));
         return;
       } catch (err) {
-        ws.destroy();
+        if (err instanceof Error && err.message === "CLIENT_DISCONNECTED") {
+          if (!res.writableEnded) {
+            res.writeHead(408, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+            res.end(JSON.stringify({ error: "Client disconnected mid-piece — retry piece safely", code: "CLIENT_DISCONNECTED", pieceIndex }));
+          }
+          return;
+        }
         if (err instanceof Error && err.message === "CHUNK_LIMIT_EXCEEDED") {
           pendingChunkUploads.delete(uploadId);
           await removeChunkUploadMeta(uploadId);
@@ -3116,22 +3498,24 @@ const server = createServer(async (req, res) => {
           res.end(JSON.stringify({ error: "Chunk or storage quota limit exceeded" }));
           return;
         }
-        console.error("[SparrowX Chunk Upload]", err);
+        console.error("[SparrowX Piece Upload]", err);
         if (err?.code === "ENOSPC") {
           void sweepStorageGarbage();
           res.writeHead(507, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
           res.end(JSON.stringify({ error: "Server disk is full (ENOSPC)" }));
           return;
         }
-        res.writeHead(500, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
-        res.end(JSON.stringify({ error: "Failed to write upload chunk" }));
+        if (!res.writableEnded) {
+          res.writeHead(500, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({ error: "Failed to write upload piece" }));
+        }
         return;
       } finally {
-        smartTransferState.activeUploads = Math.max(0, smartTransferState.activeUploads - 1);
+        endActiveUploadSession(uploadId);
       }
     }
 
-    //     POST /api/storage/upload/complete/:uploadId
+    //     POST /api/storage/upload/complete/:uploadId (verifies full piece bitfield + idempotent retry support)
     const completeUploadMatch = pathname.match(/^\/api\/storage\/upload\/complete\/(upl_[a-f0-9]+)$/);
     if (completeUploadMatch && req.method === "POST") {
       if (!isSafeMutationOrigin(req)) {
@@ -3147,18 +3531,52 @@ const server = createServer(async (req, res) => {
         return;
       }
       const uploadId = completeUploadMatch[1];
+      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
+
+      // Idempotent completion fast-path (e.g. client got a 502 on /complete response after rename already finished)
+      const cachedDone = completedUploadCache.get(uploadId);
+      if (cachedDone && (isAdmin || claims?.role === "admin" || cachedDone.ownerKey === ownerKey)) {
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          ...corsHeaders,
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({ success: true, file: cachedDone.record, alreadyCompleted: true }));
+        return;
+      }
+
       const session = await loadChunkUploadSession(uploadId);
       if (!session) {
         res.writeHead(404, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Upload session expired or not found" }));
         return;
       }
-      const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
       if (!isAdmin && claims?.role !== "admin" && session.ownerKey !== ownerKey) {
         res.writeHead(403, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
         res.end(JSON.stringify({ error: "Forbidden" }));
         return;
       }
+
+      // Wait for any in-flight session lock writes to finish, then verify 100% of pieces are present
+      const pieceCount = session.pieceCount || getTorrentPieceCount(session.expectedSize, session.pieceSizeBytes || SMART_CHUNK_SIZE_BYTES);
+      const missingPieces = await withUploadSessionLock(uploadId, async () =>
+        listMissingPieces(session.verifiedPieces, pieceCount, 500),
+      );
+      if (missingPieces.length > 0) {
+        res.writeHead(409, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+        res.end(JSON.stringify({
+          error: `Upload incomplete: ${missingPieces.length} piece(s) still missing`,
+          code: "MISSING_PIECES",
+          missingPieces,
+          verifiedPiecesCount: session.verifiedPieces.size,
+          pieceCount,
+          receivedBytes: session.receivedBytes,
+          bitfield: encodePieceBitfield(session.verifiedPieces, pieceCount),
+        }));
+        return;
+      }
+
       const fileId = `spx_f_${randomBytes(12).toString("hex")}`;
       const safePath = resolveSafeStoragePath(fileId);
       if (!safePath) {
@@ -3170,6 +3588,17 @@ const server = createServer(async (req, res) => {
         return;
       }
       try {
+        const preInfo = await stat(session.tempPath);
+        if (preInfo.size !== session.expectedSize) {
+          res.writeHead(409, { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders, ...SECURITY_HEADERS });
+          res.end(JSON.stringify({
+            error: `Final size mismatch (${preInfo.size} != ${session.expectedSize} bytes); re-syncing missing pieces`,
+            code: "SIZE_MISMATCH",
+            receivedBytes: session.receivedBytes,
+            bitfield: encodePieceBitfield(session.verifiedPieces, pieceCount),
+          }));
+          return;
+        }
         await rename(session.tempPath, safePath);
         const info = await stat(safePath);
         const initialSha256 = session.hash ? session.hash.digest("hex") : null;
@@ -3196,6 +3625,9 @@ const server = createServer(async (req, res) => {
           await saveStoredFiles(files);
         });
         pendingChunkUploads.delete(uploadId);
+        activeUploadSessionCounts.delete(uploadId);
+        smartTransferState.activeUploads = activeUploadSessionCounts.size;
+        rememberCompletedUpload(uploadId, session.ownerKey, record);
         await removeChunkUploadMeta(uploadId);
         if (!initialSha256) {
           // Compute SHA-256 asynchronously so huge files finalize in milliseconds without hitting proxy timeouts
@@ -4433,6 +4865,11 @@ const server = createServer(async (req, res) => {
     }
   }
 });
+
+// Prevent random 502 Bad Gateway drops caused by Nginx 65s keepalive colliding with Node's 5s default
+server.keepAliveTimeout = 75_000;
+server.headersTimeout = 80_000;
+server.requestTimeout = 0;
 
 server.listen(PORT, HOST, () => {
   console.log(
