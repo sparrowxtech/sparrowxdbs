@@ -621,29 +621,6 @@ export function IsolationSchematicArt() {
           backgroundSize: "16px 16px",
         }}
       >
-        {/* Subtle ceiling caption row aligned to track column */}
-        <div className="hidden lg:grid lg:grid-cols-[1fr_148px] gap-4 items-center px-3.5 text-[9.5px] font-mono tracking-wider uppercase">
-          <div className="relative h-4">
-            <span className="text-zinc-500">0%</span>
-            <span
-              className={`absolute top-0 -translate-x-1/2 whitespace-nowrap font-semibold ${
-                isSparrowX ? "text-fuchsia-300/90" : "text-rose-300/90"
-              }`}
-              style={{ left: `${ceilingPct}%` }}
-            >
-              {isSparrowX ? "cgroups v2 ceiling" : "shared pool · no hard cap"}
-            </span>
-            <span className="absolute right-0 top-0 text-zinc-500">
-              {isSparrowX ? "throttled" : "spillover"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-zinc-500 tabular-nums">
-            <span>p99</span>
-            <span>iops</span>
-            <span>steal</span>
-          </div>
-        </div>
-
         {/* Stacked Lane Container with Continuous Vertical Ceiling Line */}
         <div className="relative flex flex-col gap-2.5">
           {/* Shared continuous vertical ceiling guide across all 3 lanes (desktop track column) */}
@@ -881,18 +858,6 @@ export function IsolationSchematicArt() {
             );
           })}
         </div>
-
-        {/* Concise caption explaining what happened */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10.5px] font-mono text-zinc-400">
-          <span>
-            {!isBurst
-              ? "All 3 tenants operating below allocated limits. Trigger burst to test isolation."
-              : isSparrowX
-                ? "Burst is capped cleanly at compute-node-04's wall — neighbour p99 stays locked."
-                : "No hard cap: compute-node-04 starves shared cores and spikes neighbour latency."}
-          </span>
-          <span className="text-zinc-500">Click any lane to inspect limits</span>
-        </div>
       </div>
 
       {/* Bottom Live cgroup v2 Kernel Inspector Strip */}
@@ -986,46 +951,9 @@ interface TelemetryWindowDataset {
   yAxisTicks: [string, string, string, string];
   xAxisLabels: string[];
   buckets: TelemetryBucket[];
-  pops: Array<{
-    code: string;
-    city: string;
-    share: string;
-    latency: string;
-    reqBlocks: number;
-    scrubBlocks: number;
-  }>;
 }
 
 const BOM_CORRIDOR = estimateFiberLatency({ lat: 19.076, lon: 72.8777 }, "in-mum");
-const BLR_CORRIDOR = estimateFiberLatency({ lat: 12.9716, lon: 77.5946 }, "in-mum");
-const DEL_CORRIDOR = estimateFiberLatency({ lat: 28.6139, lon: 77.209 }, "in-mum");
-
-const HONEST_CORRIDOR_POPS: TelemetryWindowDataset["pops"] = [
-  {
-    code: "BOM",
-    city: "Mumbai",
-    share: "Metro Core",
-    latency: `~${BOM_CORRIDOR.typicalMs}ms est.`,
-    reqBlocks: 9,
-    scrubBlocks: 4,
-  },
-  {
-    code: "BLR",
-    city: "Bengaluru",
-    share: `${BLR_CORRIDOR.distanceKm} km`,
-    latency: `~${BLR_CORRIDOR.typicalMs}ms est.`,
-    reqBlocks: 6,
-    scrubBlocks: 3,
-  },
-  {
-    code: "DEL",
-    city: "New Delhi",
-    share: `${DEL_CORRIDOR.distanceKm} km`,
-    latency: `~${DEL_CORRIDOR.typicalMs}ms est.`,
-    reqBlocks: 5,
-    scrubBlocks: 3,
-  },
-];
 
 const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
   all: {
@@ -1066,7 +994,6 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "2026 Q4 · W2", totalCells: 15, scrubCells: 6, requestsText: "638,910", scrubbedText: "268,500", latencyMs: 10 },
       { period: "2026 Q4 · LIVE", totalCells: 16, scrubCells: 7, requestsText: "684,520", scrubbedText: "301,840", latencyMs: 10 },
     ],
-    pops: HONEST_CORRIDOR_POPS,
   },
   "30d": {
     label: "30d Window",
@@ -1106,7 +1033,6 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "Nov 30", totalCells: 15, scrubCells: 6, requestsText: "90,480", scrubbedText: "36,400", latencyMs: 10 },
       { period: "Dec 01 · LIVE", totalCells: 16, scrubCells: 6, requestsText: "94,620", scrubbedText: "38,150", latencyMs: 9 },
     ],
-    pops: HONEST_CORRIDOR_POPS,
   },
   "24h": {
     label: "24h Live",
@@ -1146,7 +1072,6 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "22:40 UTC", totalCells: 15, scrubCells: 5, requestsText: "4,620", scrubbedText: "1,690", latencyMs: 9 },
       { period: "LIVE · NOW", totalCells: 16, scrubCells: 6, requestsText: "4,820", scrubbedText: "1,890", latencyMs: 9 },
     ],
-    pops: HONEST_CORRIDOR_POPS,
   },
 };
 
@@ -1647,158 +1572,12 @@ export function DotMatrixTelemetryBoard({
           </div>
         </div>
 
-        {/* Live Client Ping + Honest Fiber Corridor Block Meters (4 architectural sub-cells) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-white/[0.08] divide-y lg:divide-y-0 sm:divide-x divide-white/[0.08] bg-[#06080F]/90 font-mono">
-          {/* Cell 1: Real Live Browser-to-Server RTT (click to re-ping) */}
-          {(() => {
-            const totalSegments = 14;
-            const liveReqBlocks =
-              livePing.status === "live"
-                ? Math.max(2, Math.min(10, Math.round(10 - Math.min(8, livePing.rttMs / 25))))
-                : 0;
-            const liveScrubBlocks =
-              livePing.status === "live" ? Math.max(1, Math.min(3, Math.round(liveReqBlocks / 3))) : 0;
-            const isHighRtt = livePing.status === "live" && livePing.rttMs > 120;
-            return (
-              <button
-                type="button"
-                onClick={() => void runLivePing()}
-                title="Click to re-measure your live round-trip latency"
-                className="px-3.5 sm:px-4 py-3 space-y-2 text-left transition-colors hover:bg-white/[0.03] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
-              >
-                <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                  <span className="inline-flex items-center gap-1.5 text-zinc-200 font-semibold">
-                    <span
-                      aria-hidden="true"
-                      className={`size-1.5 rounded-full ${
-                        livePing.status === "live"
-                          ? isHighRtt
-                            ? "bg-amber-400"
-                            : "bg-emerald-400 animate-pulse"
-                          : livePing.status === "probing"
-                            ? "bg-[#5B87FF] animate-pulse"
-                            : "bg-zinc-500"
-                      }`}
-                    />
-                    YOU <span className="text-zinc-500 font-normal">· Live Ping</span>
-                  </span>
-                  <span className="text-zinc-400">
-                    {livePing.status === "live" ? (
-                      <>
-                        ±{livePing.jitterMs}ms{" "}
-                        <span className={isHighRtt ? "text-amber-300" : "text-emerald-400/90"}>
-                          ({livePing.rttMs}ms)
-                        </span>
-                      </>
-                    ) : livePing.status === "probing" ? (
-                      <span className="text-zinc-400">testing…</span>
-                    ) : (
-                      <span className="text-zinc-400 underline">retry</span>
-                    )}
-                  </span>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="grid grid-cols-14 gap-[3px]"
-                  style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
-                >
-                  {Array.from({ length: totalSegments }).map((_, sIdx) => {
-                    const isReq = sIdx < liveReqBlocks;
-                    const isScrub = !isReq && sIdx < liveReqBlocks + liveScrubBlocks;
-                    return (
-                      <span
-                        key={sIdx}
-                        className={`h-1.5 rounded-[1px] transition-colors ${
-                          isReq
-                            ? "bg-[#5B87FF]"
-                            : isScrub
-                              ? isHighRtt
-                                ? "bg-amber-400/85"
-                                : "bg-emerald-400/85"
-                              : "bg-[#18223C]/65"
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              </button>
-            );
-          })()}
-
-          {/* Cells 2-4: Honest Physics-Based India Optical Fiber Corridor Estimates to Mumbai */}
-          {activeDataset.pops.map((pop) => {
-            const totalSegments = 14;
-            return (
-              <div key={pop.code} className="px-3.5 sm:px-4 py-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                  <span className="text-zinc-200 font-semibold">
-                    {pop.code} <span className="text-zinc-500 font-normal">· {pop.city}</span>
-                  </span>
-                  <span className="text-zinc-400">
-                    {pop.share} <span className="text-emerald-400/90">({pop.latency})</span>
-                  </span>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="grid grid-cols-14 gap-[3px]"
-                  style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}
-                >
-                  {Array.from({ length: totalSegments }).map((_, sIdx) => {
-                    const isReq = sIdx < pop.reqBlocks;
-                    const isScrub = !isReq && sIdx < pop.reqBlocks + pop.scrubBlocks;
-                    return (
-                      <span
-                        key={sIdx}
-                        className={`h-1.5 rounded-[1px] ${
-                          isReq
-                            ? "bg-[#5B87FF]"
-                            : isScrub
-                              ? "bg-emerald-400/85"
-                              : "bg-[#18223C]/65"
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
         <figcaption className="sr-only">
           SparrowX telemetry ({activeDataset.label}):{" "}
           {displayValue} total events ({displayPrimaryCount} {primaryLabel}, {displaySecondaryCount}{" "}
           {secondaryLabel}, {activeDataset.passRate} clean pass rate). Live client round-trip latency:{" "}
           {livePing.status === "live" ? `${livePing.rttMs}ms (±${livePing.jitterMs}ms)` : livePing.status}.
         </figcaption>
-
-        {/* Accessible semantic data table alternative for screen readers */}
-        <table className="sr-only">
-          <caption>SparrowX Live Client Latency &amp; India Fiber Corridors</caption>
-          <thead>
-            <tr>
-              <th scope="col">Origin</th>
-              <th scope="col">Corridor / Jitter</th>
-              <th scope="col">Latency</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">YOU (Live Browser Ping)</th>
-              <td>{livePing.status === "live" ? `±${livePing.jitterMs}ms jitter` : livePing.status}</td>
-              <td>{livePing.status === "live" ? `${livePing.rttMs}ms` : livePing.status}</td>
-            </tr>
-            {activeDataset.pops.map((pop) => (
-              <tr key={pop.code}>
-                <th scope="row">
-                  {pop.code} ({pop.city})
-                </th>
-                <td>{pop.share}</td>
-                <td>{pop.latency}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </figure>
     </div>
   );

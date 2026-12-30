@@ -3669,7 +3669,6 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                   </button>
                 ))}
               </div>
-              <span className="text-[10px] text-zinc-400">Interactive Preview // Test-Drive Workbench</span>
             </div>
 
             {landingTab === "schema" && (

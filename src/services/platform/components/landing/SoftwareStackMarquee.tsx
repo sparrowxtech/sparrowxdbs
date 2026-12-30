@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useRef } from "react";
 import { Cpu } from "lucide-react";
 import { SiDebian, SiRedis, SiUbuntu } from "react-icons/si";
 import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
@@ -157,7 +157,6 @@ function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
 }
 
 export function SoftwareStackMarquee() {
-  const [hoveredItem, setHoveredItem] = useState<SoftwareLogoEntry | null>(null);
   const tiltRafRef = useRef<number>(0);
   const visibleStack = IAAS_ONLY_REVIEW_MODE
     ? RUNNING_SOFTWARE_STACK.filter((item) => item.id !== "sparrowx-game")
@@ -189,7 +188,6 @@ export function SoftwareStackMarquee() {
     const el = e.currentTarget;
     el.style.removeProperty("--rx");
     el.style.removeProperty("--ry");
-    setHoveredItem(null);
   }, []);
 
   return (
@@ -205,35 +203,14 @@ export function SoftwareStackMarquee() {
 
       <div className="max-w-[1280px] mx-auto border-x border-white/[0.08] py-4 sm:py-5">
         {/* Crisp Meta Header Bar */}
-        <div className="px-4 sm:px-6 pb-3 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono">
-          <div className="inline-flex items-center gap-2 text-zinc-400 uppercase tracking-[0.18em]">
-            <span
-              className="size-1.5 rounded-full bg-emerald-400/90"
-              aria-hidden="true"
-            />
-            <span>Powered by Open-Source Software &amp; Enterprise Silicon</span>
-          </div>
-
-          <div className="inline-flex items-center gap-2 text-zinc-400 min-h-[18px]">
-            {hoveredItem ? (
-              <span className="inline-flex items-center gap-2 text-[11px] font-medium text-white transition-opacity">
-                <span
-                  className="size-1.5 rounded-full"
-                  style={{
-                    backgroundColor: hoveredItem.brandColor,
-                  }}
-                  aria-hidden="true"
-                />
-                <span>{hoveredItem.name}</span>
-                <span className="text-zinc-600">·</span>
-                <span className="text-zinc-400 font-normal">{hoveredItem.role}</span>
-              </span>
-            ) : (
-              <span className="text-zinc-500 hidden sm:inline">
-                Hover any emblem to inspect · Running in production
-              </span>
-            )}
-          </div>
+        <div className="px-4 sm:px-6 pb-3 flex items-center gap-2 text-[10px] sm:text-[11px] font-mono">
+          <span
+            className="size-1.5 rounded-full bg-emerald-400/90"
+            aria-hidden="true"
+          />
+          <span className="text-zinc-400 uppercase tracking-[0.18em]">
+            Powered by Open-Source Software &amp; Enterprise Silicon
+          </span>
         </div>
 
         {/* Seamless Masked Infinite Unboxed 3D Floating Logo Strip */}
@@ -245,7 +222,6 @@ export function SoftwareStackMarquee() {
                 <li
                   key={`${item.id}-${idx}`}
                   aria-hidden={isDuplicate ? "true" : undefined}
-                  onMouseEnter={() => setHoveredItem(item)}
                   onPointerMove={handle3dTiltMove}
                   onPointerLeave={handle3dTiltLeave}
                   className="spx-logo-3d-item group relative flex shrink-0 items-center gap-3.5 px-1 py-1 cursor-default select-none"

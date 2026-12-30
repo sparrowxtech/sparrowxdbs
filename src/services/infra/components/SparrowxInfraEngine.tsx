@@ -954,8 +954,7 @@ export function SparrowxInfraEngine() {
                             {plan.storage}
                           </td>
                           <td className="px-4 py-3.5 align-middle font-mono text-xs text-zinc-200 whitespace-nowrap">
-                            <div>{plan.transferTb} TB</div>
-                            <div className="text-[10px] text-zinc-500">10 Mbps soft cap</div>
+                            {plan.transferTb} TB
                           </td>
                           <td className="px-4 py-3.5 align-middle text-right tabular-nums whitespace-nowrap">
                             <div className="font-bold text-white">
@@ -965,9 +964,11 @@ export function SparrowxInfraEngine() {
                                 {currency === "INR" ? usd.formattedMonthly : inr.formattedMonthly}
                               </span>
                             </div>
-                            <div className="text-[10px] font-mono text-zinc-500">
-                              per month{usd.discountPct > 0 ? ` (-${usd.discountPct}%)` : ""}
-                            </div>
+                            {usd.discountPct > 0 && (
+                              <div className="text-[10px] font-mono text-emerald-400">
+                                -{usd.discountPct}%
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3.5 align-middle text-xs text-zinc-300 max-w-full sm:max-w-[230px] text-right sm:text-left">
                             {plan.bestFor}

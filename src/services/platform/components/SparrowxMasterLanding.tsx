@@ -160,7 +160,6 @@ const CODE_SNIPPETS = [
   {
     id: "deploy",
     filename: "sparrowx.deploy.ts",
-    pathHint: "apps/api/sparrowx.deploy.ts",
     lines: [
       { ln: 1, code: `import { defineDeployment } from '@sparrowx/deploy';`, tone: "text-sky-300" },
       { ln: 2, code: `import { attachDatabase } from '@sparrowx/db';`, tone: "text-sky-300" },
@@ -178,7 +177,6 @@ const CODE_SNIPPETS = [
   {
     id: "postgres",
     filename: "pgvector.sql",
-    pathHint: "db/migrations/004_agent_memory.sql",
     lines: [
       { ln: 1, code: `CREATE EXTENSION IF NOT EXISTS vector;`, tone: "text-sky-300" },
       { ln: 2, code: ``, tone: "text-zinc-500" },
@@ -196,7 +194,6 @@ const CODE_SNIPPETS = [
   {
     id: "shield",
     filename: "shield.policy.json",
-    pathHint: "edge/shield.policy.json",
     lines: [
       { ln: 1, code: `{`, tone: "text-zinc-300" },
       { ln: 2, code: `  "zone": "api.yourdomain.in",`, tone: "text-emerald-300" },
@@ -264,7 +261,6 @@ const SECURITY_HOPS = [
     endpoint: "edge-waf.sparrowx.internal",
     latency: "0.4 ms",
     checks: ["eBPF/XDP L3/L4 clean", "OWASP CRS verified", "bot score 0.02"],
-    note: "request scrubbed in 0.4ms",
     detail: "Kernel-level XDP drops malformed SYN/UDP floods before packets reach user-space sockets.",
   },
   {
@@ -272,7 +268,6 @@ const SECURITY_HOPS = [
     endpoint: "wg0://edge-core:51820",
     latency: "1.1 ms",
     checks: ["Curve25519 key", "HMAC-SHA256 SSO", "origin cloaked"],
-    note: "encrypted frame accepted",
     detail: "Mutual WireGuard Curve25519 tunnel keeps origin server IPs completely hidden from public scanners.",
   },
   {
@@ -280,7 +275,6 @@ const SECURITY_HOPS = [
     endpoint: "tenant-prod-01",
     latency: "2.3 ms",
     checks: ["unprivileged uid", "read-only rootfs", "no-new-privileges"],
-    note: "200 OK · isolated execution",
     detail: "Strict Linux cgroups v2 and read-only container roots keep every customer workspace sealed.",
   },
 ] as const;
@@ -295,40 +289,32 @@ const NODE_PARTITION_SLICES = [
   {
     id: "kvm-vps",
     name: "KVM VPS Pool",
-    shortLabel: "KVM VPS · 33%",
     range: [0, 15] as const,
     slotsLabel: "16 blocks · 33%",
-    spec: "Hard-capped vCPU · Isolated ECC RAM & NVMe",
     status: "No Oversell",
     tone: "rose" as const,
   },
   {
     id: "vds-pinned",
     name: "VDS 1:1 Pinned",
-    shortLabel: "VDS 1:1 · 25%",
     range: [16, 27] as const,
     slotsLabel: "12 blocks · 25%",
-    spec: "1:1 Pinned physical cores · Zero CPU steal",
     status: "Dedicated",
     tone: "brightRose" as const,
   },
   {
     id: "game-nodes",
     name: "Game Containers",
-    shortLabel: "Game Pool · 25%",
     range: [28, 39] as const,
     slotsLabel: "12 blocks · 25%",
-    spec: "Strict RAM, CPU & NVMe container cgroups",
     status: "Capped",
     tone: "softRose" as const,
   },
   {
     id: "host-reserve",
     name: "Host Headroom",
-    shortLabel: "Reserve · 17%",
     range: [40, 47] as const,
     slotsLabel: "8 blocks · 17%",
-    spec: "Unallocated host OS, NVMe I/O & burst safety",
     status: "Never Sold",
     tone: "emerald" as const,
   },
@@ -439,14 +425,9 @@ export function SparrowxMasterLanding({
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
   const [deploySimStep, setDeploySimStep] = useState<number>(3);
   const [extraWorkloadLog, setExtraWorkloadLog] = useState<Record<string, string>>({});
-  const [activePartitionId, setActivePartitionId] = useState<string | null>(null);
   const [hoveredCellIdx, setHoveredCellIdx] = useState<number | null>(null);
   const activeSlice: NodePartitionSlice | null =
-    hoveredCellIdx !== null
-      ? getSliceForCell(hoveredCellIdx)
-      : activePartitionId !== null
-        ? (NODE_PARTITION_SLICES.find((s) => s.id === activePartitionId) ?? null)
-        : null;
+    hoveredCellIdx !== null ? getSliceForCell(hoveredCellIdx) : null;
 
   const landingRootRef = useRef<HTMLDivElement | null>(null);
   const heroSectionRef = useRef<HTMLElement | null>(null);
@@ -1563,7 +1544,6 @@ export function SparrowxMasterLanding({
                                 </span>
                               ))}
                             </div>
-                            <div className="mt-1.5 text-[10px] text-emerald-400/90">{step.note}</div>
                             {active && (
                               <p className="mt-2 pt-2 border-t border-emerald-400/15 font-sans text-[11px] text-zinc-300 leading-relaxed">
                                 {step.detail}
@@ -1696,9 +1676,6 @@ export function SparrowxMasterLanding({
                           })}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="hidden sm:inline text-[10px] font-mono text-zinc-400 truncate">
-                            {CODE_SNIPPETS.find((s) => s.id === activeCodeTab)?.pathHint}
-                          </span>
                           <button
                             type="button"
                             onClick={() => handleCopyCodeSnippet(activeCodeTab)}
@@ -2040,47 +2017,6 @@ export function SparrowxMasterLanding({
                           );
                         })}
                       </div>
-
-                      <p className="text-[11px] text-zinc-400 leading-relaxed min-h-[16px]">
-                        {activeSlice
-                          ? activeSlice.spec
-                          : "Each slice is strictly bounded — 17% host headroom is kept permanently unallocated."}
-                      </p>
-
-                      {/* Keyboard & touch-accessible single-node partition selector */}
-                      <div
-                        role="group"
-                        aria-label="Inspect dedicated partition slice"
-                        className="flex flex-wrap gap-1.5"
-                      >
-                        {NODE_PARTITION_SLICES.map((slice) => {
-                          const selected = activeSlice?.id === slice.id;
-                          return (
-                            <button
-                              key={slice.id}
-                              type="button"
-                              aria-pressed={selected}
-                              onClick={() =>
-                                setActivePartitionId((prev) => (prev === slice.id ? null : slice.id))
-                              }
-                              className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 ${
-                                selected
-                                  ? slice.tone === "emerald"
-                                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100 focus-visible:ring-emerald-400/70"
-                                    : "border-rose-400/50 bg-rose-500/15 text-white focus-visible:ring-rose-400/70"
-                                  : "border-white/[0.08] bg-black/40 text-zinc-400 hover:border-white/20 hover:text-zinc-200 focus-visible:ring-rose-400/70"
-                              }`}
-                            >
-                              {slice.shortLabel}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-                        <span>Dedicated hardware · Strict isolation</span>
-                        <span className="text-emerald-400">Zero overallocation</span>
-                      </div>
                     </div>
 
                     {/* Two Side-by-Side Reactive Spec Cards */}
@@ -2098,9 +2034,6 @@ export function SparrowxMasterLanding({
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
                           Private expiring drops + 6 vault plans up to 60 GB uploads.
                         </p>
-                        <div className="text-[10px] text-zinc-400 pt-1">
-                          Free 10 GB vault · Up to 60 GB upload
-                        </div>
                       </a>
                       <a
                         href={resolveServiceHref("infra", "https://infra.sparrowx.net")}
@@ -2113,11 +2046,8 @@ export function SparrowxMasterLanding({
                           <ArrowUpRight className="size-3.5 text-zinc-400 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          Dedicated KVM VPS &amp; 1:1 pinned VDS with strict isolation and zero overselling.
+                          Dedicated KVM VPS &amp; 1:1 pinned VDS in Mumbai.
                         </p>
-                        <div className="text-[10px] text-zinc-400 pt-1">
-                          Mumbai · BOM · Zero oversell
-                        </div>
                       </a>
                     </div>
                   </div>
@@ -2135,12 +2065,9 @@ export function SparrowxMasterLanding({
           className="spx-master-defer border-b border-white/[0.08] bg-black"
         >
           <div className="spx-scroll-reveal-visual max-w-[1280px] mx-auto border-x border-white/[0.08] px-5 sm:px-10 py-16 sm:py-24 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
               <span className="text-xs font-mono text-zinc-400">
                 Platform Traffic &amp; Mitigations
-              </span>
-              <span className="text-[11px] font-mono text-zinc-500">
-                SparrowX India Edge · BOM / MAA / BLR
               </span>
             </div>
 
@@ -2177,8 +2104,7 @@ export function SparrowxMasterLanding({
               <div className="spx-scroll-reveal-visual lg:col-span-4 lg:row-span-2 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#050505] flex flex-col justify-between min-h-[420px]">
                 <DotMatrixWash tone="blue" variant="radial" className="absolute inset-0 opacity-35" />
 
-                <div className="relative z-10 p-6 sm:p-8 space-y-2">
-                  <div className="text-[11px] font-mono text-zinc-400">sparrowx.net/docs</div>
+                <div className="relative z-10 p-6 sm:p-8">
                   <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                     Support &amp; Policies
                   </h3>
@@ -2216,10 +2142,7 @@ export function SparrowxMasterLanding({
                   className="absolute inset-y-0 right-0 w-3/4 opacity-30"
                 />
 
-                <div className="relative z-10 space-y-1.5">
-                  <div className="text-[11px] font-mono text-zinc-400">
-                    {`*.sparrowx.net · ${visiblePlatforms.length} ${IAAS_ONLY_REVIEW_MODE ? "IaaS & cloud modules" : "platforms"}`}
-                  </div>
+                <div className="relative z-10">
                   <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                     Platforms
                   </h3>
@@ -2370,9 +2293,6 @@ export function SparrowxMasterLanding({
                 <DotMatrixWash tone="indigo" variant="orbit" className="absolute inset-0 opacity-30" />
 
                 <div className="relative z-10 space-y-3">
-                  <div className="text-[11px] font-mono text-zinc-400">
-                    sparrowx.net/coins · 1 Coin = ₹1 INR
-                  </div>
                   <div className="flex items-center gap-2.5">
                     <SparrowxCoinIcon className="size-7" size={28} />
                     <h3 className="font-display text-2xl font-bold text-white tracking-tight">
@@ -2422,16 +2342,9 @@ export function SparrowxMasterLanding({
                 <DotMatrixWash tone="amber" variant="radial" className="absolute inset-0 opacity-30" />
 
                 <div className="relative z-10 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-mono text-zinc-400">
-                        founder@sparrowx.net · &lt; 4h SLA
-                      </div>
-                      <h3 className="font-display text-2xl font-bold text-white tracking-tight mt-1">
-                        Community &amp; Support
-                      </h3>
-                    </div>
-                  </div>
+                  <h3 className="font-display text-2xl font-bold text-white tracking-tight">
+                    Community &amp; Support
+                  </h3>
                   <div className="rounded-lg border border-white/[0.08] bg-[#0A0A0A] p-3.5 font-mono text-[11px]">
                     <div className="flex items-center justify-between text-zinc-300">
                       <span>Engineering Support Desk</span>
@@ -2491,23 +2404,15 @@ export function SparrowxMasterLanding({
           className="spx-master-defer border-b border-white/[0.08] bg-black"
         >
           <div className="spx-scroll-reveal max-w-[1280px] mx-auto border-x border-white/[0.08] px-4 sm:px-8 py-14 sm:py-20 space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
-              <div className="space-y-2 max-w-2xl">
-                <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-zinc-400">
-                  Frequently Asked Questions
-                </p>
-                <h2
-                  id="spx-faq-heading"
-                  className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white"
-                >
-                  {IAAS_ONLY_REVIEW_MODE
-                    ? "Clear answers on SparrowX Cloud IaaS & Security"
-                    : "Clear answers on SparrowX Cloud, Security & Support"}
-                </h2>
-              </div>
-              <p className="text-xs font-mono text-zinc-400 shrink-0">
-                Updated <time dateTime="2026-12-07">December 7, 2026</time>
-              </p>
+            <div className="border-b border-white/[0.08] pb-6">
+              <h2
+                id="spx-faq-heading"
+                className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white"
+              >
+                {IAAS_ONLY_REVIEW_MODE
+                  ? "Clear answers on SparrowX Cloud IaaS & Security"
+                  : "Clear answers on SparrowX Cloud, Security & Support"}
+              </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

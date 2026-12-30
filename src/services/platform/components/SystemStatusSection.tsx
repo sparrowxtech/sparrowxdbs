@@ -170,22 +170,14 @@ export function SystemStatusSection({ showToast }: SystemStatusSectionProps) {
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono">
-            <span className="uppercase tracking-[0.16em] font-semibold text-emerald-400">
-              Live Telemetry
-            </span>
-            <span className="text-zinc-500" aria-hidden="true">&middot;</span>
-            <span className="text-zinc-400">Independent Probe Mesh</span>
-          </div>
           <h2
             id="system-status-heading"
-            className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1 text-white"
+            className="text-xl sm:text-2xl font-extrabold tracking-tight text-white"
           >
             System Status &amp; Subsystem Health
           </h2>
           <p className="text-xs sm:text-sm text-zinc-300 mt-0.5">
-            Real-time verification of core SparrowX subsystems. Never displays &ldquo;Operational&rdquo;
-            unless independent live probes actually pass.
+            Real-time verification of core SparrowX subsystems.
           </p>
         </div>
 
