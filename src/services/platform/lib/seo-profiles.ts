@@ -38,8 +38,8 @@ export const SPARROWX_WHATSAPP_URL = "https://wa.me/919025056678";
 
 export const SPARROWX_OFFICIAL_SOCIALS = (
   IAAS_ONLY_REVIEW_MODE
-    ? [SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]
-    : [SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]
+    ? [SPARROWX_WHATSAPP_URL]
+    : [SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL]
 ) as readonly string[];
 
 export const MASTER_FAQ_ITEMS = (
@@ -63,7 +63,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "How can I contact SparrowX engineering support?",
           answer:
-            "Reach our engineering team directly via email (support@sparrowx.net), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
+            "Reach our engineering team directly via email (support@sparrowx.net), WhatsApp (+91 90250 56678), or via the direct Contact Engineering form on sparrowx.net.",
         },
         {
           question: "How does SparrowX protect user privacy and data security?",
@@ -90,7 +90,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "How can I contact SparrowX engineering support?",
           answer:
-            "Reach our engineering team directly on Discord (discord.gg/JutnArETVD), WhatsApp (+91 90250 56678), Instagram (@sparrowxsec), or via the direct Contact Engineering form on sparrowx.net.",
+            "Reach our engineering team directly on Discord (discord.gg/JutnArETVD), WhatsApp (+91 90250 56678), or via the direct Contact Engineering form on sparrowx.net.",
         },
         {
           question: "How does SparrowX protect user privacy and data security?",

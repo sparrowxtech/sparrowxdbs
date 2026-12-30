@@ -73,6 +73,8 @@ export function resolveServiceFavicon(
 export function applyServiceFavicon(meta: ServiceFaviconMeta): void {
   if (typeof document === "undefined") return;
 
+  const versionedHref = meta.href.includes("?") ? `${meta.href}&v=4` : `${meta.href}?v=4`;
+
   // Update existing React-managed icon links in place instead of removing them,
   // so React's <HeadContent /> reconciler never loses track of head nodes.
   const upsertLink = (rel: string, type?: string) => {
@@ -84,8 +86,8 @@ export function applyServiceFavicon(meta: ServiceFaviconMeta): void {
       document.head.appendChild(link);
     }
     if (type) link.type = type;
-    if (link.getAttribute("href") !== meta.href) {
-      link.href = meta.href;
+    if (link.getAttribute("href") !== versionedHref) {
+      link.href = versionedHref;
     }
   };
 

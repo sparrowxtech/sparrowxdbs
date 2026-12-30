@@ -9,7 +9,6 @@ import {
   DISCORD_SUPPORT_URL,
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/services/support/lib/whatsapp-support";
-import { SPARROWX_INSTAGRAM_URL } from "@/services/platform/lib/seo-profiles";
 import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
 export const Route = createFileRoute("/docs/")({
@@ -142,13 +141,6 @@ function DocsSupportPage() {
       href: buildMasterHref("/contact"),
       icon: FileText,
       external: false,
-    },
-    {
-      label: "Instagram",
-      value: "@sparrowxsec",
-      href: SPARROWX_INSTAGRAM_URL,
-      icon: ArrowUpRight,
-      external: true,
     },
     ...(!IAAS_ONLY_REVIEW_MODE
       ? [

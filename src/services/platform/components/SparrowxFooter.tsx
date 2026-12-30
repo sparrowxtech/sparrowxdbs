@@ -460,19 +460,6 @@ export function SparrowxFooter({
                 </li>
                 <li className="min-w-0">
                   <a
-                    href="https://www.instagram.com/sparrowxsec/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={LINK_CLASSES}
-                  >
-                    <span>Instagram</span>
-                    <span className="text-xs text-zinc-500 font-mono">
-                      @sparrowxsec
-                    </span>
-                  </a>
-                </li>
-                <li className="min-w-0">
-                  <a
                     href="mailto:security@sparrowx.net"
                     className={LINK_CLASSES}
                   >

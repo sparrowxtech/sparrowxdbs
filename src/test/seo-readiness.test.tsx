@@ -7,7 +7,6 @@ import {
   MASTER_FAQ_ITEMS,
   SEO_PROFILES,
   SPARROWX_DISCORD_URL,
-  SPARROWX_INSTAGRAM_URL,
   SPARROWX_OFFICIAL_SOCIALS,
   SPARROWX_WHATSAPP_URL,
 } from "@/services/platform/lib/seo-profiles";
@@ -37,11 +36,11 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
 
     const org = ld["@graph"].find((n) => n["@type"] === "Organization")!;
     if (IAAS_ONLY_REVIEW_MODE) {
-      expect(org.sameAs).toEqual([SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]);
-      expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(2);
+      expect(org.sameAs).toEqual([SPARROWX_WHATSAPP_URL]);
+      expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(1);
     } else {
-      expect(org.sameAs).toEqual([SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL, SPARROWX_INSTAGRAM_URL]);
-      expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(3);
+      expect(org.sameAs).toEqual([SPARROWX_DISCORD_URL, SPARROWX_WHATSAPP_URL]);
+      expect(SPARROWX_OFFICIAL_SOCIALS).toHaveLength(2);
     }
     expect(MASTER_FAQ_ITEMS.length).toBeGreaterThanOrEqual(5);
   });
@@ -97,7 +96,7 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
     const llms = fs.readFileSync(path.resolve(process.cwd(), "public/llms.txt"), "utf-8");
     expect(llms).toContain("https://discord.gg/JutnArETVD");
     expect(llms).toContain("https://wa.me/919025056678");
-    expect(llms).toContain("https://www.instagram.com/sparrowxsec/");
+    expect(llms).not.toContain("instagram.com/sparrowxsec");
     expect(llms).toContain("Mumbai");
     expect(llms).not.toMatch(/gamesec/i);
     expect(llms).not.toMatch(/(?<![a-z0-9-])sec\.sparrowx\.net/);
@@ -135,7 +134,7 @@ describe("SparrowX SEO, AI Search Readiness & Security Metadata", () => {
       expect(manifest.theme_color).toBe("#090B0E");
       expect(manifest.background_color).toBe("#05060A");
       const logoIcon = manifest.icons.find((i) => i.src === "/sparrowx-logo.png");
-      expect(logoIcon?.sizes).toBe("256x256");
+      expect(logoIcon?.sizes).toBe("512x512");
     }
 
     const infraDash = fs.readFileSync(

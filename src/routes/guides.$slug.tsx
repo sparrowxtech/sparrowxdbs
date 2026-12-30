@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, Copy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, Clock, Copy } from "lucide-react";
 import {
   ENGINEERING_GUIDES,
   getGuideBySlug,
@@ -11,6 +11,7 @@ import { buildMasterHref } from "@/services/platform/lib/routing";
 import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
 import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
+import { SparrowxCoinIcon } from "@/services/billing/components/SparrowxCoinVisuals";
 
 export const Route = createFileRoute("/guides/$slug")({
   head: ({ params }) => {
@@ -20,10 +21,10 @@ export const Route = createFileRoute("/guides/$slug")({
       : "https://sparrowx.net/guides";
     const title = guide
       ? `${guide.title} — SparrowX Guides`
-      : "Guide Not Found — SparrowX Engineering Guides";
+      : "Guide Not Found — SparrowX Guides";
     const description = guide
       ? guide.description
-      : "Browse all practical engineering guides from SparrowX Technologies.";
+      : "Browse all practical SparrowX client playbooks and technical guides.";
     const ogImage = "https://sparrowx.net/logos/sparrowx-main.jpg";
 
     return {
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/guides/$slug")({
           name: "keywords",
           content: guide
             ? guide.keywords.join(", ")
-            : "sparrowx guides, engineering tutorials",
+            : "sparrowx guides, client playbooks, tutorials",
         },
         {
           name: "robots",
@@ -150,18 +151,18 @@ function CopyableCodeBlock({ code }: { code: GuideCodeBlock }) {
   };
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#05060A] overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-white/10 bg-white/[0.02]">
+    <div className="rounded-xl border border-white/[0.12] bg-[#080808] overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.08] bg-[#0A0A0A]">
         <span className="font-mono text-[11px] text-zinc-400 truncate">{code.label}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-400 hover:text-white shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-1 text-[10px] font-mono text-zinc-300 hover:text-white shrink-0 cursor-pointer transition-colors"
         >
           {copied ? (
-            <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+            <Check className="size-3 text-emerald-400" aria-hidden="true" />
           ) : (
-            <Copy className="size-3.5" aria-hidden="true" />
+            <Copy className="size-3" aria-hidden="true" />
           )}
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
@@ -183,17 +184,17 @@ function GuideDetailPage() {
     return (
       <div
         data-dash-theme={resolvedTheme}
-        className="spx-dash-root min-h-dvh overflow-x-clip bg-[#05060A] text-[#F4F6FA] flex flex-col font-sans antialiased"
+        className="spx-dash-root min-h-dvh overflow-x-clip bg-black text-[#F4F6FA] flex flex-col font-sans antialiased"
       >
-        <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#05060A]/90 backdrop-blur-md">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/90 backdrop-blur-md">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
             <a href={masterHomeHref} className="flex items-center gap-2.5 shrink-0">
               <img
                 src="/sparrowx-logo.png"
                 alt="SparrowX Technologies Logo"
-                width={28}
-                height={28}
-                className="size-7 object-contain shrink-0"
+                width={26}
+                height={26}
+                className="size-[26px] object-contain shrink-0"
               />
               <span className="font-display font-bold text-[13px] tracking-[0.14em] text-white uppercase">
                 SPARROWX
@@ -201,25 +202,27 @@ function GuideDetailPage() {
             </a>
             <a
               href={buildMasterHref("/guides")}
-              className="px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200"
+              className="px-3.5 py-1.5 rounded-md border border-white/[0.12] bg-[#0A0A0A] hover:border-white/[0.25] text-xs font-medium text-zinc-200"
             >
               All Guides
             </a>
           </div>
         </header>
 
-        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-16 space-y-8">
-          <div className="space-y-3">
-            <p className="font-mono text-xs uppercase tracking-wider text-zinc-400">
+        <main className="flex-1 max-w-[1280px] w-full mx-auto border-x border-white/[0.08] px-5 sm:px-10 py-16 space-y-8">
+          <div className="space-y-3 max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-wider text-[#93B4FF]">
               Guide Not Found
             </p>
-            <h1 className="text-3xl font-bold text-white">We could not find that guide.</h1>
+            <h1 className="font-display text-3xl font-bold text-white">
+              We could not find that guide.
+            </h1>
             <p className="text-sm text-zinc-400">
-              The article URL may have moved or been mistyped. Explore our active engineering guides below.
+              The article URL may have moved or been mistyped. Explore our active SparrowX guides below.
             </p>
             <a
               href={buildMasterHref("/guides")}
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200"
+              className="inline-flex items-center gap-2 rounded-md bg-[#F4F4F5] hover:bg-white px-4 py-2 text-xs font-semibold text-[#06070A] transition-colors"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               Back to all guides
@@ -231,9 +234,9 @@ function GuideDetailPage() {
               <a
                 key={item.slug}
                 href={`/guides/${item.slug}`}
-                className="rounded-xl border border-white/10 bg-[#0A0D14] hover:border-white/25 p-5 space-y-2 transition-colors"
+                className="rounded-xl border border-white/[0.1] bg-[#080808] hover:border-white/[0.24] p-5 space-y-2 transition-colors"
               >
-                <div className="text-[11px] font-mono text-[#FFA14A]">{item.category}</div>
+                <div className="text-[11px] font-mono text-[#93B4FF]">{item.category}</div>
                 <div className="text-sm font-semibold text-white">{item.title}</div>
               </a>
             ))}
@@ -246,47 +249,64 @@ function GuideDetailPage() {
   }
 
   const related = getRelatedGuides(guide);
+  const isPlatform = guide.category === "SparrowX Platform";
 
   return (
     <div
       data-dash-theme={resolvedTheme}
-      className="spx-dash-root min-h-dvh overflow-x-clip bg-[#05060A] text-[#F4F6FA] flex flex-col font-sans antialiased"
+      className="spx-dash-root min-h-dvh overflow-x-clip bg-black text-[#F4F6FA] flex flex-col font-sans antialiased"
     >
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#05060A]/90 backdrop-blur-md pt-safe">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <a href={masterHomeHref} className="flex items-center gap-2.5 shrink-0">
-            <img
-              src="/sparrowx-logo.png"
-              alt="SparrowX Technologies Logo"
-              width={28}
-              height={28}
-              className="size-7 object-contain shrink-0"
-            />
-            <span className="font-display font-bold text-[13px] tracking-[0.14em] text-white uppercase">
-              SPARROWX
-            </span>
-          </a>
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/90 backdrop-blur-md pt-safe">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-7 min-w-0">
+            <a href={masterHomeHref} className="flex items-center gap-2.5 shrink-0">
+              <img
+                src="/sparrowx-logo.png"
+                alt="SparrowX Technologies Logo"
+                width={26}
+                height={26}
+                className="size-[26px] object-contain shrink-0"
+              />
+              <span className="font-display font-bold text-[13px] tracking-[0.14em] text-white uppercase">
+                SPARROWX
+              </span>
+            </a>
 
-          <nav aria-label="Article navigation" className="hidden sm:flex items-center gap-5 text-xs font-medium text-zinc-400">
-            <a href={masterHomeHref} className="hover:text-white transition-colors">
-              Home
-            </a>
-            <a href={buildMasterHref("/guides")} className="text-white">
-              Guides
-            </a>
-            <a href={buildMasterHref("/docs")} className="hover:text-white transition-colors">
-              Docs
-            </a>
-            <a href={buildMasterHref("/contact")} className="hover:text-white transition-colors">
-              Contact
-            </a>
-          </nav>
+            <nav
+              aria-label="Article navigation"
+              className="hidden md:flex items-center gap-6 text-[13px] font-medium text-zinc-400"
+            >
+              <a href={masterHomeHref} className="hover:text-white transition-colors">
+                Home
+              </a>
+              <a
+                href={buildMasterHref("/guides")}
+                aria-current="page"
+                className="text-white border-b border-[#5B87FF] py-4 -my-4"
+              >
+                Guides
+              </a>
+              <a href={buildMasterHref("/free-hosting")} className="hover:text-white transition-colors">
+                Free Hosting
+              </a>
+              <a href={buildMasterHref("/billing")} className="inline-flex items-center gap-1.5 hover:text-white transition-colors">
+                <SparrowxCoinIcon className="size-3.5" size={14} />
+                <span>Coins</span>
+              </a>
+              <a href={buildMasterHref("/docs")} className="hover:text-white transition-colors">
+                Docs
+              </a>
+              <a href={buildMasterHref("/contact")} className="hover:text-white transition-colors">
+                Contact
+              </a>
+            </nav>
+          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <DashboardThemeToggle compact />
             <a
               href={buildMasterHref("/guides")}
-              className="px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-md border border-white/[0.12] bg-[#0A0A0A] hover:border-white/[0.25] text-xs font-medium text-zinc-200 hover:text-white transition-colors whitespace-nowrap"
             >
               All Guides
             </a>
@@ -294,11 +314,11 @@ function GuideDetailPage() {
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-10 items-start">
+      <div className="flex-1 max-w-[1280px] w-full mx-auto border-x border-white/[0.08] px-5 sm:px-10 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-[248px_1fr] gap-10 items-start">
         {/* Sticky Table of Contents */}
-        <aside className="hidden lg:block sticky top-24 space-y-5">
-          <div className="rounded-xl border border-white/10 bg-[#0A0D14] p-4 space-y-2.5">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 px-2">
+        <aside className="hidden lg:block sticky top-20 space-y-4">
+          <div className="rounded-xl border border-white/[0.1] bg-[#050505] p-4 space-y-2.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500 px-2">
               On This Page
             </p>
             <nav aria-label="Table of contents" className="space-y-1">
@@ -306,7 +326,7 @@ function GuideDetailPage() {
                 <a
                   key={sec.id}
                   href={`#${sec.id}`}
-                  className="block px-2 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/5 transition-colors leading-snug"
+                  className="block px-2 py-1.5 rounded-md text-xs text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors leading-snug"
                 >
                   {sec.heading}
                 </a>
@@ -314,7 +334,7 @@ function GuideDetailPage() {
               {guide.faqs.length > 0 && (
                 <a
                   href="#faq"
-                  className="block px-2 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/5 transition-colors leading-snug"
+                  className="block px-2 py-1.5 rounded-md text-xs text-zinc-400 hover:text-white hover:bg-white/[0.04] transition-colors leading-snug"
                 >
                   Frequently Asked Questions
                 </a>
@@ -324,11 +344,40 @@ function GuideDetailPage() {
 
           <a
             href={buildMasterHref("/guides")}
-            className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0A0D14] hover:border-white/25 px-4 py-3 text-xs font-medium text-zinc-300 hover:text-white transition-colors"
+            className="flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#050505] hover:border-white/[0.24] px-4 py-3 text-xs font-medium text-zinc-300 hover:text-white transition-colors"
           >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            <ArrowLeft className="size-3.5 text-[#5B87FF]" aria-hidden="true" />
             <span>Back to all guides</span>
           </a>
+
+          <div className="rounded-xl border border-white/[0.1] bg-[#050505] p-4 space-y-2.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#93B4FF]">
+              Quick Actions
+            </p>
+            <div className="flex flex-col gap-1.5 text-xs">
+              <a
+                href={buildMasterHref("/login")}
+                className="flex items-center justify-between py-1 text-zinc-300 hover:text-white transition-colors"
+              >
+                <span>Sign In to SparrowX</span>
+                <ArrowUpRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+              </a>
+              <a
+                href={buildMasterHref("/billing")}
+                className="flex items-center justify-between py-1 text-zinc-300 hover:text-white transition-colors"
+              >
+                <span>Coins Wallet &amp; Billing</span>
+                <ArrowUpRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+              </a>
+              <a
+                href={buildMasterHref("/free-hosting")}
+                className="flex items-center justify-between py-1 text-zinc-300 hover:text-white transition-colors"
+              >
+                <span>Free Game Hosting</span>
+                <ArrowUpRight className="size-3.5 text-zinc-500" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
         </aside>
 
         {/* Main Article */}
@@ -348,10 +397,10 @@ function GuideDetailPage() {
 
           {/* Header */}
           <header className="space-y-4 border-b border-white/[0.08] pb-8">
-            <p className="font-mono text-xs uppercase tracking-wider text-[#FFA14A]">
+            <p className={`font-mono text-xs uppercase tracking-[0.14em] ${isPlatform ? "text-emerald-400" : "text-[#93B4FF]"}`}>
               {guide.category}
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white leading-tight">
               {guide.title}
             </h1>
             <p className="text-base text-zinc-300 leading-relaxed">{guide.description}</p>
@@ -367,11 +416,11 @@ function GuideDetailPage() {
           </header>
 
           {/* Key Takeaways */}
-          <section className="rounded-2xl border border-[#FFA14A]/25 bg-[#0A0D14] p-6 space-y-3">
-            <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-[#FFA14A]">
+          <section className="rounded-xl border border-[#5B87FF]/30 bg-[#080808] p-6 space-y-3">
+            <h2 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#93B4FF]">
               Key Takeaways
             </h2>
-            <ul className="space-y-2 text-sm text-zinc-200">
+            <ul className="space-y-2.5 text-sm text-zinc-200">
               {guide.takeaways.map((point, idx) => (
                 <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
                   <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-1" aria-hidden="true" />
@@ -385,7 +434,7 @@ function GuideDetailPage() {
           <div className="space-y-10">
             {guide.sections.map((sec) => (
               <section key={sec.id} id={sec.id} className="scroll-mt-24 space-y-4">
-                <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
                   {sec.heading}
                 </h2>
                 {sec.paragraphs.map((p, idx) => (
@@ -408,14 +457,14 @@ function GuideDetailPage() {
           {/* FAQ Section */}
           {guide.faqs.length > 0 && (
             <section id="faq" className="scroll-mt-24 pt-8 border-t border-white/[0.08] space-y-5">
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
                 Frequently Asked Questions
               </h2>
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {guide.faqs.map((faq, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-white/10 bg-[#0A0D14] p-5 space-y-2"
+                    className="rounded-xl border border-white/[0.1] bg-[#080808] p-5 space-y-2"
                   >
                     <h3 className="text-sm sm:text-base font-semibold text-white">{faq.question}</h3>
                     <p className="text-sm text-zinc-300 leading-relaxed">{faq.answer}</p>
@@ -425,28 +474,27 @@ function GuideDetailPage() {
             </section>
           )}
 
-          {/* Author & Editorial Card */}
-          <section className="rounded-2xl border border-white/10 bg-[#0A0D14] p-6 space-y-2">
+          {/* Author & Support Card */}
+          <section className="rounded-xl border border-white/[0.1] bg-[#050505] p-6 space-y-2.5">
             <div className="flex items-center gap-3">
               <img
                 src="/sparrowx-logo.png"
-                alt="SparrowX Engineering"
-                width={32}
-                height={32}
-                className="size-8 object-contain shrink-0"
+                alt="SparrowX"
+                width={30}
+                height={30}
+                className="size-[30px] object-contain shrink-0"
               />
               <div>
                 <h2 className="text-sm font-bold text-white">{guide.author}</h2>
                 <p className="text-xs text-zinc-400">
-                  Cloud infrastructure, managed PostgreSQL, Linux networking &amp; security team
+                  SparrowX Client Playbooks, Cloud Compute &amp; Support Team
                 </p>
               </div>
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed pt-1">
-              Every guide is reviewed against production configurations before publication. Have a
-              question about applying this tutorial to your stack?{" "}
-              <a href={buildMasterHref("/contact")} className="text-[#FFA14A] hover:underline">
-                Reach out to our team
+              Need direct help applying this guide to your account or active servers?{" "}
+              <a href={buildMasterHref("/contact")} className="text-[#93B4FF] hover:text-white underline underline-offset-2">
+                Reach out to SparrowX Support
               </a>
               .
             </p>
@@ -455,23 +503,29 @@ function GuideDetailPage() {
           {/* Related Guides */}
           {related.length > 0 && (
             <section className="pt-8 border-t border-white/[0.08] space-y-5">
-              <h2 className="text-lg font-bold text-white">Related Engineering Guides</h2>
+              <h2 className="font-display text-lg font-bold text-white">Related Guides</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {related.map((rel) => (
                   <a
                     key={rel.slug}
                     href={`/guides/${rel.slug}`}
-                    className="group rounded-xl border border-white/10 bg-[#0A0D14] hover:border-white/25 p-4 flex flex-col justify-between gap-3 transition-colors"
+                    className="group rounded-xl border border-white/[0.1] bg-[#080808] hover:border-white/[0.24] p-4 flex flex-col justify-between gap-3 transition-colors"
                   >
                     <div className="space-y-1.5">
-                      <span className="text-[11px] font-mono text-[#FFA14A]">{rel.category}</span>
-                      <h3 className="text-sm font-semibold text-white leading-snug group-hover:text-[#FFA14A] transition-colors">
+                      <span
+                        className={`text-[11px] font-mono ${
+                          rel.category === "SparrowX Platform" ? "text-emerald-400" : "text-[#93B4FF]"
+                        }`}
+                      >
+                        {rel.category}
+                      </span>
+                      <h3 className="text-sm font-semibold text-white leading-snug group-hover:text-[#93B4FF] transition-colors">
                         {rel.title}
                       </h3>
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs text-zinc-400 group-hover:text-white">
                       Read
-                      <ArrowRight className="size-3" aria-hidden="true" />
+                      <ArrowRight className="size-3 text-[#5B87FF]" aria-hidden="true" />
                     </span>
                   </a>
                 ))}

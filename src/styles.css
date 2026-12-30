@@ -2827,10 +2827,10 @@ dialog.spx-native-dialog.spx-drawer-dialog {
   color: #cbd5e1;
 }
 
-/* Keep official white/silver SparrowX logo marks sharp on light surfaces */
+/* Keep the official transparent cobalt dot-matrix SparrowX logo true to its brand palette on light surfaces */
 .spx-dash-root[data-dash-theme="light"] img[src*="sparrowx-logo"],
 .spx-dash-root[data-dash-theme="light"] img[src*="sparrowx-silver"] {
-  filter: invert(0.92) contrast(1.15);
+  filter: none;
 }
 
 /* ==========================================================================

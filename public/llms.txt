@@ -35,7 +35,6 @@
 
 - Discord Support Desk: https://discord.gg/JutnArETVD
 - WhatsApp Support (India): https://wa.me/919025056678
-- Instagram: https://www.instagram.com/sparrowxsec/
 - General Support: support@sparrowx.net
 - Engineering & Founder: founder@sparrowx.net
 - Security Disclosures: security@sparrowx.net

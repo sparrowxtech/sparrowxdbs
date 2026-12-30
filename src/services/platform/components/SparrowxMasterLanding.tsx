@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { ContactSection } from "@/services/platform/components/landing/ContactSection";
-import { MASTER_FAQ_ITEMS, SPARROWX_INSTAGRAM_URL } from "@/services/platform/lib/seo-profiles";
+import { MASTER_FAQ_ITEMS } from "@/services/platform/lib/seo-profiles";
 import { SparrowxAmbientBackdrop } from "@/services/platform/components/landing/SparrowxAmbientBackdrop";
 import { SoftwareStackMarquee } from "@/services/platform/components/landing/SoftwareStackMarquee";
 import {
@@ -2456,14 +2456,6 @@ export function SparrowxMasterLanding({
                     className="text-zinc-300 hover:text-white underline underline-offset-4 decoration-white/20 transition-colors"
                   >
                     WhatsApp
-                  </a>
-                  <a
-                    href={SPARROWX_INSTAGRAM_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-zinc-300 hover:text-white underline underline-offset-4 decoration-white/20 transition-colors"
-                  >
-                    Instagram
                   </a>
                   <a
                     href="#contact"

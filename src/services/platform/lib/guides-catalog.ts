@@ -1,4 +1,5 @@
 export type GuideCategory =
+  | "SparrowX Platform"
   | "Databases"
   | "Security & Networking"
   | "Cloud Infrastructure"
@@ -41,6 +42,7 @@ export interface EngineeringGuide {
 }
 
 export const GUIDE_CATEGORIES: readonly GuideCategory[] = [
+  "SparrowX Platform",
   "Databases",
   "Security & Networking",
   "Cloud Infrastructure",
@@ -49,6 +51,316 @@ export const GUIDE_CATEGORIES: readonly GuideCategory[] = [
 ] as const;
 
 export const ENGINEERING_GUIDES: readonly EngineeringGuide[] = [
+  {
+    slug: "getting-started-sparrowx-account-login-workflow",
+    title: "Getting Started with SparrowX: Account Login, Client UID & Unified Workflow",
+    category: "SparrowX Platform",
+    description:
+      "Learn how to create your SparrowX account, sign in once across every active service, locate your unique 5-digit Client UID, and navigate your unified billing and server dashboards.",
+    publishedAt: "2026-12-26",
+    updatedAt: "2026-12-30",
+    readTimeMinutes: 6,
+    author: "SparrowX Client Success",
+    keywords: [
+      "sparrowx login guide",
+      "sparrowx client workflow",
+      "sparrowx client uid",
+      "unified cloud dashboard",
+      "sparrowx account setup",
+      "how to use sparrowx",
+    ],
+    takeaways: [
+      "One SparrowX account works seamlessly across Cloud Infra, Game Hosting, Free Hosting, Drop Vault, and Client Billing.",
+      "Sign in securely with Google, GitHub, or email and password at sparrowx.net/login — no separate passwords per product.",
+      "Every client receives a permanent 5-digit Client UID that makes support tickets, wallet credits, and billing lookups instant.",
+      "Keep your email verified and account active so renewals, invoice alerts, and server notifications reach you on time.",
+    ],
+    sections: [
+      {
+        id: "create-account-and-login",
+        heading: "1. Creating Your Account & Signing In Once",
+        paragraphs: [
+          "Every SparrowX service starts with a single unified account. Visit sparrowx.net/login (or click Sign In in the top navigation bar on any SparrowX page) and choose your preferred sign-in method: Continue with Google, Continue with GitHub, or standard Email and Password registration.",
+          "Signing in with Google or GitHub is the fastest option because your verified email address is confirmed automatically in one click. If you register with an email address and password, check your inbox for a quick verification email so your account is fully verified before claiming free hosting or placing orders.",
+          "Once authenticated, your session follows you smoothly across sparrowx.net, infra.sparrowx.net, and file.sparrowx.net. You never have to juggle separate logins for your cloud servers, game dashboard, file vault, and billing hub.",
+        ],
+        bullets: [
+          "Google OAuth: Instant sign-in using your verified Google account with zero password management.",
+          "GitHub Sign-In: Ideal for developers who already manage projects and repositories on GitHub.",
+          "Email & Password: Full standalone login with verification links and instant password reset support.",
+        ],
+      },
+      {
+        id: "client-uid-and-dashboard",
+        heading: "2. Understanding Your 5-Digit Client UID & Dashboards",
+        paragraphs: [
+          "As soon as you sign in for the first time, SparrowX assigns your account a unique 5-digit Client UID (for example, #48219). This identifier stays tied to your profile inside your Billing Hub and Game Dashboard.",
+          "Whenever you contact support on Discord, WhatsApp, or through a support ticket, sharing your 5-digit Client UID lets our team locate your active services, invoices, and SparrowX Coins balance immediately without back-and-forth verification delays.",
+          "From your top navigation bar, you can jump directly into your active workspaces: /billing for invoices, Coins wallet, active services, and support tickets; /game/dashboard for paid and free game servers; infra.sparrowx.net/infra/dashboard for Mumbai Cloud VPS and Dedicated VDS controls; and file.sparrowx.net for your encrypted Drop Vault.",
+        ],
+      },
+      {
+        id: "end-to-end-client-workflow",
+        heading: "3. Typical Client Workflow From Day One",
+        paragraphs: [
+          "Most users follow a simple four-step journey on SparrowX. First, sign in once at sparrowx.net/login and confirm your Client UID and email inside /billing. Second, explore our free services — you can send encrypted file drops right away or claim a free Batch #1 game server without spending a rupee.",
+          "Third, when you are ready for dedicated compute, larger game servers, or expanded Drop storage, top up your SparrowX Coins wallet (1 Coin = ₹1 INR) or pay directly at checkout. Orders activate automatically and appear immediately inside your Client Area.",
+          "Fourth, manage day-to-day operations from your dashboard: toggle auto-renewal, start or reboot servers, view live resource usage, download invoices, or open a support ticket whenever you want human engineering assistance.",
+        ],
+        bullets: [
+          "Step 1: Sign in at sparrowx.net/login with Google, GitHub, or Email.",
+          "Step 2: Try Free Game Hosting (/free-hosting) or Free Drop Vault (file.sparrowx.net).",
+          "Step 3: Top up SparrowX Coins (/billing) or check out directly for Cloud Infra, Game, or Drop plans.",
+          "Step 4: Monitor usage, renew on time, and reach 24/7 support on Discord or WhatsApp if needed.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Do I need different accounts for Cloud Infra, Game Hosting, and Drop Vault?",
+        answer:
+          "No. One SparrowX account signs you into every active service automatically, sharing the same 5-digit Client UID, SparrowX Coins balance, and unified billing history.",
+      },
+      {
+        question: "What if I want to switch between light and dark mode across SparrowX pages?",
+        answer:
+          "Click the theme toggle button in the top-right header bar on any page. Your preference is saved locally so dashboards, guides, and billing views stay comfortable day and night.",
+      },
+    ],
+    relatedSlugs: [
+      "sparrowx-coins-wallet-topup-promo-guide",
+      "sparrowx-free-services-game-hosting-drop-vault",
+      "how-to-choose-use-sparrowx-cloud-game-drop",
+    ],
+  },
+  {
+    slug: "sparrowx-coins-wallet-topup-promo-guide",
+    title: "How SparrowX Coins Work: Getting Coins, Wallet Top-Ups & Auto-Renewal",
+    category: "SparrowX Platform",
+    description:
+      "Everything you need to know about SparrowX Coins (1 Coin = ₹1 INR): how to add Coins to your wallet, redeem official promo codes, pay for servers, and keep renewals effortless.",
+    publishedAt: "2026-12-26",
+    updatedAt: "2026-12-30",
+    readTimeMinutes: 6,
+    author: "SparrowX Billing & Operations",
+    keywords: [
+      "sparrowx coins",
+      "how to get sparrowx coins",
+      "sparrowx wallet topup",
+      "sparrowx promo code",
+      "sparrowx billing guide",
+      "auto renewal coins",
+    ],
+    takeaways: [
+      "SparrowX Coins maintain a simple, transparent 1:1 value: 1 SparrowX Coin always equals ₹1 INR.",
+      "Add Coins anytime via instant UPI or supported checkout methods inside your Billing Hub or Game Dashboard.",
+      "Redeem official SparrowX promo codes directly in your dashboard for bonus Coins during community events and launches.",
+      "Coins in your wallet never expire and can settle invoices, deploy game servers, launch Cloud VPS, or upgrade Drop Vaults.",
+    ],
+    sections: [
+      {
+        id: "what-are-sparrowx-coins",
+        heading: "1. What Are SparrowX Coins & Why Use Them?",
+        paragraphs: [
+          "SparrowX Coins are your unified prepaid balance across the entire SparrowX ecosystem. Instead of typing payment details repeatedly every time you renew a server, spin up a test environment, or upgrade storage, you keep a transparent 1:1 balance where 1 Coin equals ₹1 INR.",
+          "Your live Coins balance appears in the top header pill whenever you are signed in, and every top-up, promo bonus, purchase, or renewal is recorded clearly in your transaction history inside /billing and /game/dashboard.",
+          "Because Coins work across Cloud Infra, Game Hosting, Drop Vault upgrades, and monthly invoices, a single top-up keeps all of your active projects running smoothly without failed card charges or manual payment reminders.",
+        ],
+      },
+      {
+        id: "how-to-get-coins",
+        heading: "2. Three Ways to Get SparrowX Coins",
+        paragraphs: [
+          "Getting Coins into your account takes under a minute and works from both desktop and mobile devices. Sign in first so your balance credits directly to your Client UID.",
+          "First, you can purchase Coins directly through Wallet Top-Up inside /billing or by clicking the Coins pill in the header. Choose a preset pack or enter a custom INR amount, complete checkout via UPI or card, and your Coins appear immediately once confirmed.",
+          "Second, watch our official Discord community and launch announcements for verified Promo Codes. Enter a valid code inside the Redeem Promo section of your dashboard to claim instant bonus Coins — each promo code has clear usage limits and credits your wallet automatically.",
+          "Third, community events, giveaways, and customer loyalty credits issued by the SparrowX team are deposited straight to your 5-digit Client UID with a transparent ledger entry so you always know where every Coin came from.",
+        ],
+        bullets: [
+          "Instant Wallet Top-Up: Pay in INR via UPI or supported checkout methods at 1 Coin = ₹1 with zero hidden markup.",
+          "Official Promo Codes: Redeem event, launch, and community drop codes directly inside your dashboard.",
+          "Community Rewards & Support Credits: Credited directly to your 5-digit Client UID with full ledger receipts.",
+        ],
+      },
+      {
+        id: "spending-and-auto-renewal",
+        heading: "3. Spending Coins, Paying Invoices & Auto-Renewal",
+        paragraphs: [
+          "Whenever you launch a Game Server, configure a Mumbai Cloud VPS/VDS, or upgrade your Drop File Vault, you can select SparrowX Coins at checkout for one-click instant activation. If you already have an unpaid or upcoming renewal invoice in /billing, click Pay with Coins to mark it settled immediately.",
+          "For worry-free uptime, toggle Auto-Renew ON for your important services inside /billing and maintain enough Coins in your wallet before the due date. When a renewal cycle arrives, your service extends automatically so your players, apps, and stored files never experience unexpected downtime.",
+          "If your Coins balance ever falls short for an order, simply top up the difference and complete your checkout right away. Need billing help or a refund review? Open a ticket in /billing or message our support team with your order ID and 5-digit Client UID.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Do SparrowX Coins expire if I do not spend them right away?",
+        answer:
+          "No. Purchased SparrowX Coins remain safely in your unified wallet until you choose to spend them on new services, upgrades, or renewals.",
+      },
+      {
+        question: "Where do I enter a SparrowX promo code?",
+        answer:
+          "Sign in to your account, open your Game Dashboard or Billing Hub, locate the Promo Code input box, enter the exact code, and click Redeem. Eligible Coins are added to your wallet immediately.",
+      },
+    ],
+    relatedSlugs: [
+      "getting-started-sparrowx-account-login-workflow",
+      "sparrowx-free-services-game-hosting-drop-vault",
+      "how-to-choose-use-sparrowx-cloud-game-drop",
+    ],
+  },
+  {
+    slug: "sparrowx-free-services-game-hosting-drop-vault",
+    title: "Using SparrowX Free Services: Free Game Hosting & 10 GB Drop Vault",
+    category: "SparrowX Platform",
+    description:
+      "Discover every free service included with SparrowX: Batch #1 Free India Game Hosting, zero-login encrypted file transfers, and your 10 GB Free Drop Vault — plus how renewals and upgrades work.",
+    publishedAt: "2026-12-26",
+    updatedAt: "2026-12-30",
+    readTimeMinutes: 6,
+    author: "SparrowX Product Team",
+    keywords: [
+      "sparrowx free hosting",
+      "free game server india",
+      "sparrowx drop free vault",
+      "free encrypted file transfer",
+      "free minecraft hosting india",
+      "batch 1 free servers",
+    ],
+    takeaways: [
+      "Claim a Batch #1 Free Game Server in India at sparrowx.net/free-hosting for open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC.",
+      "Use SparrowX Drop at file.sparrowx.net for zero-login expiring encrypted file shares or sign in for a 10 GB Free Private Vault.",
+      "Free Game Hosting stays free through simple periodic renewals from your dashboard — no credit card required.",
+      "Upgrade smoothly to paid Game Plans or Drop Vault 10–60 only when your community or file storage outgrows the free tier.",
+    ],
+    sections: [
+      {
+        id: "free-game-hosting-batch-1",
+        heading: "1. Free Game Hosting (Batch #1) — How to Claim & Keep Active",
+        paragraphs: [
+          "SparrowX Free Hosting lets students, friends, and growing gaming communities launch real low-latency India game servers without paying upfront. Visit sparrowx.net/free-hosting, sign in with your SparrowX account, choose one of the supported Batch #1 games (including open.mp, SA-MP, Terraria, Counter-Strike 1.6, Minecraft Bedrock, and PaperMC), pick a server name, and deploy in seconds.",
+          "To keep free capacity fair and fast for active players rather than abandoned servers, free servers use a lightweight free renewal timer. Before your renewal window expires, open /free-hosting or your Game Dashboard and click Renew Free — it costs ₹0 and extends your server cleanly while keeping all your worlds, scripts, and configs intact.",
+          "If your player count grows and you want higher memory, priority CPU, more game titles, or automatic hands-free monthly renewals, you can upgrade into our paid Game Hosting catalog anytime without losing momentum.",
+        ],
+        bullets: [
+          "Zero credit card or upfront deposit required to claim your free slot.",
+          "Low-latency India hosting so domestic players enjoy smooth ping.",
+          "Simple one-click free renewal keeps active communities online indefinitely.",
+        ],
+      },
+      {
+        id: "free-drop-encrypted-transfers",
+        heading: "2. SparrowX Drop: Zero-Login Quick Drops & 10 GB Free Vault",
+        paragraphs: [
+          "Need to send a confidential archive, video clip, config backup, or project build without cluttering messaging apps? Open file.sparrowx.net to use SparrowX Drop completely free.",
+          "For fast one-off transfers, use Quick Ephemeral Drop without even signing in: select your file, choose an expiry window (such as 15 minutes, 1 hour, or burn-after-download), and share the generated link. Your file is encrypted directly inside your browser before it leaves your device so only people with your secret link can unlock it.",
+          "When you sign in with your free SparrowX account on file.sparrowx.net, you automatically unlock a 10 GB Free Private Vault with up to 100 MB per file, link management, resumable chunked uploads, and instant deletion controls whenever you want a file gone permanently.",
+        ],
+      },
+      {
+        id: "when-to-stay-free-vs-upgrade",
+        heading: "3. Staying Free vs. Upgrading Only When You Need More",
+        paragraphs: [
+          "We design our free tiers to be genuinely useful on their own — never crippled demos that force an immediate credit card. Many small friend groups run weekend game nights on Free Hosting and share encrypted builds through Free Drop indefinitely.",
+          "When you start uploading multi-gigabyte game modpacks, 4K media assets, or server backups (up to 60 GB per file and 2 TB total vault capacity), upgrading to Drop Vault 10 through Vault 60 takes one click with SparrowX Coins or direct checkout.",
+          "Likewise, when your community needs heavier modpacks, 24/7 uninterrupted uptime without manual free renewals, or dedicated root-access Linux compute, our paid Game Hosting and Mumbai Cloud Infra plans scale right alongside your project.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Why do Free Game Servers require periodic free renewals?",
+        answer:
+          "Free renewals ensure unused or abandoned servers return capacity to the community pool so active players always get fast, responsive performance at ₹0 cost.",
+      },
+      {
+        question: "Can I use SparrowX Drop without creating an account?",
+        answer:
+          "Yes. Ephemeral encrypted quick drops work right away with zero login. Signing in with your free SparrowX account unlocks your 10 GB Free Private Vault and upload resume features.",
+      },
+    ],
+    relatedSlugs: [
+      "getting-started-sparrowx-account-login-workflow",
+      "sparrowx-coins-wallet-topup-promo-guide",
+      "how-to-choose-use-sparrowx-cloud-game-drop",
+    ],
+  },
+  {
+    slug: "how-to-choose-use-sparrowx-cloud-game-drop",
+    title: "How to Use SparrowX Services: Cloud Infra, Game Hosting & Drop Vault",
+    category: "SparrowX Platform",
+    description:
+      "A clear, practical walkthrough of every active SparrowX service — when to choose Cloud VPS/VDS, Game Hosting, or Drop Vault, and how to launch, manage, and get fast support.",
+    publishedAt: "2026-12-26",
+    updatedAt: "2026-12-30",
+    readTimeMinutes: 7,
+    author: "SparrowX Engineering",
+    keywords: [
+      "sparrowx services guide",
+      "how to use sparrowx infra",
+      "sparrowx game hosting guide",
+      "sparrowx drop vault guide",
+      "mumbai cloud vps india",
+      "sparrowx client area",
+    ],
+    takeaways: [
+      "Choose Cloud Infra (infra.sparrowx.net) for full-root Mumbai Linux VPS or 1:1 pinned-core Dedicated VDS hosting.",
+      "Choose Game Hosting (sparrowx.net/game) for ready-to-play servers with 321+ presets, instant panel access, and built-in auto-diagnostics.",
+      "Choose Drop Vault (file.sparrowx.net) for browser-encrypted file sharing, resumable large transfers, and private storage up to 2 TB.",
+      "Every active service connects to your unified /billing hub for invoices, auto-renewal, Coins, and direct support tickets.",
+    ],
+    sections: [
+      {
+        id: "using-cloud-infra",
+        heading: "1. Launching & Managing Cloud Infra (Mumbai VPS & Dedicated VDS)",
+        paragraphs: [
+          "Visit infra.sparrowx.net when you need full root access for web apps, APIs, databases, bots, or custom game networks hosted in Mumbai, India (IN · BOM). Compare Core VPS plans (ideal for bursty apps, staging, and microservices) against Dedicated VDS plans (1:1 pinned physical cores and included dedicated IPv4 for sustained heavy workloads).",
+          "Click Deploy on any plan to open the interactive configurator at infra.sparrowx.net/infra/configure. Pick your billing cycle, choose your Linux OS image, optionally add your SSH public key or dedicated IPv4 add-on, and complete checkout using SparrowX Coins or instant INR checkout.",
+          "After checkout, open infra.sparrowx.net/infra/dashboard to view your server IP, credentials, live CPU/memory/network graphs, power controls (Start, Reboot, Stop), one-click diagnostics, and backup tools — all inside one clean dashboard.",
+        ],
+      },
+      {
+        id: "using-game-hosting",
+        heading: "2. Deploying & Controlling Game Servers in Minutes",
+        paragraphs: [
+          "Visit sparrowx.net/game when you want a pre-configured game server without managing a Linux operating system yourself. Browse supported titles across Minecraft, FiveM, SA-MP / open.mp, Palworld, Terraria, Rust, and Discord bots — or start with our free tier at sparrowx.net/free-hosting.",
+          "Select a plan, name your server, and deploy using your SparrowX Coins balance. Inside sparrowx.net/game/dashboard, you can launch the live Game Control Panel in one click (no second password needed), monitor server status, switch startup presets, and trigger one-click Auto-Fix diagnostics if a plugin, port, or configuration issue ever prevents your server from starting.",
+        ],
+      },
+      {
+        id: "using-drop-and-billing",
+        heading: "3. Encrypting Files with Drop Vault & Getting Fast Human Support",
+        paragraphs: [
+          "Visit file.sparrowx.net whenever you need fast, private file sharing or cloud transfer storage. Drop encrypts files locally in your browser, supports resumable parallel uploads for huge multi-gigabyte archives, and lets you set download limits or automatic burn timers.",
+          "Across all services, /billing is your single home for active subscriptions, downloadable invoices, Coins top-ups, and support tickets. Whenever you need personalized help choosing a plan or troubleshooting a deployment, reach our team directly through /contact, Discord, or WhatsApp Support with your 5-digit Client UID.",
+        ],
+        bullets: [
+          "Cloud Infra (infra.sparrowx.net): Full-root Mumbai VPS & Dedicated VDS with instant OS reinstalls and live telemetry.",
+          "Game Hosting (sparrowx.net/game): Instant 1-click game servers, free Batch #1 hosting, and automated startup diagnostics.",
+          "Drop Vault (file.sparrowx.net): Browser-encrypted file drops, resumable chunked uploads, and up to 2 TB private storage.",
+          "Client Billing (sparrowx.net/billing): Unified Coins wallet, invoices, renewals, and direct support tickets.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Should I pick Game Hosting or a Cloud VPS for my game community?",
+        answer:
+          "Pick Game Hosting if you want one-click setup, instant game panel controls, and built-in troubleshooting without Linux server administration. Pick a Cloud VPS or Dedicated VDS if you want full root SSH access to run custom websites, databases, proxies, or multiple custom services on one machine.",
+      },
+      {
+        question: "How fast does SparrowX support respond if I get stuck?",
+        answer:
+          "You can open a ticket inside /billing, use the /contact form, or message our Discord and WhatsApp support desks. Including your 5-digit Client UID helps our team resolve requests quickly.",
+      },
+    ],
+    relatedSlugs: [
+      "getting-started-sparrowx-account-login-workflow",
+      "sparrowx-coins-wallet-topup-promo-guide",
+      "sparrowx-free-services-game-hosting-drop-vault",
+    ],
+  },
   {
     slug: "postgresql-16-performance-tuning-guide",
     title: "PostgreSQL 16 Performance Tuning Guide for Production Workloads",

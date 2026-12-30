@@ -1466,7 +1466,6 @@ export default {
           "## Official Channels",
           "- Discord: https://discord.gg/JutnArETVD",
           "- WhatsApp Support (India): https://wa.me/919025056678",
-          "- Instagram: https://www.instagram.com/sparrowxsec/",
           "- Engineering & Founder: founder@sparrowx.net",
           "- Security Email: security@sparrowx.net",
           "",
