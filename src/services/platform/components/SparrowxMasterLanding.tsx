@@ -291,12 +291,57 @@ const WORKLOAD_LINKS: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], { targetI
   game: { targetId: "game", url: "https://sparrowx.net/game", cta: "Open Game Hosting" },
 };
 
-const ZONE_MATRIX_NODES = [
-  { name: "Mumbai · BOM", latency: "8ms", status: "Active · India Primary" },
-  { name: "Chennai · MAA", latency: "12ms", status: "Active · India South" },
-  { name: "Bengaluru · BLR", latency: "10ms", status: "Active · India Tech Hub" },
-  { name: "New Delhi · DEL", latency: "14ms", status: "Active · India North" },
+const NODE_PARTITION_SLICES = [
+  {
+    id: "kvm-vps",
+    name: "KVM VPS Pool",
+    shortLabel: "KVM VPS · 33%",
+    range: [0, 15] as const,
+    slotsLabel: "16 blocks · 33%",
+    spec: "Hard-capped vCPU · Isolated ECC RAM & NVMe",
+    status: "No Oversell",
+    tone: "rose" as const,
+  },
+  {
+    id: "vds-pinned",
+    name: "VDS 1:1 Pinned",
+    shortLabel: "VDS 1:1 · 25%",
+    range: [16, 27] as const,
+    slotsLabel: "12 blocks · 25%",
+    spec: "1:1 Pinned physical cores · Zero CPU steal",
+    status: "Dedicated",
+    tone: "brightRose" as const,
+  },
+  {
+    id: "game-nodes",
+    name: "Game Containers",
+    shortLabel: "Game Pool · 25%",
+    range: [28, 39] as const,
+    slotsLabel: "12 blocks · 25%",
+    spec: "Strict RAM, CPU & NVMe container cgroups",
+    status: "Capped",
+    tone: "softRose" as const,
+  },
+  {
+    id: "host-reserve",
+    name: "Host Headroom",
+    shortLabel: "Reserve · 17%",
+    range: [40, 47] as const,
+    slotsLabel: "8 blocks · 17%",
+    spec: "Unallocated host OS, NVMe I/O & burst safety",
+    status: "Never Sold",
+    tone: "emerald" as const,
+  },
 ] as const;
+
+type NodePartitionSlice = (typeof NODE_PARTITION_SLICES)[number];
+
+function getSliceForCell(cellIdx: number): NodePartitionSlice {
+  return (
+    NODE_PARTITION_SLICES.find((s) => cellIdx >= s.range[0] && cellIdx <= s.range[1]) ??
+    NODE_PARTITION_SLICES[0]
+  );
+}
 
 // -----------------------------------------------------------------------------
 // Workspace Sign In Modal (Passwordless Google & GitHub Master SSO)
@@ -394,7 +439,14 @@ export function SparrowxMasterLanding({
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
   const [deploySimStep, setDeploySimStep] = useState<number>(3);
   const [extraWorkloadLog, setExtraWorkloadLog] = useState<Record<string, string>>({});
-  const [hoveredZoneIdx, setHoveredZoneIdx] = useState<number | null>(null);
+  const [activePartitionId, setActivePartitionId] = useState<string | null>(null);
+  const [hoveredCellIdx, setHoveredCellIdx] = useState<number | null>(null);
+  const activeSlice: NodePartitionSlice | null =
+    hoveredCellIdx !== null
+      ? getSliceForCell(hoveredCellIdx)
+      : activePartitionId !== null
+        ? (NODE_PARTITION_SLICES.find((s) => s.id === activePartitionId) ?? null)
+        : null;
 
   const landingRootRef = useRef<HTMLDivElement | null>(null);
   const heroSectionRef = useRef<HTMLElement | null>(null);
@@ -1904,8 +1956,8 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">priced honestly.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Indian edge infrastructure with flat INR &amp; USD pricing—no surprise egress
-                    bills.
+                    One dedicated Mumbai, India node—strictly partitioned into isolated KVM, VDS,
+                    and game slices with zero overselling and flat INR &amp; USD pricing.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -1928,7 +1980,7 @@ export function SparrowxMasterLanding({
                   <DotMatrixWash tone="rose" variant="diagonal" className="absolute inset-0 opacity-45" />
 
                   <div className="spx-scroll-reveal-visual relative z-10 w-full max-w-[560px] mx-auto space-y-4 font-mono">
-                    {/* Interactive Sovereign Core Status Card */}
+                    {/* Interactive Single-Node Partition & Zero-Oversell Card */}
                     <div
                       onPointerMove={handleCardPointerMove}
                       style={{ "--spot-color": "rgba(255, 255, 255, 0.06)" } as React.CSSProperties}
@@ -1936,82 +1988,99 @@ export function SparrowxMasterLanding({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-zinc-200">
-                          sparrowx/cloud-core <span className="text-zinc-400">·</span>{" "}
-                          <span className="text-rose-300">
-                            {hoveredZoneIdx !== null
-                              ? ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.name
-                              : "india-edge-mesh"}
+                          sparrowx/node-01 <span className="text-zinc-400">·</span>{" "}
+                          <span className={activeSlice?.tone === "emerald" ? "text-emerald-300" : "text-rose-300"}>
+                            {activeSlice ? activeSlice.name : "mumbai-bom-01"}
                           </span>
                         </span>
                         <span className="text-zinc-400 text-[11px] tabular-nums">
-                          {hoveredZoneIdx !== null
-                            ? `${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.latency} · ${ZONE_MATRIX_NODES[hoveredZoneIdx % ZONE_MATRIX_NODES.length]!.status}`
-                            : "BOM · MAA · BLR · DEL"}
+                          {activeSlice
+                            ? `${activeSlice.slotsLabel} · ${activeSlice.status}`
+                            : "1 NODE · 0% OVERSELL"}
                         </span>
                       </div>
 
-                      {/* Interactive Architectural dotted activity pulse bar */}
-                      <div className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1 py-2">
+                      {/* Interactive Architectural glowing box-matrix partition bar (48 blocks = 100% node capacity) */}
+                      <div
+                        className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1 py-2"
+                        onMouseLeave={() => setHoveredCellIdx(null)}
+                      >
                         {Array.from({ length: 48 }).map((_, idx) => {
-                          const intensity = (idx * 17 + 11) % 7;
-                          const isHovered = hoveredZoneIdx === idx;
+                          const slice = getSliceForCell(idx);
+                          const isHovered = hoveredCellIdx === idx;
+                          const isSliceSelected = activeSlice !== null && slice.id === activeSlice.id;
+                          const isDimmed = activeSlice !== null && slice.id !== activeSlice.id;
+
+                          const baseClass =
+                            slice.tone === "emerald"
+                              ? "bg-emerald-400/40 border border-emerald-400/30"
+                              : slice.tone === "brightRose"
+                                ? "bg-rose-300/90 spx-matrix-cell-wave"
+                                : slice.tone === "softRose"
+                                  ? "bg-rose-500/45 spx-matrix-cell-wave"
+                                  : "bg-rose-400/85 spx-matrix-cell-wave";
+
+                          const stateClass = isHovered
+                            ? "bg-amber-300 scale-y-150 shadow-[0_0_10px_rgba(252,211,77,0.9)]"
+                            : isSliceSelected
+                              ? slice.tone === "emerald"
+                                ? "bg-emerald-400 scale-y-125 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+                                : "bg-rose-400 scale-y-125 shadow-[0_0_8px_rgba(251,113,133,0.75)]"
+                              : isDimmed
+                                ? `${baseClass} opacity-25`
+                                : `${baseClass} hover:opacity-100`;
+
                           return (
                             <span
                               key={idx}
-                              onMouseEnter={() => setHoveredZoneIdx(idx)}
-                              onMouseLeave={() => setHoveredZoneIdx(null)}
-                              style={intensity >= 3 ? { animationDelay: `${(idx % 12) * 0.24}s` } : undefined}
-                              className={`h-2.5 rounded-[2px] transition-transform duration-150 cursor-pointer ${
-                                isHovered
-                                  ? "bg-amber-300 scale-y-150 shadow-[0_0_10px_rgba(252,211,77,0.9)]"
-                                  : intensity >= 5
-                                    ? "bg-rose-400/85 spx-matrix-cell-wave"
-                                    : intensity >= 3
-                                      ? "bg-rose-500/40 spx-matrix-cell-wave"
-                                      : "bg-white/[0.06] hover:bg-white/25"
-                              }`}
+                              onMouseEnter={() => setHoveredCellIdx(idx)}
+                              title={`${slice.name} (${slice.slotsLabel}) — ${slice.status}`}
+                              style={slice.tone !== "emerald" ? { animationDelay: `${(idx % 12) * 0.24}s` } : undefined}
+                              className={`h-2.5 rounded-[2px] transition-all duration-150 cursor-pointer ${stateClass}`}
                             />
                           );
                         })}
                       </div>
 
-                      {/* Keyboard & touch-accessible regional hub selector */}
+                      <p className="text-[11px] text-zinc-400 leading-relaxed min-h-[16px]">
+                        {activeSlice
+                          ? activeSlice.spec
+                          : "Each slice is strictly bounded — 17% host headroom is kept permanently unallocated."}
+                      </p>
+
+                      {/* Keyboard & touch-accessible single-node partition selector */}
                       <div
                         role="group"
-                        aria-label="Inspect regional edge hub"
+                        aria-label="Inspect single-node partition slice"
                         className="flex flex-wrap gap-1.5"
                       >
-                        {ZONE_MATRIX_NODES.map((node, nodeIdx) => {
-                          const selected =
-                            hoveredZoneIdx !== null &&
-                            hoveredZoneIdx % ZONE_MATRIX_NODES.length === nodeIdx;
+                        {NODE_PARTITION_SLICES.map((slice) => {
+                          const selected = activeSlice?.id === slice.id;
                           return (
                             <button
-                              key={node.name}
+                              key={slice.id}
                               type="button"
                               aria-pressed={selected}
                               onClick={() =>
-                                setHoveredZoneIdx((prev) =>
-                                  prev !== null && prev % ZONE_MATRIX_NODES.length === nodeIdx
-                                    ? null
-                                    : nodeIdx,
-                                )
+                                setActivePartitionId((prev) => (prev === slice.id ? null : slice.id))
                               }
-                              className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${
+                              className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 ${
                                 selected
-                                  ? "border-rose-400/50 bg-rose-500/15 text-white"
-                                  : "border-white/[0.08] bg-black/40 text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                                  ? slice.tone === "emerald"
+                                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100 focus-visible:ring-emerald-400/70"
+                                    : "border-rose-400/50 bg-rose-500/15 text-white focus-visible:ring-rose-400/70"
+                                  : "border-white/[0.08] bg-black/40 text-zinc-400 hover:border-white/20 hover:text-zinc-200 focus-visible:ring-rose-400/70"
                               }`}
                             >
-                              {node.name.split(" · ")[1]} &middot; {node.latency}
+                              {slice.shortLabel}
                             </button>
                           );
                         })}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-                        <span>Predictable INR &amp; USD pricing</span>
-                        <span className="text-emerald-400">India-first network</span>
+                        <span>1 physical node · Hard resource caps</span>
+                        <span className="text-emerald-400">Zero overallocation</span>
                       </div>
                     </div>
 
@@ -2028,27 +2097,27 @@ export function SparrowxMasterLanding({
                           <ArrowUpRight className="size-3.5 text-zinc-400 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          Private expiring file drops plus a 10 GB saved vault.
+                          Private expiring drops + 6 vault plans up to 60 GB uploads.
                         </p>
                         <div className="text-[10px] text-zinc-400 pt-1">
-                          Free · No account required
+                          Free 10 GB vault · Up to 60 GB upload
                         </div>
                       </a>
                       <a
-                        href={resolveServiceHref("api", "https://api.sparrowx.net")}
+                        href={resolveServiceHref("infra", "https://infra.sparrowx.net")}
                         onPointerMove={handleCardPointerMove}
                         style={{ "--spot-color": "rgba(91, 135, 255, 0.16)" } as React.CSSProperties}
                         className="spx-reactive-card group rounded-xl border border-white/[0.1] hover:border-[#5B87FF]/40 bg-[#080808]/92 p-4 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B87FF]/70"
                       >
                         <div className="flex items-center justify-between text-xs text-white font-semibold">
-                          <span>api.sparrowx.net</span>
+                          <span>infra.sparrowx.net</span>
                           <ArrowUpRight className="size-3.5 text-zinc-400 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          Scoped PostgREST API gateway over managed PostgreSQL schemas.
+                          Dedicated KVM VPS &amp; 1:1 pinned VDS carved cleanly on our Mumbai node.
                         </p>
                         <div className="text-[10px] text-zinc-400 pt-1">
-                          TLS 1.3 · Default-deny auth
+                          Mumbai · BOM · Zero oversell
                         </div>
                       </a>
                     </div>
