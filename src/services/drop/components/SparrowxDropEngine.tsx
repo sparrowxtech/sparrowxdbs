@@ -2365,7 +2365,7 @@ export function SparrowxDropEngine() {
                 </div>
 
                 {/* Storage Hardware Telemetry HUD */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
                   <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
                     <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
                       <span className="truncate">Storage used</span>
@@ -2391,15 +2391,6 @@ export function SparrowxDropEngine() {
                     </div>
                     <div className="text-lg sm:text-xl font-semibold text-purple-300 font-mono tabular-nums">{totalDownloads}</div>
                     <p className="text-[11px] text-zinc-500 truncate">No speed limits</p>
-                  </div>
-
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
-                    <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
-                      <span className="truncate">Security</span>
-                      <Lock className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
-                    </div>
-                    <div className="text-lg sm:text-xl font-semibold text-white truncate">Encrypted</div>
-                    <p className="text-[11px] text-zinc-500 truncate">Protected at rest</p>
                   </div>
                 </div>
 
@@ -2682,7 +2673,7 @@ export function SparrowxDropEngine() {
                           ) : (
                             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-zinc-400">
                               <Activity className="size-3 text-purple-400" aria-hidden="true" />
-                              <span>Streaming encrypted chunks...</span>
+                              <span>Uploading file...</span>
                             </span>
                           )}
                           <span className="text-[10px] text-zinc-400">
@@ -2878,7 +2869,7 @@ export function SparrowxDropEngine() {
                                   onChange={(e) => setAutoTargetUseTls(e.target.checked)}
                                   className="accent-purple-500 rounded cursor-pointer"
                                 />
-                                <span>FTPS (TLS)</span>
+                                <span>Secure (FTPS)</span>
                               </label>
                             )}
                           </div>
@@ -3774,7 +3765,7 @@ export function SparrowxDropEngine() {
                 </span>
               </div>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                {DROP_STARTER_PLAN.summary} Browser-side AES-256-GCM encryption included free.
+                {DROP_STARTER_PLAN.summary} Private browser encryption included free.
               </p>
             </div>
             <button
@@ -4146,7 +4137,7 @@ export function SparrowxDropEngine() {
                         onChange={(e) => setTargetUseTls(e.target.checked)}
                         className="accent-purple-500 rounded cursor-pointer"
                       />
-                      <span>Use FTPS (TLS encryption)</span>
+                      <span>Use secure FTP (FTPS)</span>
                     </label>
                   )}
 

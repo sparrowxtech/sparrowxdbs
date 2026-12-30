@@ -218,11 +218,11 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
     homeHref: "/drop",
     badge: "ZERO-KNOWLEDGE VAULT",
     tagline:
-      "Encrypt and share sensitive files with client-side AES-256-GCM cryptography and self-destructing links.",
+      "Share files privately with fast uploads, saved Vault storage, and self-destructing links.",
     highlights: [
       {
-        title: "Client-Side AES-256-GCM",
-        detail: "Encryption happens locally in your browser before upload—zero plaintext on disk.",
+        title: "Private by Default",
+        detail: "Files are encrypted in your browser before upload.",
       },
       {
         title: "Burn-After-Read & Expiry Controls",
@@ -247,8 +247,8 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
       "One SparrowX account unlocks Cloud Infra, Game Hosting, Cloud DB, Deploy PaaS, Shield WAF, and autonomous security consoles.",
     highlights: [
       {
-        title: "Single Sign-On Across *.sparrowx.net",
-        detail: "Authenticate once with encrypted HttpOnly SSO across every SparrowX product.",
+        title: "One Account for Everything",
+        detail: "Sign in once to access every SparrowX service seamlessly.",
       },
       {
         title: "Unified SparrowCoins & INR Wallet",

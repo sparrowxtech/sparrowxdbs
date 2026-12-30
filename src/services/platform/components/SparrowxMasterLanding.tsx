@@ -218,7 +218,7 @@ const WORKLOAD_CONSOLES = [
     id: "paas",
     label: "Deploy PaaS",
     instance: "storefront-bom · Railpack",
-    metrics: "cpu 12%   mem 412 MB   ssl TLS 1.3",
+    metrics: "cpu 12%   mem 412 MB   ssl active",
     logs: [
       "[09:42:01] Cloning github.com/acme-in/storefront@4f8a21c",
       "[09:42:04] Railpack detected TanStack Start + Node 22",
@@ -238,7 +238,7 @@ const WORKLOAD_CONSOLES = [
       "[09:41:14] WAL streaming standby synced -> 0.3ms lag",
       "[09:41:28] HNSW cosine query (1.2M vectors) -> 4.1ms",
       "[09:41:45] Encrypted NVMe snapshot uploaded to vault",
-      "[09:42:02] TLS 1.3 SCRAM-SHA-256 connection verified",
+      "[09:42:02] Secure database connection verified",
       "[09:42:15] Zero slow queries in last 60m window",
     ],
   },
@@ -1588,7 +1588,7 @@ export function SparrowxMasterLanding({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-0.5 sm:gap-2">
                         <span className="text-zinc-500">transport</span>
-                        <span className="text-emerald-300 break-words">TLSv1.3 · AEAD · zero-origin-leak</span>
+                        <span className="text-emerald-300 break-words">Encrypted · Private routing</span>
                       </div>
                     </div>
                   </div>
@@ -1600,8 +1600,7 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">at every hop.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    OAuth 2.0 SSO, HttpOnly sessions, WireGuard origin cloaking, and kernel eBPF/XDP
-                    filtering.
+                    Single sign-on, private networking, and automatic DDoS protection built in.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a

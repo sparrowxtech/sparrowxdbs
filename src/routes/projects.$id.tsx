@@ -1126,7 +1126,7 @@ function ProjectControlPlanePageContent() {
                           <span>SparrowX WAF Active</span>
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-sky-300">
-                          <span>Auto-SSL TLS 1.3</span>
+                          <span>Auto-SSL</span>
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-violet-300">
                           <span>5s Zipped Backup</span>
