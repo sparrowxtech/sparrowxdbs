@@ -1022,6 +1022,7 @@ async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, 
   const cleanDir = String(job.targetDirectory || "/").replace(/\/+$/, "");
   const remoteFilePath = `${cleanDir}/${safeName}`.replace(/\/{2,}/g, "/");
 
+  const useFastPut = !sourceValidation && Boolean(filePath);
   let srcStream = null;
   let srcReq = null;
   let knownTotal = job.totalBytes || 0;
@@ -1030,24 +1031,22 @@ async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, 
     srcStream = opened.stream;
     srcReq = opened.req;
     if (opened.contentLength > 0) knownTotal = opened.contentLength;
-  } else {
-    srcStream = createReadStream(filePath);
   }
 
   return new Promise((resolveAttempt, rejectAttempt) => {
     const conn = new Client();
-    const throttle = createSmartThrottleStream("download");
-    const progressMeter = createTargetProgressMeter(job.id, knownTotal);
+    const throttle = useFastPut ? null : createSmartThrottleStream("download");
+    const progressMeter = useFastPut ? null : createTargetProgressMeter(job.id, knownTotal);
     let settled = false;
     let writeStream = null;
 
     const cleanup = () => {
       try { srcReq?.destroy(); } catch {}
       try { srcStream?.destroy(); } catch {}
-      try { throttle.destroy(); } catch {}
-      try { progressMeter.destroy(); } catch {}
+      try { throttle?.destroy(); } catch {}
+      try { progressMeter?.destroy(); } catch {}
       try { writeStream?.destroy(); } catch {}
-      try { conn.end(); } catch {}
+      try { conn.destroy(); } catch {}
     };
     const safeReject = (err) => {
       if (settled) return;
@@ -1116,8 +1115,70 @@ async function sendTargetSftpAttempt(job, fileRecord, filePath, hostValidation, 
           return;
         }
         ensureRemoteDirs(sftp, cleanDir || "/", () => {
+          if (useFastPut) {
+            // Pipelined parallel SFTP writes (64 concurrent 32KB packets when free, 16 in Smart Mode)
+            const smart = getSmartBandwidthStatus(0);
+            const concurrency = smart.mode === "smart_mode" ? 16 : 64;
+            const startedAtMs = Date.now();
+            let lastSampleMs = startedAtMs;
+            let lastSampleBytes = 0;
+            let smoothedBps = 0;
+            let lastPersistMs = startedAtMs;
+            let lastTotalTransferred = 0;
+
+            sftp.fastPut(
+              filePath,
+              remoteFilePath,
+              {
+                concurrency,
+                chunkSize: 32768,
+                step: (totalTransferred, _chunk, total) => {
+                  if (settled) return;
+                  lastTotalTransferred = totalTransferred;
+                  const now = Date.now();
+                  const dtSec = (now - lastSampleMs) / 1000;
+                  if (dtSec >= 0.8) {
+                    const instBps = (totalTransferred - lastSampleBytes) / dtSec;
+                    smoothedBps = smoothedBps === 0 ? instBps : smoothedBps * 0.6 + instBps * 0.4;
+                    lastSampleMs = now;
+                    lastSampleBytes = totalTransferred;
+                    const effectiveTotal = total > 0 ? total : knownTotal;
+                    const percent = effectiveTotal > 0 ? Math.min(99, Math.round((totalTransferred / effectiveTotal) * 100)) : 50;
+                    const remaining = effectiveTotal > 0 ? Math.max(0, effectiveTotal - totalTransferred) : 0;
+                    const etaSec = effectiveTotal > 0 && smoothedBps > 0 ? Math.ceil(remaining / smoothedBps) : 0;
+                    if (now - lastPersistMs >= 1500) {
+                      lastPersistMs = now;
+                      void updateTargetJobRecord(job.id, (cur) => ({
+                        ...cur,
+                        bytesSent: totalTransferred,
+                        ...(effectiveTotal > 0 ? { totalBytes: effectiveTotal, fileSize: effectiveTotal } : {}),
+                        percent,
+                        speedBps: Math.round(smoothedBps),
+                        etaSec,
+                      }));
+                    }
+                  }
+                },
+              },
+              (putErr) => {
+                if (settled) return;
+                if (putErr) {
+                  if (/permission denied|no such file/i.test(String(putErr?.message || ""))) {
+                    putErr.retryable = false;
+                  } else if (putErr.retryable === undefined) {
+                    putErr.retryable = true;
+                  }
+                  safeReject(putErr);
+                  return;
+                }
+                safeResolve({ statusCode: 200, bytesWritten: lastTotalTransferred || knownTotal });
+              },
+            );
+            return;
+          }
+
           let writeFinished = false;
-          writeStream = sftp.createWriteStream(remoteFilePath);
+          writeStream = sftp.createWriteStream(remoteFilePath, { highWaterMark: 1024 * 1024 });
           writeStream.on("finish", () => {
             writeFinished = true;
           });
