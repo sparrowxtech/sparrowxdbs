@@ -64,6 +64,12 @@ import {
 } from "@/services/platform/lib/advanced-features";
 import { matchProductSubdomain } from "@/services/platform/lib/routing";
 import { clearMasterSsoSession, fetchMasterSsoUser } from "@/services/gateway/lib/developer-connection";
+import {
+  DROP_MAX_UPLOAD_LIMIT_GB,
+  DROP_PAID_PLANS,
+  DROP_STARTER_PLAN,
+  resolveDropPlanFromEntitlement,
+} from "@/services/drop/lib/drop-plans";
 
 /** Returns the clean Vault base path for the current host and removes /f/:id from history. */
 function resetDropVaultHistoryPath(): void {
@@ -264,26 +270,32 @@ export function SparrowxDropEngine() {
     void refreshDropEntitlement();
   }, [isVaultAuthenticated, refreshDropEntitlement]);
 
-  const activeDropTier = useMemo(() => {
-    const planLabel = (dropEntitlement?.plan || "").toLowerCase();
-    if (dropEntitlement?.active && (planLabel.includes("1 tb") || planLabel.includes("pro max"))) {
-      return { id: "drop-pro-max" as const, label: "Pro Max (1 TB)", quotaLabel: "1.00 TB" };
-    }
-    if (
-      dropEntitlement?.active &&
-      (planLabel.includes("500 gb") || planLabel.includes("pro vault") || planLabel.includes("drop pro") || planLabel.includes("administrator"))
-    ) {
-      return { id: "drop-pro-vault" as const, label: "Pro Vault (500 GB)", quotaLabel: "500.00 GB" };
-    }
-    return { id: "starter" as const, label: "10 GB Free Vault", quotaLabel: "10.00 GB" };
-  }, [dropEntitlement]);
+  const activeDropPlan = useMemo(
+    () => resolveDropPlanFromEntitlement(dropEntitlement),
+    [dropEntitlement],
+  );
 
-  const isDropPremium = activeDropTier.id === "drop-pro-vault" || activeDropTier.id === "drop-pro-max";
+  const activeDropTier = useMemo(
+    () => ({
+      id: activeDropPlan.id,
+      label:
+        activeDropPlan.id === "starter"
+          ? "10 GB Free Vault"
+          : `${activeDropPlan.name} (${activeDropPlan.maxUploadLabel} upload · ${activeDropPlan.shortQuotaLabel})`,
+      quotaLabel: activeDropPlan.storageQuotaLabel,
+      maxUploadLabel: activeDropPlan.maxUploadLabel,
+      maxUploadBytes: activeDropPlan.maxUploadBytes,
+      tierIndex: activeDropPlan.tierIndex,
+    }),
+    [activeDropPlan],
+  );
+
+  const isDropPremium = activeDropPlan.tierIndex > 0;
 
   const requirePremiumTargetAccess = useCallback(() => {
     if (isDropPremium) return true;
     setUploadError(
-      "Background Target Delivery (Pterodactyl, folder push & any-link transfer) is for Pro Vault (₹199) and Pro Max (₹499) members.",
+      "Background Target Delivery (Pterodactyl, folder push & any-link transfer) is included on all paid Vault plans (Vault 10 ₹99 – Vault 60 Max ₹599).",
     );
     if (typeof document !== "undefined") {
       document.getElementById("drop-pricing")?.scrollIntoView({ behavior: "smooth" });
@@ -1382,14 +1394,14 @@ export function SparrowxDropEngine() {
 
   const processAndEncryptFile = async (rawFile: File) => {
     if (rawFile.size > 100 * 1024 * 1024) {
-      if (activeDropTier.id === "drop-pro-max" || activeDropTier.id === "drop-pro-vault") {
+      if (isDropPremium) {
         setBurnNotice(null);
         setActiveMode("storage");
         void handleUploadPersistentFile(rawFile);
         return;
       }
       setBurnNotice(
-        "File exceeds 100 MB limit for zero-disk RAM transfer. Switch to Vault or upgrade to Pro Max (₹499) for unlimited chunked uploads.",
+        "File exceeds 100 MB limit for zero-disk RAM transfer. Upgrade to Vault 10–60 (10 GB to 60 GB max upload) for chunked resumable uploads.",
       );
       return;
     }
@@ -2445,11 +2457,9 @@ export function SparrowxDropEngine() {
                               : "Drop a file to save in your vault"}
                           </p>
                           <p className="text-xs text-zinc-400">
-                            {activeDropTier.id === "drop-pro-max"
-                              ? "Unlimited file size · Unlimited downloads · Smart bandwidth"
-                              : activeDropTier.id === "drop-pro-vault"
-                                ? "Up to 5 GB per file · Unlimited downloads · Smart bandwidth"
-                                : "Up to 100 MB per file · Permanent share link"}
+                            {isDropPremium
+                              ? `Up to ${activeDropTier.maxUploadLabel} per upload · Unlimited downloads · Smart bandwidth`
+                              : "Up to 100 MB per file · Permanent share link"}
                           </p>
                         </div>
                         <button
@@ -3524,11 +3534,9 @@ export function SparrowxDropEngine() {
                               : "Drop a file to share"}
                         </p>
                         <p className="text-xs text-zinc-400">
-                          {activeDropTier.id === "drop-pro-max"
-                            ? "Up to 100 MB in RAM · Larger files auto-route to your Pro Max Vault"
-                            : activeDropTier.id === "drop-pro-vault"
-                              ? "Up to 100 MB in RAM · Files up to 5 GB auto-route to Vault"
-                              : "Up to 100 MB · Private link"}
+                          {isDropPremium
+                            ? `Up to 100 MB in RAM · Files up to ${activeDropTier.maxUploadLabel} auto-route to your ${activeDropPlan.name}`
+                            : "Up to 100 MB · Private link"}
                         </p>
                       </div>
 
@@ -3737,160 +3745,147 @@ export function SparrowxDropEngine() {
           </div>
         </div>
 
-        {/* Business Model / Pricing Tiers */}
+        {/* Business Model / 6-Tier Upload Plans (10 GB -> 60 GB max allowed) */}
         <div id="drop-pricing" className="space-y-6 scroll-mt-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                Simple pricing.
+                Simple pricing. Up to {DROP_MAX_UPLOAD_LIMIT_GB} GB per upload.
               </h2>
               <p className="text-sm text-zinc-400">
-                No hidden fees. Cancel anytime.
+                6 storage plans — every higher tier adds +10 GB to your max upload limit (10 GB to {DROP_MAX_UPLOAD_LIMIT_GB} GB total allowed). Cancel anytime.
               </p>
+            </div>
+            <div className="text-xs font-mono text-zinc-400 shrink-0">
+              Current tier: <span className="text-purple-300 font-semibold">{activeDropPlan.name} ({activeDropPlan.maxUploadLabel} max)</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#080808] p-6 flex flex-col justify-between space-y-6">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-zinc-200">Starter</span>
-                  <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-purple-500/12 text-purple-300 border border-purple-500/25">
-                    Included
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-semibold text-white">₹0</span>
-                    <span className="text-xs text-zinc-400">/month</span>
-                  </div>
-                  <span className="text-xs text-zinc-500">($0)</span>
-                </div>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  Free quick drops and a 10 GB saved vault.
-                </p>
-                <ul className="space-y-2.5 pt-2 text-xs text-zinc-300">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Unlimited ephemeral drops</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />10 GB saved vault</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />End-to-end encryption</li>
-                </ul>
+          {/* Free Starter Vault Banner */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#080808] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-base font-semibold text-white">{DROP_STARTER_PLAN.name}</span>
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-purple-500/12 text-purple-300 border border-purple-500/25">
+                  ₹0 / month ($0)
+                </span>
+                <span className="text-[11px] font-mono text-zinc-400">
+                  {DROP_STARTER_PLAN.maxUploadLabel} upload · {DROP_STARTER_PLAN.shortQuotaLabel} vault
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMode("storage");
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                className="w-full h-10 rounded-lg border border-white/[0.12] bg-[#000000] hover:bg-white/[0.06] text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                Open free 10 GB vault
-              </button>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                {DROP_STARTER_PLAN.summary} Browser-side AES-256-GCM encryption included free.
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMode("storage");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="shrink-0 h-10 px-5 rounded-lg border border-white/[0.12] bg-[#000000] hover:bg-white/[0.06] text-xs font-semibold text-white transition-colors cursor-pointer"
+            >
+              Open free 10 GB vault
+            </button>
+          </div>
 
-            <div className="rounded-2xl border border-purple-500/40 bg-[#0A0A0A] p-6 flex flex-col justify-between space-y-6 relative overflow-hidden">
-              <div className="relative space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-purple-200">Pro Vault</span>
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A855F7] text-white">
-                    Popular
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-semibold text-white">₹199</span>
-                    <span className="text-xs text-zinc-400">/month</span>
-                  </div>
-                  <span className="text-xs text-purple-300/80">($2.39)</span>
-                </div>
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  More space and larger files for creators and teams.
-                </p>
-                <ul className="space-y-2.5 pt-2 text-xs text-zinc-200">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />500 GB saved vault</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Files up to 5 GB each</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Custom expiry &amp; download limits</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Background Target Delivery (Pterodactyl, folders &amp; links)</li>
-                </ul>
-              </div>
-              <button
-                type="button"
-                disabled={activeDropTier.id === "drop-pro-vault"}
-                onClick={() =>
-                  handleStartDropUpgrade({
-                    planId: "drop-pro-vault",
-                    planName: "SparrowX Drop Pro Vault (500 GB)",
-                    amountInr: 199,
-                  })
-                }
-                className="relative w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#A855F7] hover:bg-[#9333EA] disabled:bg-emerald-500/20 disabled:text-emerald-300 disabled:border disabled:border-emerald-500/35 disabled:cursor-default text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                {activeDropTier.id === "drop-pro-vault" ? (
-                  <>
-                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    <span>Current plan active</span>
-                  </>
-                ) : (
-                  <>
-                    <SparrowxCoinIcon className="size-3.5" />
-                    <span>Upgrade (₹199 · Pay)</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            </div>
+          {/* 6 Paid Tiers: +10 GB Upload Limit Per Tier (10 GB -> 60 GB Max) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {DROP_PAID_PLANS.map((plan) => {
+              const isCurrent = activeDropPlan.id === plan.id;
+              const isPopular = Boolean(plan.popular);
+              const isMaxTier = plan.maxUploadGb === DROP_MAX_UPLOAD_LIMIT_GB;
+              return (
+                <div
+                  key={plan.id}
+                  className={`rounded-2xl p-6 flex flex-col justify-between space-y-6 relative overflow-hidden ${
+                    isPopular
+                      ? "border border-purple-500/45 bg-[#0A0A0A]"
+                      : isMaxTier
+                        ? "border border-white/[0.18] bg-[#09090D]"
+                        : "border border-white/[0.08] bg-[#080808]"
+                  }`}
+                >
+                  <div className="relative space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-sm font-semibold ${isPopular ? "text-purple-200" : "text-zinc-100"}`}>
+                        {plan.name}
+                      </span>
+                      <span
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
+                          isPopular
+                            ? "bg-[#A855F7] text-white"
+                            : isMaxTier
+                              ? "bg-white text-black"
+                              : "font-mono bg-white/[0.06] text-zinc-300 border border-white/[0.1]"
+                        }`}
+                      >
+                        {plan.badge ?? `${plan.maxUploadLabel} Upload`}
+                      </span>
+                    </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#080808] p-6 flex flex-col justify-between space-y-6">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-zinc-200">Pro Max</span>
-                  <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.06] text-zinc-300 border border-white/[0.1]">
-                    1 TB
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-semibold text-white">₹499</span>
-                    <span className="text-xs text-zinc-400">/month</span>
+                    <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-semibold text-white">₹{plan.priceMonthlyInr}</span>
+                        <span className="text-xs text-zinc-400">/month</span>
+                      </div>
+                      <span className="text-xs text-zinc-500">(${plan.priceMonthlyUsd.toFixed(2)})</span>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#000000] px-3 py-2 font-mono text-[11px]">
+                      <span className="text-zinc-400">Max upload</span>
+                      <span className="text-white font-semibold">
+                        {plan.maxUploadLabel}
+                        {plan.tierIndex > 1 ? " (+10 GB)" : ""}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-zinc-400 leading-relaxed">{plan.summary}</p>
+
+                    <ul className="space-y-2 pt-1 text-xs text-zinc-300">
+                      {plan.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2">
+                          <CheckCircle2 className="size-3.5 text-purple-400 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <span className="text-xs text-zinc-500">($5.99)</span>
+
+                  <button
+                    type="button"
+                    disabled={isCurrent}
+                    onClick={() =>
+                      handleStartDropUpgrade({
+                        planId: plan.id,
+                        planName: plan.fullName,
+                        amountInr: plan.priceMonthlyInr,
+                      })
+                    }
+                    className={`w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:bg-emerald-500/20 disabled:text-emerald-300 disabled:border disabled:border-emerald-500/35 disabled:cursor-default ${
+                      isPopular
+                        ? "bg-[#A855F7] hover:bg-[#9333EA] text-white"
+                        : isMaxTier
+                          ? "bg-white hover:bg-zinc-200 text-black"
+                          : "border border-white/[0.12] bg-[#000000] hover:bg-white/[0.06] text-white"
+                    }`}
+                  >
+                    {isCurrent ? (
+                      <>
+                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                        <span>Current plan active</span>
+                      </>
+                    ) : (
+                      <>
+                        <SparrowxCoinIcon className="size-3.5" />
+                        <span>Upgrade to {plan.name} (₹{plan.priceMonthlyInr})</span>
+                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
                 </div>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  1 TB storage with unlimited downloads &amp; smart bandwidth.
-                </p>
-                <ul className="space-y-2.5 pt-2 text-xs text-zinc-300">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />1 TB team storage</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Unlimited downloads (Smart Mode)</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Unlimited file size (chunked upload + ETA)</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Full speed when free, fair-share when busy</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />Background Target Delivery (Pterodactyl, folders &amp; links)</li>
-                </ul>
-              </div>
-              <button
-                type="button"
-                disabled={activeDropTier.id === "drop-pro-max"}
-                onClick={() =>
-                  handleStartDropUpgrade({
-                    planId: "drop-pro-max",
-                    planName: "SparrowX Drop Pro Max (1 TB)",
-                    amountInr: 499,
-                  })
-                }
-                className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#000000] hover:bg-white/[0.06] disabled:bg-emerald-500/20 disabled:text-emerald-300 disabled:border disabled:border-emerald-500/35 disabled:cursor-default text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                {activeDropTier.id === "drop-pro-max" ? (
-                  <>
-                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    <span>Current plan active</span>
-                  </>
-                ) : (
-                  <>
-                    <SparrowxCoinIcon className="size-3.5" />
-                    <span>Upgrade (₹499 · Pay)</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            </div>
+              );
+            })}
           </div>
           <PurchasePolicyNotice className="max-w-2xl mx-auto" />
         </div>
@@ -3910,9 +3905,9 @@ export function SparrowxDropEngine() {
             </p>
           </div>
           <div className="rounded-xl border border-white/[0.07] bg-[#080808]/80 p-5 space-y-1.5">
-            <h3 className="text-xs font-semibold text-white">Need more than 10 GB?</h3>
+            <h3 className="text-xs font-semibold text-white">How high can I upload?</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Sign in to Vault and upgrade to Pro Vault (500 GB) or Pro Max (1 TB) anytime.
+              Sign in to Vault and choose from 6 plans (Vault 10 to Vault 60 Max) — each tier adds +10 GB to your upload limit, up to {DROP_MAX_UPLOAD_LIMIT_GB} GB per file and 2 TB vault storage.
             </p>
           </div>
         </div>
@@ -3923,9 +3918,9 @@ export function SparrowxDropEngine() {
         open={Boolean(dropCheckoutPlan)}
         onClose={() => setDropCheckoutPlan(null)}
         service="drop"
-        planId={dropCheckoutPlan?.planId || "drop-pro-vault"}
-        planName={dropCheckoutPlan?.planName || "SparrowX Drop Pro Vault (500 GB)"}
-        amountInr={dropCheckoutPlan?.amountInr || 199}
+        planId={dropCheckoutPlan?.planId || "drop-vault-10"}
+        planName={dropCheckoutPlan?.planName || "SparrowX Drop Vault 10 (10 GB Upload · 100 GB)"}
+        amountInr={dropCheckoutPlan?.amountInr || 99}
         customerEmail={vaultUser?.email || ""}
         onPaymentConfirmed={() => {
           void refreshDropEntitlement();

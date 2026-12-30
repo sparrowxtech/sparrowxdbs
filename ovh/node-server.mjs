@@ -122,12 +122,14 @@ function createSmartThrottleStream(kind) {
 }
 
 async function resolveCallerDropTier(req, isAdmin, claims) {
+  const GIB = 1024 * 1024 * 1024;
+  const TIB = 1024 * GIB;
   if (isAdmin || claims?.role === "admin") {
     return {
-      tier: "pro_max",
-      label: "Admin / Unlimited",
-      quotaBytes: 5 * 1024 * 1024 * 1024 * 1024, // 5 TB
-      maxFileBytes: 5 * 1024 * 1024 * 1024 * 1024,
+      tier: "drop_vault_60",
+      label: "Admin (60 GB Upload · 5 TB Vault)",
+      quotaBytes: 5 * TIB,
+      maxFileBytes: 60 * GIB,
       unlimitedDownloads: true,
     };
   }
@@ -146,28 +148,80 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
         const plan = String(data?.services?.drop?.plan || "").toLowerCase();
         if (data?.isAdmin) {
           return {
-            tier: "pro_max",
-            label: "Admin / Unlimited",
-            quotaBytes: 5 * 1024 * 1024 * 1024 * 1024,
-            maxFileBytes: 5 * 1024 * 1024 * 1024 * 1024,
+            tier: "drop_vault_60",
+            label: "Admin (60 GB Upload · 5 TB Vault)",
+            quotaBytes: 5 * TIB,
+            maxFileBytes: 60 * GIB,
             unlimitedDownloads: true,
           };
         }
-        if (data?.services?.drop?.active && (plan.includes("1 tb") || plan.includes("pro max") || plan.includes("499"))) {
+        if (data?.services?.drop?.active) {
+          if (
+            plan.includes("drop-vault-60") ||
+            plan.includes("vault 60") ||
+            plan.includes("60 gb") ||
+            plan.includes("2 tb") ||
+            plan.includes("pro max") ||
+            plan.includes("1 tb") ||
+            plan.includes("599")
+          ) {
+            return {
+              tier: "drop_vault_60",
+              label: "Vault 60 Max (60 GB Upload · 2 TB)",
+              quotaBytes: 2 * TIB,
+              maxFileBytes: 60 * GIB,
+              unlimitedDownloads: true,
+            };
+          }
+          if (plan.includes("drop-vault-50") || plan.includes("vault 50") || plan.includes("50 gb") || plan.includes("499")) {
+            return {
+              tier: "drop_vault_50",
+              label: "Vault 50 (50 GB Upload · 1 TB)",
+              quotaBytes: 1 * TIB,
+              maxFileBytes: 50 * GIB,
+              unlimitedDownloads: true,
+            };
+          }
+          if (plan.includes("drop-vault-40") || plan.includes("vault 40") || plan.includes("40 gb") || plan.includes("750 gb") || plan.includes("399")) {
+            return {
+              tier: "drop_vault_40",
+              label: "Vault 40 (40 GB Upload · 750 GB)",
+              quotaBytes: 750 * GIB,
+              maxFileBytes: 40 * GIB,
+              unlimitedDownloads: true,
+            };
+          }
+          if (
+            plan.includes("drop-vault-30") ||
+            plan.includes("vault 30") ||
+            plan.includes("30 gb") ||
+            plan.includes("500 gb") ||
+            plan.includes("pro vault") ||
+            plan.includes("drop pro") ||
+            plan.includes("299")
+          ) {
+            return {
+              tier: "drop_vault_30",
+              label: "Vault 30 (30 GB Upload · 500 GB)",
+              quotaBytes: 500 * GIB,
+              maxFileBytes: 30 * GIB,
+              unlimitedDownloads: true,
+            };
+          }
+          if (plan.includes("drop-vault-20") || plan.includes("vault 20") || plan.includes("20 gb") || plan.includes("250 gb") || plan.includes("199")) {
+            return {
+              tier: "drop_vault_20",
+              label: "Vault 20 (20 GB Upload · 250 GB)",
+              quotaBytes: 250 * GIB,
+              maxFileBytes: 20 * GIB,
+              unlimitedDownloads: true,
+            };
+          }
           return {
-            tier: "pro_max",
-            label: "Pro Max (1 TB)",
-            quotaBytes: 1024 * 1024 * 1024 * 1024, // 1 TB
-            maxFileBytes: 1024 * 1024 * 1024 * 1024, // Unlimited single-file size up to account quota via chunked upload
-            unlimitedDownloads: true,
-          };
-        }
-        if (data?.services?.drop?.active && (plan.includes("500 gb") || plan.includes("pro vault") || plan.includes("drop pro") || plan.includes("199"))) {
-          return {
-            tier: "pro_vault",
-            label: "Pro Vault (500 GB)",
-            quotaBytes: 500 * 1024 * 1024 * 1024, // 500 GB
-            maxFileBytes: 5 * 1024 * 1024 * 1024, // 5 GB per file
+            tier: "drop_vault_10",
+            label: "Vault 10 (10 GB Upload · 100 GB)",
+            quotaBytes: 100 * GIB,
+            maxFileBytes: 10 * GIB,
             unlimitedDownloads: true,
           };
         }
@@ -179,7 +233,7 @@ async function resolveCallerDropTier(req, isAdmin, claims) {
   return {
     tier: "starter",
     label: "10 GB Free Vault",
-    quotaBytes: 10 * 1024 * 1024 * 1024, // 10 GB
+    quotaBytes: 10 * GIB,
     maxFileBytes: 100 * 1024 * 1024, // 100 MB per file
     unlimitedDownloads: false,
   };
@@ -2666,10 +2720,10 @@ const server = createServer(async (req, res) => {
         if (totalSize > tierInfo.maxFileBytes) {
           const maxLabel =
             tierInfo.tier === "starter"
-              ? "100 MB (upgrade to Pro Vault for 5 GB or Pro Max ₹499 for unlimited file sizes)"
-              : tierInfo.tier === "pro_vault"
-                ? "5 GB (upgrade to Pro Max ₹499 for unlimited file sizes)"
-                : "your available account storage quota";
+              ? "100 MB (upgrade to Vault 10–60 for 10 GB to 60 GB max upload)"
+              : tierInfo.tier === "drop_vault_60"
+                ? "60 GB maximum allowed per file"
+                : `${Math.round(tierInfo.maxFileBytes / (1024 * 1024 * 1024))} GB (upgrade +10 GB up to Vault 60 Max for 60 GB allowed)`;
           res.writeHead(413, { "Content-Type": "application/json", ...corsHeaders, ...SECURITY_HEADERS });
           res.end(JSON.stringify({ error: `File exceeds single-file limit of ${maxLabel}.` }));
           return;
@@ -3171,19 +3225,17 @@ const server = createServer(async (req, res) => {
             res.end(JSON.stringify({ error: "Payload exceeds 100MB limit" }));
             return;
           }
-          // Security (M-03): Enforce per-user persistent storage quota (10 GB standard / 500 GB admin)
+          // Enforce per-user persistent storage quota from active Drop tier (10 GB free -> up to 2 TB paid / 5 TB admin)
           const ownerKey = claims ? claims.email.toLowerCase() : "admin@sparrowx.net";
-          const maxUserQuotaBytes =
-            isAdmin || claims?.role === "admin"
-              ? 500 * 1024 * 1024 * 1024
-              : 10 * 1024 * 1024 * 1024;
+          const tierInfo = await resolveCallerDropTier(req, isAdmin, claims);
+          const maxUserQuotaBytes = tierInfo.quotaBytes;
           const existingFiles = await getStoredFiles();
           const currentUsedBytes = existingFiles
             .filter((f) => String(f.ownerEmail || "").toLowerCase() === ownerKey)
             .reduce((sum, f) => sum + (Number(f.size) || 0), 0);
           if (currentUsedBytes + buffer.byteLength > maxUserQuotaBytes) {
             res.writeHead(507, { "Content-Type": "application/json", ...SECURITY_HEADERS });
-            res.end(JSON.stringify({ error: "Persistent storage quota exceeded for this account." }));
+            res.end(JSON.stringify({ error: `Persistent storage quota exceeded for your ${tierInfo.label} plan.` }));
             return;
           }
           const sha256 = createHash("sha256").update(buffer).digest("hex");

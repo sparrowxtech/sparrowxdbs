@@ -20,7 +20,11 @@ import { ClientBillingHub } from "@/services/billing/components/ClientBillingHub
 import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/services/billing/components/UpiAutoPayModal";
 import { PurchasePolicyNotice } from "@/services/billing/components/PurchasePolicyNotice";
 import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
-import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
+import {
+  isServiceEnabled,
+  isServiceTemporarilyDisabled,
+} from "@/services/platform/lib/service-availability";
+import { DROP_PAID_PLANS } from "@/services/drop/lib/drop-plans";
 
 export const Route = createFileRoute("/billing")({
   head: () =>
@@ -88,10 +92,12 @@ const BILLING_CATALOG: BillingCatalogItem[] = [
     category: "game",
     service: "game",
     planId: "game-starter",
-    name: "Game Hosting Starter",
-    description: "Low-latency APAC game servers with panel access.",
+    name: "Game Hosting",
+    description: "Low-latency APAC game servers with instant Pterodactyl panel provisioning.",
     priceInr: 199,
-    unitLabel: "₹199/mo",
+    unitLabel: "from ₹199/mo",
+    href: "/game/dashboard",
+    ctaLabel: "Deploy Game Server",
   },
   {
     id: "db-starter",
@@ -113,26 +119,16 @@ const BILLING_CATALOG: BillingCatalogItem[] = [
     priceInr: 1199,
     unitLabel: "₹1,199/mo",
   },
-  {
-    id: "drop-pro-vault",
+  ...DROP_PAID_PLANS.map((plan): BillingCatalogItem => ({
+    id: plan.id,
     category: "drop",
     service: "drop",
-    planId: "drop-pro-vault",
-    name: "Drop Pro Vault (500 GB)",
-    description: "500 GB saved vault and files up to 5 GB each.",
-    priceInr: 199,
-    unitLabel: "₹199/mo",
-  },
-  {
-    id: "drop-pro-max",
-    category: "drop",
-    service: "drop",
-    planId: "drop-pro-max",
-    name: "Drop Pro Max (1 TB)",
-    description: "1 TB team storage with activity logs.",
-    priceInr: 499,
-    unitLabel: "₹499/mo",
-  },
+    planId: plan.id,
+    name: `Drop ${plan.name} (${plan.maxUploadLabel} Upload)`,
+    description: `${plan.shortQuotaLabel} saved vault · up to ${plan.maxUploadLabel} max per file with resumable uploads.`,
+    priceInr: plan.priceMonthlyInr,
+    unitLabel: `₹${plan.priceMonthlyInr}/mo`,
+  })),
   {
     id: "deploy-pro",
     category: "deploy",
@@ -231,10 +227,18 @@ function BillingPage() {
     setCheckout(target);
   };
 
+  const isCategoryEnabled = (cat: ServiceCategory) => {
+    if (cat === "all") return true;
+    return isServiceEnabled(cat);
+  };
+
+  const activeCategoryTabs = CATEGORY_TABS.filter((cat) => isCategoryEnabled(cat.id));
+  const enabledCatalog = BILLING_CATALOG.filter((item) => isCategoryEnabled(item.category));
+
   const visiblePlans =
     activeCategory === "all"
-      ? BILLING_CATALOG
-      : BILLING_CATALOG.filter((item) => item.category === activeCategory);
+      ? enabledCatalog
+      : enabledCatalog.filter((item) => item.category === activeCategory);
 
   const safeTopup = Math.max(10, Math.min(500_000, Math.round(Number(topupAmount) || 0)));
 
@@ -265,10 +269,18 @@ function BillingPage() {
 
           <nav aria-label="Services" className="hidden md:flex items-center gap-5 text-xs text-zinc-400">
             <a href="/" className="hover:text-white transition-colors">Home</a>
-            <a href="https://infra.sparrowx.net" className="hover:text-white transition-colors">Infra</a>
-            <a href="/game" className="hover:text-white transition-colors">Game</a>
-            <a href="https://db.sparrowx.net" className="hover:text-white transition-colors">DB</a>
-            <a href="https://file.sparrowx.net" className="hover:text-white transition-colors">Drop</a>
+            {isServiceEnabled("infra") && (
+              <a href="https://infra.sparrowx.net" className="hover:text-white transition-colors">Infra</a>
+            )}
+            {isServiceEnabled("game") && (
+              <a href="/game" className="hover:text-white transition-colors">Game</a>
+            )}
+            {isServiceEnabled("db") && (
+              <a href="https://db.sparrowx.net" className="hover:text-white transition-colors">DB</a>
+            )}
+            {isServiceEnabled("drop") && (
+              <a href="https://file.sparrowx.net" className="hover:text-white transition-colors">Drop</a>
+            )}
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0">
@@ -389,7 +401,7 @@ function BillingPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-xl font-semibold text-white tracking-tight">Plans &amp; Services</h2>
             <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
-              {CATEGORY_TABS.map((cat) => (
+              {activeCategoryTabs.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"

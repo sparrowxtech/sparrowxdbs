@@ -169,7 +169,44 @@ export const Route = createFileRoute("/api/pay/order")({
           const rawCycle = String(rawMeta.billingCycle || body.billingCycle || "monthly").trim().toLowerCase();
           const billingCycle: "monthly" | "quarterly" | "annual" =
             rawCycle === "annual" ? "annual" : rawCycle === "quarterly" ? "quarterly" : "monthly";
-          let verifiedPeriodDays = billingCycle === "annual" ? 365 : billingCycle === "quarterly" ? 90 : 30;
+          const isSemiannual = rawCycle === "semiannual";
+          let verifiedPeriodDays = billingCycle === "annual" ? 365 : isSemiannual ? 180 : billingCycle === "quarterly" ? 90 : 30;
+
+          // Pre-launch safety: block creating NEW service orders (non-invoice, non-wallet) for disabled/retired services
+          const requestedInvoiceId =
+            typeof rawMeta.invoiceId === "string" ? rawMeta.invoiceId.trim().slice(0, 80) : "";
+          if (!requestedInvoiceId && service !== "wallet") {
+            const { getServiceStatus, type SwitchableServiceKey } = await import(
+              "@/services/platform/lib/service-availability"
+            );
+            const switchMap: Partial<Record<PayService, SwitchableServiceKey>> = {
+              db: "db",
+              deploy: "deploy",
+              gateway: "gateway",
+              infra: "infra",
+              game: "game",
+              drop: "drop",
+              ai: "ai",
+              shield: "security",
+              netsec: "security",
+            };
+            const switchKey = switchMap[service];
+            if (switchKey) {
+              const switchStatus = getServiceStatus(switchKey);
+              if (switchStatus !== "enabled") {
+                return Response.json(
+                  {
+                    ok: false,
+                    error:
+                      switchStatus === "retired"
+                        ? "This service has been permanently retired and is no longer accepting orders."
+                        : "This service is temporarily disabled and not accepting new orders right now.",
+                  },
+                  { status: switchStatus === "retired" ? 410 : 503, headers: { "Cache-Control": "no-store" } },
+                );
+              }
+            }
+          }
 
           // Security (C-04): Authoritative server-side SKU pricing & hardware specs across ALL services.
           // Never trust client-supplied prices, arbitrary hardware specs, or unvalidated category overrides.
@@ -182,9 +219,6 @@ export const Route = createFileRoute("/api/pay/order")({
           let verifiedNightlyBackup = false;
           let verifiedWireguardMesh = true;
           let verifiedInvoiceId: string | undefined;
-
-          const requestedInvoiceId =
-            typeof rawMeta.invoiceId === "string" ? rawMeta.invoiceId.trim().slice(0, 80) : "";
 
           if (requestedInvoiceId) {
             const { getInvoiceById } = await import("@/services/billing/server/paymenter-engine.server");
@@ -316,7 +350,9 @@ export const Route = createFileRoute("/api/pay/order")({
             const inrPerUsd = Math.max(50, Number(process.env.SPARROWX_INR_PER_USDT) || 86);
             amountInr = Math.max(429, Math.round(usdTotal * inrPerUsd));
           } else if (service === "drop") {
-            const DROP_SKUS: Record<
+            const { findDropPlanById } = await import("@/services/drop/lib/drop-plans");
+            // Keep exact legacy SKU labels & prices for existing tests/invoices
+            const LEGACY_DROP_SKUS: Record<
               string,
               { planName: string; monthlyInr: number; forceAnnual?: boolean }
             > = {
@@ -343,22 +379,31 @@ export const Route = createFileRoute("/api/pay/order")({
                 forceAnnual: true,
               },
             };
-            const matchedDrop = DROP_SKUS[planId];
-            if (!matchedDrop) {
+            const cleanDropId = planId.trim().toLowerCase();
+            const legacyMatch = LEGACY_DROP_SKUS[cleanDropId];
+            const tieredMatch = !legacyMatch ? findDropPlanById(cleanDropId) : null;
+            if (!legacyMatch && !tieredMatch) {
               return Response.json(
                 { ok: false, error: "Invalid SparrowX Drop plan selected." },
                 { status: 400, headers: { "Cache-Control": "no-store" } },
               );
             }
-            const isAnnual = Boolean(matchedDrop.forceAnnual) || billingCycle === "annual";
-            const isQuarterly = !isAnnual && billingCycle === "quarterly";
-            verifiedPeriodDays = isAnnual ? 365 : isQuarterly ? 90 : 30;
-            planName = matchedDrop.planName;
+            const resolvedPlanName = legacyMatch ? legacyMatch.planName : tieredMatch!.fullName;
+            const resolvedMonthlyInr = legacyMatch ? legacyMatch.monthlyInr : tieredMatch!.priceMonthlyInr;
+            const isAnnual =
+              Boolean(legacyMatch?.forceAnnual) ||
+              cleanDropId.endsWith("-annual") ||
+              billingCycle === "annual";
+            const isQuarterly = !isAnnual && !isSemiannual && billingCycle === "quarterly";
+            verifiedPeriodDays = isAnnual ? 365 : isSemiannual ? 180 : isQuarterly ? 90 : 30;
+            planName = resolvedPlanName;
             amountInr = isAnnual
-              ? Math.round(matchedDrop.monthlyInr * 12 * 0.8)
-              : isQuarterly
-                ? Math.round(matchedDrop.monthlyInr * 3 * 0.85)
-                : matchedDrop.monthlyInr;
+              ? Math.round(resolvedMonthlyInr * 12 * 0.8)
+              : isSemiannual
+                ? Math.round(resolvedMonthlyInr * 6 * 0.82)
+                : isQuarterly
+                  ? Math.round(resolvedMonthlyInr * 3 * 0.85)
+                  : resolvedMonthlyInr;
           } else {
             // Authoritative minimum SKU pricing for Deploy, AI, Agents, DPDP, Gateway, Game plans
             const SERVICE_MIN_MONTHLY_INR: Record<string, number> = {
