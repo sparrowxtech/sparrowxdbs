@@ -2052,11 +2052,11 @@ export function SparrowxInfraDashboard() {
       )}
 
       {/* Main Two-Column Cloud Control Plane */}
-      <div className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-[276px_1fr] gap-4 sm:gap-6 items-start">
+      <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-8 py-6 sm:py-9 grid grid-cols-1 lg:grid-cols-[288px_1fr] gap-6 sm:gap-8 items-start">
         {/* Left Sidebar: Interactive Instance List + Navigation */}
-        <aside className="min-w-0 space-y-3 sm:space-y-4 lg:sticky lg:top-20">
+        <aside className="min-w-0 space-y-5 lg:sticky lg:top-20">
           {/* Fleet / Instance Switcher Card */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#0A0E16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] p-3.5 space-y-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0A0E16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between px-0.5">
               <span className="text-xs font-medium text-zinc-400">
                 {isAdmin && fleetScope === "fleet"
@@ -2161,7 +2161,7 @@ export function SparrowxInfraDashboard() {
                 id="spx-server-switcher"
                 role="listbox"
                 aria-label="Compute instances"
-                className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5"
+                className="space-y-2.5 max-h-60 overflow-y-auto pr-0.5"
               >
                 {filteredServers.map((srv) => {
                   const isSelected = activeServer?.id === srv.id;
@@ -2194,7 +2194,7 @@ export function SparrowxInfraDashboard() {
                           setSelectedId(srv.id);
                         }
                       }}
-                      className={`group w-full text-left rounded-xl border px-3 py-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50 ${
+                      className={`group w-full text-left rounded-xl border px-3.5 py-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50 ${
                         isSelected
                           ? "border-sky-400/45 bg-sky-400/[0.09] shadow-[inset_0_1px_0_rgba(56,189,248,0.18)]"
                           : "border-white/[0.06] bg-[#04060A] hover:border-white/15 hover:bg-white/[0.03]"
@@ -2316,7 +2316,7 @@ export function SparrowxInfraDashboard() {
         </aside>
 
         {/* Right Workspace Content */}
-        <main className="min-w-0 space-y-5">
+        <main className="min-w-0 space-y-7">
           <ServiceDemoGate
             service="infra"
             serviceName="SparrowX Cloud Infra"
@@ -2350,7 +2350,7 @@ export function SparrowxInfraDashboard() {
                   : "";
                 return (
               <div className="rounded-2xl border border-white/[0.08] bg-[#050505] overflow-hidden">
-                <div className="p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                <div className="p-5 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
@@ -2409,7 +2409,7 @@ export function SparrowxInfraDashboard() {
                   </div>
 
                   {/* Practical Quick Actions Bar */}
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {!isEffectivelyRunning ? (
                       <button
                         type="button"
@@ -2541,7 +2541,7 @@ export function SparrowxInfraDashboard() {
                 </div>
 
                 {/* Quick-Copy SSH / RDP Connection Bar */}
-                <div className="border-t border-white/[0.08] bg-black px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="border-t border-white/[0.08] bg-black px-5 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                     <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 shrink-0">
                       {isWindowsHeader ? "Quick RDP" : "Quick SSH"}
@@ -2594,21 +2594,21 @@ export function SparrowxInfraDashboard() {
 
                 {/* Integrated Hairline Spec Strip */}
                 <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t border-white/[0.08] bg-[#0A0A0A] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] text-xs">
-                  <div className="px-4 py-2.5">
+                  <div className="px-4 sm:px-5 py-3.5">
                     <dt className="text-[11px] text-zinc-400">Plan</dt>
                     <dd className="font-medium text-zinc-100 truncate mt-0.5">{activeServer.planName}</dd>
                   </div>
-                  <div className="px-4 py-2.5">
+                  <div className="px-4 sm:px-5 py-3.5">
                     <dt className="text-[11px] text-zinc-400">Operating System</dt>
                     <dd className="font-medium text-zinc-100 truncate mt-0.5">{activeServer.os}</dd>
                   </div>
-                  <div className="px-4 py-2.5">
+                  <div className="px-4 sm:px-5 py-3.5">
                     <dt className="text-[11px] text-zinc-400">Primary IPv4</dt>
                     <dd className={`font-mono font-medium truncate mt-0.5 ${hasAssignedIpv4 ? "text-zinc-100" : "text-amber-300"}`}>
                       {hasAssignedIpv4 ? activeServer.ipv4 : "Pending allocation"}
                     </dd>
                   </div>
-                  <div className="px-4 py-2.5">
+                  <div className="px-4 sm:px-5 py-3.5">
                     <dt className="text-[11px] text-zinc-400">
                       {isAdmin ? "Region & VMID" : "Region & Instance"}
                     </dt>
@@ -2618,7 +2618,7 @@ export function SparrowxInfraDashboard() {
                         : `${activeServer.region} · Cloud VPS`}
                     </dd>
                   </div>
-                  <div className="px-4 py-2.5 col-span-2 sm:col-span-1">
+                  <div className="px-4 sm:px-5 py-3.5 col-span-2 sm:col-span-1">
                     <dt className="text-[11px] text-zinc-400">Uptime</dt>
                     <dd className="font-medium text-zinc-100 truncate mt-0.5 tabular-nums">
                       {displayUptimeSeconds <= 0 && !telemetryLive

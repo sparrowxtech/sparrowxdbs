@@ -1184,7 +1184,7 @@ export function ClientPortalView({
                         </Button>
                       </section>
                     ) : (
-                      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <section className="grid gap-5 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
                         {filteredUnified.map((item) => {
                           const isActiveStatus =
                             item.status.toLowerCase() === "active" ||
@@ -1204,7 +1204,7 @@ export function ClientPortalView({
                           const copyId = `copy-${item.id}`;
                           return (
                             <article
-                              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-5 transition-all hover:border-primary hover:shadow-md"
+                              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-6 transition-all hover:border-primary hover:shadow-md"
                               key={item.id}
                             >
                               <div>
@@ -1385,7 +1385,7 @@ export function ClientPortalView({
                           const copyId = `copy-tnt-${srv.id}`;
                           return (
                             <article
-                              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-5 transition-all hover:border-primary hover:shadow-md"
+                              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-6 transition-all hover:border-primary hover:shadow-md"
                               key={srv.id}
                             >
                               <div>
@@ -1527,7 +1527,7 @@ export function ClientPortalView({
             })()}
 
             {/* Always-Visible SparrowX Services Routing Catalog */}
-            <section className="space-y-3 pt-2">
+            <section className="space-y-4 pt-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-foreground">
@@ -1538,11 +1538,11 @@ export function ClientPortalView({
                   </p>
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-4 sm:gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {SPARROWX_ROUTING_SERVICES.map((svc) => (
                   <div
                     key={svc.id}
-                    className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 hover:border-primary/50 transition-colors"
+                    className="flex flex-col justify-between rounded-lg border border-border bg-card p-5 hover:border-primary/50 transition-colors"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -1774,16 +1774,16 @@ export function ClientPortalView({
 
         {/* TAB 2: SUBSCRIPTIONS, PLANS & DUE DATES */}
         {currentAreaTab === "Subscriptions & Due Dates" && (
-          <section className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="border border-border bg-card p-4">
+          <section className="space-y-6">
+            <div className="grid gap-5 sm:grid-cols-3">
+              <div className="border border-border bg-card p-5">
                 <span className="text-xs text-muted-foreground">Active Services</span>
                 <div className="mt-2 font-display text-2xl font-semibold">{totalActiveServicesCount}</div>
                 <span className="mt-1 block text-[11px] text-success">
                   Live synced across all SparrowX platforms
                 </span>
               </div>
-              <div className="border border-border bg-card p-4">
+              <div className="border border-border bg-card p-5">
                 <span className="text-xs text-muted-foreground">SparrowX Central Wallet</span>
                 <div className="mt-2 font-display text-2xl font-semibold flex items-center gap-2 text-[#C7D2FE]">
                   <SparrowxCoinIcon className="size-6" />
@@ -1793,7 +1793,7 @@ export function ClientPortalView({
                   1 Coin = ₹1.00 INR · Universal department balance
                 </span>
               </div>
-              <div className="border border-border bg-card p-4">
+              <div className="border border-border bg-card p-5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">Auto-Renew Protection</span>
                   <Button
@@ -1910,10 +1910,10 @@ export function ClientPortalView({
 
         {currentAreaTab === "Billing & Credits" && (() => {
           return (
-            <section className="space-y-6 min-w-0">
+            <section className="space-y-8 min-w-0">
               {/* 1. Hero SparrowX Coins Central Wallet HUD */}
-              <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#050505] p-4 sm:p-6">
-                <div className="relative grid grid-cols-1 lg:grid-cols-12 items-center gap-6">
+              <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#050505] p-6 sm:p-8">
+                <div className="relative grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
                   <div className="lg:col-span-7 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C7D2FE]">
                       <SparrowxCoinIcon className="size-5 shrink-0" />
@@ -1996,23 +1996,23 @@ export function ClientPortalView({
                 </div>
 
                 {/* Department Auto-Debit Integration Bar */}
-                <div className="mt-6 pt-4 border-t border-border/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center">
-                  <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+                <div className="mt-8 pt-6 border-t border-border/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
+                  <div className="rounded-xl border border-border/60 bg-background/50 p-4">
                     <div className="text-[10px] uppercase font-semibold text-muted-foreground">SparrowX Edge Shield</div>
                     <div className="mt-1 font-mono text-xs font-bold text-emerald-400">Always-on WAF</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">Included edge protection</div>
                   </div>
-                  <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+                  <div className="rounded-xl border border-border/60 bg-background/50 p-4">
                     <div className="text-[10px] uppercase font-semibold text-muted-foreground">Cloud Database</div>
                     <div className="mt-1 font-mono text-xs font-bold text-sky-400">Storage &amp; PgBouncer</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">0% Egress tax</div>
                   </div>
-                  <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+                  <div className="rounded-xl border border-border/60 bg-background/50 p-4">
                     <div className="text-[10px] uppercase font-semibold text-muted-foreground">Cloud Infra</div>
                     <div className="mt-1 font-mono text-xs font-bold text-orange-400">Cloud VPS / VDS</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">Monthly billing via Coins</div>
                   </div>
-                  <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+                  <div className="rounded-xl border border-border/60 bg-background/50 p-4">
                     <div className="text-[10px] uppercase font-semibold text-muted-foreground">Game Hosting</div>
                     <div className="mt-1 font-mono text-xs font-bold text-purple-400">FiveM / SA-MP / MC</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">Pterodactyl panel nodes</div>
@@ -2037,7 +2037,7 @@ export function ClientPortalView({
                   </div>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
                   {[
                     {
                       id: "starter",
@@ -2079,7 +2079,7 @@ export function ClientPortalView({
                   ].map((pkg) => (
                     <div
                       key={pkg.id}
-                      className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-colors ${
+                      className={`relative flex flex-col justify-between rounded-2xl border p-6 transition-colors ${
                         pkg.popular
                           ? "border-white/25 bg-[#0A0A0A] hover:border-white/40"
                           : "border-white/[0.08] bg-[#050505] hover:border-white/20"
@@ -2138,7 +2138,7 @@ export function ClientPortalView({
               </div>
 
               {/* 3. SparrowX Ecosystem Architecture Clarification Card */}
-              <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 space-y-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 sm:p-7 space-y-4">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="size-5 text-primary" />
                   <h3 className="text-sm font-bold text-foreground">
@@ -2148,16 +2148,16 @@ export function ClientPortalView({
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   <strong>Cloud DB</strong>, <strong>Cloud Infra</strong>, <strong>Deploy PaaS</strong>, and <strong>Game Hosting</strong> are integrated departments of SparrowX. Instead of forcing you into rigid, siloed monthly subscription tiers (such as legacy single-domain or request caps), the entire platform runs on a unified <strong>SparrowX Coins wallet</strong>.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-[11px] text-zinc-300">
-                  <div className="rounded-xl border border-border/60 bg-background/60 p-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-[11px] text-zinc-300">
+                  <div className="rounded-xl border border-border/60 bg-background/60 p-4">
                     <strong className="text-white block mb-0.5">1. Universal Wallet</strong>
                     One coin balance pays for your edge protection, PostgreSQL queries, VPS compute, and game server slots.
                   </div>
-                  <div className="rounded-xl border border-border/60 bg-background/60 p-3">
+                  <div className="rounded-xl border border-border/60 bg-background/60 p-4">
                     <strong className="text-white block mb-0.5">2. No Forced Lock-in</strong>
                     Stop or pause services at any time. Unused SparrowX Coins never expire and remain safe in your sovereign account.
                   </div>
-                  <div className="rounded-xl border border-border/60 bg-background/60 p-3">
+                  <div className="rounded-xl border border-border/60 bg-background/60 p-4">
                     <strong className="text-white block mb-0.5">3. Bank-Grade Security</strong>
                     Encrypted storage with instant payment verification.
                   </div>

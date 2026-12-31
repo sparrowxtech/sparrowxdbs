@@ -620,7 +620,7 @@ print(response.json())`;
       </header>
 
       {/* Main Two-Pane Technical Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 lg:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6 min-w-0">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-7 sm:py-10 space-y-7 sm:space-y-8 min-w-0">
         <ServiceBillingDrawer
           state={billingDrawer}
           onClose={() => setBillingDrawer({ open: false })}
@@ -634,7 +634,7 @@ print(response.json())`;
           description="Expose your hosted PostgreSQL tables over authenticated REST APIs with scoped credentials. Contact our team on Discord or WhatsApp for a live walkthrough."
         >
         {/* Top Technical Banner & Server-Backed Scoped Key Vault */}
-        <div className="border border-white/[0.08] bg-[#0A0A0A] rounded-md p-6 space-y-5">
+        <div className="border border-white/[0.08] bg-[#0A0A0A] rounded-md p-6 sm:p-8 space-y-6">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white font-mono">
@@ -721,11 +721,11 @@ print(response.json())`;
           )}
 
           {gatewayKeys.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs font-mono">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs font-mono">
               {gatewayKeys.map((k) => (
                 <div
                   key={k.id}
-                  className="rounded border border-white/[0.08] bg-[#111111] px-3 py-2.5 flex items-center justify-between gap-2"
+                  className="rounded border border-white/[0.08] bg-[#111111] px-4 py-3 flex items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">

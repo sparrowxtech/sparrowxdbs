@@ -226,7 +226,7 @@ function ServerCard({
   const isSuspended = statusUpper === "SUSPENDED" || Boolean(s.isSuspended);
 
   return (
-    <article className="rounded-2xl border border-white/[0.08] bg-black p-5 flex flex-col justify-between transition-colors hover:border-white/20">
+    <article className="rounded-2xl border border-white/[0.08] bg-black p-6 flex flex-col justify-between transition-colors hover:border-white/20">
       <div>
         {/* Card Header + Live Status Dot */}
         <div className="flex items-start gap-3">
@@ -292,7 +292,7 @@ function ServerCard({
         </button>
 
         {/* CPU / RAM / Disk Usage Bars */}
-        <div className="mt-3.5 grid gap-2 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <UsageBar label="CPU" used={s.cpuUsed} limit={s.cpuLimit} unit="%" />
           <UsageBar label="RAM" used={s.ramUsedMb} limit={s.ramLimitMb} unit="MB" />
           <UsageBar label="Disk" used={diskUsedGb} limit={s.diskLimitGb} unit="GB" />
@@ -304,7 +304,7 @@ function ServerCard({
         )}
 
         {/* Direct Auto-SSO Deep-Links straight to Panel sub-pages */}
-        <div className="mt-3.5 grid grid-cols-4 gap-1.5" aria-label={`Quick Panel SSO links for ${s.name}`}>
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label={`Quick Panel SSO links for ${s.name}`}>
           {CARD_QUICK_SSO.map((item) => {
             const Icon = item.icon;
             return (
@@ -505,7 +505,7 @@ export function ServerList({
   const { data, isLoading, isFetching, error, refetch } = useServers();
 
   return (
-    <section id="servers" className="rounded-2xl border border-white/[0.08] bg-[#050505] scroll-mt-24 p-5 sm:p-6">
+    <section id="servers" className="rounded-2xl border border-white/[0.08] bg-[#050505] scroll-mt-24 p-6 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-semibold text-white">Your Servers · Live Panel Control</h2>
@@ -563,7 +563,7 @@ export function ServerList({
         </div>
       )}
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {isLoading &&
           [0, 1].map((i) => <Skeleton key={i} className="h-60 rounded-2xl bg-[#0A0A0A]" />)}
         {!isLoading && data?.length === 0 && (

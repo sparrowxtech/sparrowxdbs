@@ -231,7 +231,7 @@ export function SparrowxDeployDashboard() {
       }))}
       onQuickRedeploy={handleQuickRedeploy}
     >
-      <div className="space-y-6 min-w-0">
+      <div className="space-y-8 min-w-0">
         {/* Non-destructive network / 503 status bar */}
         {(apiWarning || networkError) && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 sm:px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
@@ -322,8 +322,8 @@ export function SparrowxDeployDashboard() {
         </div>
 
         {/* 4 Compact Inline Telemetry KPI Cards */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
+        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+          <div className="rounded-xl spx-obsidian-card p-5 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>Active Deployments</span>
               <Rocket className="size-3.5 text-zinc-500 shrink-0" />
@@ -341,7 +341,7 @@ export function SparrowxDeployDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
+          <div className="rounded-xl spx-obsidian-card p-5 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>Auto-SSL Namespace</span>
               <Globe className="size-3.5 text-zinc-500 shrink-0" />
@@ -357,7 +357,7 @@ export function SparrowxDeployDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
+          <div className="rounded-xl spx-obsidian-card p-5 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>DDoS Shield</span>
               <ShieldCheck className="size-3.5 text-emerald-400 shrink-0" />
@@ -368,7 +368,7 @@ export function SparrowxDeployDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl spx-obsidian-card p-4 space-y-2 min-w-0">
+          <div className="rounded-xl spx-obsidian-card p-5 space-y-2.5 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-zinc-400">
               <span>Monthly Bandwidth</span>
               <Activity className="size-3.5 text-sky-400" />
@@ -420,9 +420,9 @@ export function SparrowxDeployDashboard() {
           </div>
         ) : projects.length === 0 ? (
           /* High-Craft Empty State Onboarding Workspace */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
             {/* Left: GitHub Repo Importer */}
-            <div className="lg:col-span-6 rounded-2xl spx-obsidian-card p-4 sm:p-6 flex flex-col justify-between space-y-5 min-w-0">
+            <div className="lg:col-span-6 rounded-2xl spx-obsidian-card p-5 sm:p-7 flex flex-col justify-between space-y-6 min-w-0">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">

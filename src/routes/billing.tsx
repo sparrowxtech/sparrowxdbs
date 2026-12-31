@@ -302,10 +302,10 @@ function BillingPage() {
         </div>
       </header>
 
-      <main id="main-content" className="flex-1 max-w-6xl w-full min-w-0 mx-auto px-3 sm:px-6 py-6 sm:py-12 space-y-8 sm:space-y-12">
+      <main id="main-content" className="flex-1 max-w-6xl w-full min-w-0 mx-auto px-4 sm:px-8 py-8 sm:py-14 space-y-10 sm:space-y-14">
         {/* Asymmetric Top Overview & Sparrow Credits Top-Up */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-          <div className="lg:col-span-5 min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-4 sm:p-7 flex flex-col justify-between gap-5 sm:gap-6">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 items-stretch">
+          <div className="lg:col-span-5 min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-5 sm:p-8 flex flex-col justify-between gap-6">
             <div className="space-y-2">
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
                 Billing &amp; Credits
@@ -335,15 +335,15 @@ function BillingPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-7 min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-4 sm:p-7 flex flex-col justify-between gap-5">
-            <div className="space-y-1">
+          <div className="lg:col-span-7 min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-5 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-1.5">
               <h2 className="text-lg font-semibold text-white">Add Sparrow Credits</h2>
               <p className="text-xs text-zinc-400">
                 Top up once and pay instantly across every service.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {CREDIT_PRESETS.map((preset) => (
                 <button
                   key={preset}
@@ -397,8 +397,8 @@ function BillingPage() {
         </section>
 
         {/* Section 2: All Services Catalog */}
-        <section className="space-y-5 min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="space-y-6 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <h2 className="text-xl font-semibold text-white tracking-tight">Plans &amp; Services</h2>
             <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
               {activeCategoryTabs.map((cat) => (
@@ -419,11 +419,11 @@ function BillingPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {visiblePlans.map((plan) => (
               <div
                 key={plan.id}
-                className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-4 sm:p-5 flex flex-col justify-between gap-5"
+                className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#0c1018] p-5 sm:p-6 flex flex-col justify-between gap-6"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -471,7 +471,7 @@ function BillingPage() {
         </section>
 
         {/* Section 3: Active Services, Invoices & Support Tickets */}
-        <section className="space-y-4 pt-2 border-t border-white/[0.08] min-w-0">
+        <section className="space-y-6 pt-6 border-t border-white/[0.08] min-w-0">
           <h2 className="text-xl font-semibold text-white tracking-tight">
             Services, Invoices &amp; Support
           </h2>

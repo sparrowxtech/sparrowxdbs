@@ -4295,11 +4295,11 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
             sidebarCollapsed ? "w-13" : "w-13 md:w-52"
           } border-r border-[#2e2e2e] bg-[#121212] flex flex-col justify-between shrink-0 transition-all`}
         >
-          <div className="flex-1 overflow-y-auto py-2 px-1.5 space-y-3">
+          <div className="flex-1 overflow-y-auto py-3 px-2 space-y-4">
             {PRIMARY_NAV_GROUPS.map((group, gIdx) => (
               <div
                 key={group.group}
-                className={gIdx > 0 ? "pt-2 border-t border-[#242424] space-y-0.5" : "space-y-0.5"}
+                className={gIdx > 0 ? "pt-3 border-t border-[#242424] space-y-1" : "space-y-1"}
               >
                 {group.items.map((item) => {
                   const Icon = item.icon;
@@ -4721,7 +4721,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
           {/* VIEW: PROJECT OVERVIEW (LIVE POSTGRESQL TELEMETRY)              */}
           {/* =============================================================== */}
           {activeSection === "overview" && (
-            <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
+            <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6 sm:space-y-8">
               <ServiceConfigGuard required={["postgres", "postgrest", "smtp"]} compact />
 
               {clusterHealth?.ok && !clusterHealth.pgvectorAvailable && (
@@ -4823,7 +4823,7 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
               </div>
 
               {/* Status 2x2 Cards (100% Live PostgreSQL Cluster Data) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 tabular-nums">
                 {[
                   {
                     icon: CheckCircle2,

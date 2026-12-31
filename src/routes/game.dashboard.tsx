@@ -531,7 +531,7 @@ function GameDashboard() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-5 sm:space-y-6 px-3 sm:px-6 py-5 sm:py-7 min-w-0">
+      <main className="mx-auto max-w-7xl space-y-7 sm:space-y-9 px-4 sm:px-8 py-6 sm:py-10 min-w-0">
         {authBanner && (
           <div
             role="alert"
@@ -608,11 +608,11 @@ function GameDashboard() {
         <ServiceConfigGuard required={["pterodactyl", "pteroLiveUsage"]} compact />
 
         {/* Sleek Midnight-Black Account & Paymenter KPI Header */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-4 sm:p-6">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-7">
           {isLoading || !data ? (
             <Skeleton className="h-36 rounded-xl bg-black" />
           ) : (
-            <div className="space-y-4 sm:space-y-5">
+            <div className="space-y-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                   {data.user.avatarUrl ? (
@@ -672,11 +672,11 @@ function GameDashboard() {
               </div>
 
               {/* Clean Jet-Black KPI Tiles (Panel Sync Health visible to admins only) */}
-              <div className={`grid grid-cols-2 gap-2.5 sm:gap-3 ${data?.isAdmin ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+              <div className={`grid grid-cols-2 gap-3.5 sm:gap-5 ${data?.isAdmin ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab("servers")}
-                  className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
+                  className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-4 sm:p-5 text-left transition-colors hover:border-white/20 cursor-pointer"
                 >
                   <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
                     Active Servers / Services
@@ -692,7 +692,7 @@ function GameDashboard() {
                 <button
                   type="button"
                   onClick={() => setTopUp(true)}
-                  className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 text-left transition-colors hover:border-white/20 cursor-pointer"
+                  className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-4 sm:p-5 text-left transition-colors hover:border-white/20 cursor-pointer"
                 >
                   <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
                     Wallet Credits
@@ -712,7 +712,7 @@ function GameDashboard() {
                     setBillingTab("invoices");
                     setWorkspaceTab("billing");
                   }}
-                  className={`min-w-0 rounded-xl border p-3 sm:p-4 text-left transition-colors cursor-pointer ${
+                  className={`min-w-0 rounded-xl border p-4 sm:p-5 text-left transition-colors cursor-pointer ${
                     unpaidCount > 0
                       ? "border-amber-500/40 bg-[#0A0805] hover:border-amber-400/60"
                       : "border-white/[0.08] bg-black hover:border-white/20"
@@ -738,7 +738,7 @@ function GameDashboard() {
                 </button>
 
                 {data?.isAdmin && (
-                  <div className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-3 sm:p-4 flex flex-col justify-between">
+                  <div className="min-w-0 rounded-xl border border-white/[0.08] bg-black p-4 sm:p-5 flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 truncate">
                         Panel Sync Health
@@ -768,7 +768,7 @@ function GameDashboard() {
               {/* Clean Quick-Action Bar */}
               <div
                 aria-label="Quick client actions"
-                className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 border-t border-white/[0.08] pt-4"
+                className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 border-t border-white/[0.08] pt-5"
               >
                 <button
                   type="button"
@@ -822,7 +822,7 @@ function GameDashboard() {
               </div>
 
               {/* Slim Promo Row */}
-              <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="flex items-center gap-2 text-xs text-zinc-400">
                   <Gift className="size-3.5 shrink-0 text-zinc-300" />
                   <span>Have a promo code? Credit SparrowCoins instantly.</span>
@@ -899,9 +899,9 @@ function GameDashboard() {
 
         {/* Active Tab Workspace */}
         {workspaceTab === "servers" && (
-          <div className="space-y-6">
-            <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
-              <div className="space-y-4 min-w-0">
+          <div className="space-y-8">
+            <div className="grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
+              <div className="space-y-5 min-w-0">
                 <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <button
                     type="button"
@@ -961,7 +961,7 @@ function GameDashboard() {
         )}
 
         {workspaceTab === "deploy" && (
-          <div className="space-y-6">
+          <div className="space-y-8">
             {data && (
               <div id="game-deploy-plans" className="scroll-mt-20">
                 <DeployPlans

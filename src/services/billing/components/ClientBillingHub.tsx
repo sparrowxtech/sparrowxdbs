@@ -548,9 +548,9 @@ export function ClientBillingHub({
   ];
 
   return (
-    <div className="space-y-5 text-[#F4F6FA] min-w-0 max-w-full">
+    <div className="space-y-7 text-[#F4F6FA] min-w-0 max-w-full">
       {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className={`${compact ? "text-lg" : "text-xl sm:text-2xl"} font-semibold tracking-tight text-white`}>
             Client Billing &amp; Support Hub
@@ -622,38 +622,38 @@ export function ClientBillingHub({
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Active Services</p>
-          <p className="text-2xl font-bold text-white mt-1 tabular-nums">{data?.kpis.activeServices ?? 0}</p>
+          <p className="text-2xl font-bold text-white mt-1.5 tabular-nums">{data?.kpis.activeServices ?? 0}</p>
           {Boolean(data?.kpis.suspendedServices) && (
-            <p className="text-[11px] text-rose-300 mt-0.5">{data?.kpis.suspendedServices} suspended</p>
+            <p className="text-[11px] text-rose-300 mt-1">{data?.kpis.suspendedServices} suspended</p>
           )}
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Unpaid Invoices</p>
-          <p className="text-2xl font-bold text-amber-300 mt-1 tabular-nums">{data?.kpis.unpaidInvoicesCount ?? 0}</p>
-          <p className="text-[11px] text-zinc-400 mt-0.5">
+          <p className="text-2xl font-bold text-amber-300 mt-1.5 tabular-nums">{data?.kpis.unpaidInvoicesCount ?? 0}</p>
+          <p className="text-[11px] text-zinc-400 mt-1">
             ₹{(data?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} due
           </p>
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Open Tickets</p>
-          <p className="text-2xl font-bold text-sky-300 mt-1 tabular-nums">{data?.kpis.openTicketsCount ?? 0}</p>
-          <p className="text-[11px] text-zinc-400 mt-0.5">Staff helpdesk</p>
+          <p className="text-2xl font-bold text-sky-300 mt-1.5 tabular-nums">{data?.kpis.openTicketsCount ?? 0}</p>
+          <p className="text-[11px] text-zinc-400 mt-1">Staff helpdesk</p>
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Account Credits</p>
-          <p className="text-2xl font-bold text-emerald-300 mt-1 tabular-nums inline-flex items-center gap-1.5 max-w-full">
+          <p className="text-2xl font-bold text-emerald-300 mt-1.5 tabular-nums inline-flex items-center gap-1.5 max-w-full">
             <SparrowxCoinIcon className="size-5 shrink-0" size={20} lowPriority />
             <span className="truncate">{(data?.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}</span>
           </p>
-          <p className="text-[11px] text-zinc-400 mt-0.5">1 Coin = ₹1 INR</p>
+          <p className="text-[11px] text-zinc-400 mt-1">1 Coin = ₹1 INR</p>
         </div>
       </div>
 
       {/* Tab Navigation */}
-      <nav aria-label="Billing sections" className="flex items-center gap-1.5 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#050505] p-1">
+      <nav aria-label="Billing sections" className="flex items-center gap-2 overflow-x-auto max-w-full rounded-xl border border-white/[0.08] bg-[#050505] p-1.5">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -695,8 +695,8 @@ export function ClientBillingHub({
 
       {/* OVERVIEW */}
       {data && tab === "overview" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
+          <section className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Recent Services</h3>
               <button type="button" onClick={() => setTab("services")} className="text-xs text-[#93B4FF] hover:underline cursor-pointer">
@@ -706,12 +706,12 @@ export function ClientBillingHub({
             {services.length === 0 ? (
               <p className="text-xs text-zinc-400 py-4">No active services yet. Any paid plan automatically appears here.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {services.slice(0, 4).map((svc) => {
                   const countdown = formatRenewalCountdown(svc.nextDueDate || svc.expiresAt, svc.status);
                   const linkedInv = findLinkedInvoice(svc.id);
                   return (
-                    <div key={svc.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 text-xs">
+                    <div key={svc.id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-xs">
                       <div className="min-w-0">
                         <p className="font-semibold text-white truncate">{svc.productName}</p>
                         <p className="text-[11px] text-zinc-400 flex flex-wrap items-center gap-1.5">
@@ -738,7 +738,7 @@ export function ClientBillingHub({
             )}
           </section>
 
-          <section className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-3">
+          <section className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Recent Invoices</h3>
               <button type="button" onClick={() => setTab("invoices")} className="text-xs text-[#93B4FF] hover:underline cursor-pointer">
@@ -748,9 +748,9 @@ export function ClientBillingHub({
             {invoices.length === 0 ? (
               <p className="text-xs text-zinc-400 py-4">No invoices generated yet.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {invoices.slice(0, 4).map((inv) => (
-                  <div key={inv.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 text-xs">
+                  <div key={inv.id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-xs">
                     <div className="min-w-0">
                       <p className="font-mono font-semibold text-white">{inv.invoiceNumber}</p>
                       <p className="text-[11px] text-zinc-400 truncate">₹{inv.totalInr.toLocaleString("en-IN")} · Due {formatDate(inv.dueDate)}</p>
@@ -768,7 +768,7 @@ export function ClientBillingHub({
 
       {/* SERVICES */}
       {data && tab === "services" && (
-        <div className="space-y-3">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#050505] p-1">
               {(

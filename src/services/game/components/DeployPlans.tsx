@@ -63,7 +63,7 @@ export function DeployPlans({
   return (
     <section
       data-service={service}
-      className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-5"
+      className="rounded-2xl border border-white/[0.08] bg-[#050505] p-6 sm:p-7 space-y-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -125,14 +125,14 @@ export function DeployPlans({
       )}
 
       {/* Smart 5-Plan Grid tailored specifically to the active egg's logical RAM/CPU range */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-5">
         {activeProfile.plans.map((p) => {
           const cost = planCostCoins(p);
           return (
             <div
               key={p.id}
               className={cn(
-                "relative flex flex-col justify-between rounded-xl border bg-[#0A0A0A] p-4 transition-colors hover:border-white/25",
+                "relative flex flex-col justify-between rounded-xl border bg-[#0A0A0A] p-5 transition-colors hover:border-white/25",
                 p.popular
                   ? "border-emerald-500/50 bg-[#0A0A0A]"
                   : "border-white/[0.08]",

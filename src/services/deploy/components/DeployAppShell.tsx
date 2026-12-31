@@ -274,8 +274,8 @@ export function DeployAppShell({
       {/* Shell Body: 240px Left Navigation Rail + Content Canvas */}
       <div className="flex-1 flex min-h-0">
         {/* Desktop Rail */}
-        <aside className="hidden lg:flex w-60 shrink-0 border-r border-white/[0.07] bg-[#07090F] flex-col justify-between p-3">
-          <div className="space-y-4">
+        <aside className="hidden lg:flex w-60 shrink-0 border-r border-white/[0.07] bg-[#07090F] flex-col justify-between p-4">
+          <div className="space-y-5">
             <a
               href="/deploy/new"
               className="w-full h-9 rounded-lg spx-silver-btn inline-flex items-center justify-center gap-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
@@ -284,7 +284,7 @@ export function DeployAppShell({
               <span>New Project</span>
             </a>
 
-            <nav aria-label="Deploy Navigation" className="space-y-1">
+            <nav aria-label="Deploy Navigation" className="space-y-1.5">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeNav === item.id;
@@ -421,8 +421,8 @@ export function DeployAppShell({
         />
 
         {/* Main Workspace Canvas (Free Starter tier allows immediate dashboard access) */}
-        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-[1400px] mx-auto w-full">
-          <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-4" />
+        <main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-10 py-6 sm:py-8 max-w-[1400px] mx-auto w-full">
+          <ServiceConfigGuard required={["githubOAuth", "redis"]} compact className="mb-6" />
           {children}
         </main>
       </div>

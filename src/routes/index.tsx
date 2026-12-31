@@ -2770,7 +2770,7 @@ function Dashboard() {
           </div>
         )}
 
-        <main className="mx-auto flex w-full max-w-[1480px] flex-col gap-6 px-4 pt-7 pb-28 sm:px-7 sm:pb-36 lg:px-9">
+        <main className="mx-auto flex w-full max-w-[1480px] flex-col gap-8 px-4 pt-8 pb-28 sm:px-8 sm:pb-36 lg:px-10">
           {search.trim().length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs text-foreground backdrop-blur shadow-sm animate-in fade-in">
               <div className="flex items-center gap-2">

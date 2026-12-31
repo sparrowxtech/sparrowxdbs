@@ -2073,7 +2073,7 @@ export function SparrowxDropEngine() {
       </header>
 
       {/* Main Workspace */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-12 space-y-6 sm:space-y-8 min-w-0">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-14 space-y-8 sm:space-y-10 min-w-0">
         {/* Compact Mobile Mode Switcher */}
         {(!incomingDrop && !incomingPersistentId) && (
           <div className="flex md:hidden justify-center w-full">
@@ -2510,7 +2510,7 @@ export function SparrowxDropEngine() {
               </div>
             ) : (
               /* LOGGED IN: FULL SOVEREIGN FILE MANAGER WORKSPACE */
-              <div className="space-y-7">
+              <div className="space-y-9">
                 {/* User Session Bar */}
                 <div className="border border-white/[0.08] bg-[#080808] px-4 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
@@ -2552,8 +2552,8 @@ export function SparrowxDropEngine() {
                 </div>
 
                 {/* Storage Hardware Telemetry HUD */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-4 sm:p-5 space-y-2 min-w-0">
                     <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
                       <span className="truncate">Storage used</span>
                       <HardDrive className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
@@ -2562,7 +2562,7 @@ export function SparrowxDropEngine() {
                     <p className="text-[11px] text-zinc-500 font-mono tabular-nums truncate">Quota: {activeDropTier.quotaLabel}</p>
                   </div>
 
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-4 sm:p-5 space-y-2 min-w-0">
                     <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
                       <span className="truncate">Files</span>
                       <FolderOpen className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
@@ -2571,7 +2571,7 @@ export function SparrowxDropEngine() {
                     <p className="text-[11px] text-zinc-500 truncate">Saved until deleted</p>
                   </div>
 
-                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-3.5 sm:p-4 space-y-1.5 min-w-0">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080808] p-4 sm:p-5 space-y-2 min-w-0">
                     <div className="text-xs text-zinc-400 flex items-center justify-between gap-1">
                       <span className="truncate">Downloads</span>
                       <Download className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
@@ -2582,7 +2582,7 @@ export function SparrowxDropEngine() {
                 </div>
 
                 {/* Persistent Upload Dropzone */}
-                <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-3.5 sm:p-5 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+                <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
                   <div
                     onDragEnter={(e) => {
                       e.preventDefault();
