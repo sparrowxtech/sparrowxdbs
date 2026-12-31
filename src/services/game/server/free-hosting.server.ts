@@ -889,6 +889,47 @@ export async function checkDiscordGuildMembership(
   }
 }
 
+/**
+ * Automatically adds an OAuth-authorized Discord user to the configured SparrowX Discord server
+ * using the `guilds.join` OAuth2 scope and the bot's `CREATE_INSTANT_INVITE` permission.
+ * Discord responds with 201 Created (newly joined) or 204 No Content (already a member).
+ */
+export async function addDiscordUserToGuild(
+  discordUserId: string,
+  oauthAccessToken: string,
+  guildId: string,
+): Promise<{ attempted: boolean; joined: boolean; alreadyMember?: boolean; status?: number }> {
+  const botToken = env("DISCORD_BOT_TOKEN");
+  const cleanGuild = guildId.trim();
+  const cleanToken = oauthAccessToken.trim();
+  if (!botToken || !cleanGuild || !cleanToken || !/^\d{15,22}$/.test(discordUserId)) {
+    return { attempted: false, joined: false };
+  }
+  try {
+    const res = await fetch(
+      `https://discord.com/api/v10/guilds/${encodeURIComponent(cleanGuild)}/members/${encodeURIComponent(discordUserId)}`,
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bot ${botToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ access_token: cleanToken }),
+        signal: AbortSignal.timeout(6000),
+      },
+    );
+    if (res.status === 201) {
+      return { attempted: true, joined: true, alreadyMember: false, status: 201 };
+    }
+    if (res.status === 204) {
+      return { attempted: true, joined: true, alreadyMember: true, status: 204 };
+    }
+    return { attempted: true, joined: false, status: res.status };
+  } catch {
+    return { attempted: true, joined: false };
+  }
+}
+
 export async function getClientFreeTierProfile(clientId: string): Promise<{
   discordOauthId: string | null;
   discordOauthUsername: string | null;

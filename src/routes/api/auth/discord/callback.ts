@@ -160,9 +160,22 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
             },
           });
 
-          // Optional immediate guild membership feedback using OAuth guilds scope
+          // Automatically join the user into the configured SparrowX Discord server via `guilds.join`
           const config = await getFreeHostingConfig();
           if (config.discordGuildId) {
+            const { addDiscordUserToGuild } = await import(
+              "@/services/game/server/free-hosting.server"
+            );
+            const autoJoin = await addDiscordUserToGuild(
+              me.id,
+              tokenData.access_token,
+              config.discordGuildId,
+            );
+            if (autoJoin.joined) {
+              return redirectWith({ discord_linked: "1", discord_joined: "1" });
+            }
+
+            // Fallback: verify whether user is already in the guild if bot auto-join was skipped/failed
             const guildsRes = await fetch("https://discord.com/api/v10/users/@me/guilds", {
               headers: { Authorization: `Bearer ${tokenData.access_token}` },
               signal: AbortSignal.timeout(6000),
@@ -170,12 +183,13 @@ export const Route = createFileRoute("/api/auth/discord/callback")({
             if (guildsRes?.ok) {
               const guilds = (await guildsRes.json()) as Array<{ id?: string }>;
               const inGuild = guilds.some((g) => g.id === config.discordGuildId);
-              if (!inGuild) {
-                return redirectWith({
-                  discord_linked: "1",
-                  discord_warning: "Discord linked! Please join our Discord server to unlock free deployment.",
-                });
+              if (inGuild) {
+                return redirectWith({ discord_linked: "1", discord_joined: "1" });
               }
+              return redirectWith({
+                discord_linked: "1",
+                discord_warning: "Discord linked! Please join our Discord server to unlock free deployment.",
+              });
             }
           }
 
