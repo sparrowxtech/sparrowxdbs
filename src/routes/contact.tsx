@@ -31,10 +31,10 @@ export const Route = createFileRoute("/contact")({
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://sparrowx.net/contact" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1024" },
-      { property: "og:image:height", content: "1024" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
       { property: "og:image:alt", content: "Contact SparrowX Technologies" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Contact SparrowX Technologies" },
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/contact")({
         content:
           "Direct engineering support, billing, privacy, and security contact channels for SparrowX Technologies.",
       },
-      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { name: "twitter:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:image:alt", content: "Contact SparrowX Technologies" },
     ],
     links: [

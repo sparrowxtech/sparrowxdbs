@@ -259,29 +259,22 @@ describe("Zero-Collision Multi-Subdomain SEO Architecture", () => {
     }
   });
 
-  it("emits accurate real asset dimensions for og:image metadata instead of hardcoded 1200x630", () => {
-    const masterHead = buildRouteHeadFromProfile(SEO_PROFILES.master);
-    expect(
-      masterHead.meta.find((m) => "property" in m && m.property === "og:image:width"),
-    ).toMatchObject({ content: "1024" });
-    expect(
-      masterHead.meta.find((m) => "property" in m && m.property === "og:image:height"),
-    ).toMatchObject({ content: "1024" });
-
-    const infraHead = buildRouteHeadFromProfile(SEO_PROFILES.infra);
-    expect(
-      infraHead.meta.find((m) => "property" in m && m.property === "og:image:width"),
-    ).toMatchObject({ content: "800" });
-    expect(
-      infraHead.meta.find((m) => "property" in m && m.property === "og:image:height"),
-    ).toMatchObject({ content: "800" });
-
-    const netsecHead = buildRouteHeadFromProfile(SEO_PROFILES.netsec);
-    expect(
-      netsecHead.meta.find((m) => "property" in m && m.property === "og:image:width"),
-    ).toMatchObject({ content: "256" });
-    expect(
-      netsecHead.meta.find((m) => "property" in m && m.property === "og:image:height"),
-    ).toMatchObject({ content: "256" });
+  it("emits accurate real asset dimensions for unified sparrowx-logo.png og:image metadata across all profiles", () => {
+    for (const key of ["master", "infra", "netsec", "db", "drop", "gateway", "deploy", "game"] as const) {
+      const head = buildRouteHeadFromProfile(SEO_PROFILES[key]);
+      const ogImg = head.meta.find((m) => "property" in m && m.property === "og:image");
+      expect(ogImg && "content" in ogImg ? ogImg.content : "").toMatch(
+        /^https:\/\/([a-z]+\.)?sparrowx\.net\/sparrowx-logo\.png$/,
+      );
+      expect(
+        head.meta.find((m) => "property" in m && m.property === "og:image:type"),
+      ).toMatchObject({ content: "image/png" });
+      expect(
+        head.meta.find((m) => "property" in m && m.property === "og:image:width"),
+      ).toMatchObject({ content: "512" });
+      expect(
+        head.meta.find((m) => "property" in m && m.property === "og:image:height"),
+      ).toMatchObject({ content: "512" });
+    }
   });
 });

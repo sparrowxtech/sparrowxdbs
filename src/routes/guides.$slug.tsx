@@ -25,7 +25,7 @@ export const Route = createFileRoute("/guides/$slug")({
     const description = guide
       ? guide.description
       : "Browse all practical SparrowX client playbooks and technical guides.";
-    const ogImage = "https://sparrowx.net/logos/sparrowx-main.jpg";
+    const ogImage = "https://sparrowx.net/sparrowx-logo.png";
 
     return {
       meta: [
@@ -50,9 +50,9 @@ export const Route = createFileRoute("/guides/$slug")({
         { property: "og:locale", content: "en_US" },
         { property: "og:url", content: canonical },
         { property: "og:image", content: ogImage },
-        { property: "og:image:type", content: "image/jpeg" },
-        { property: "og:image:width", content: "1024" },
-        { property: "og:image:height", content: "1024" },
+        { property: "og:image:type", content: "image/png" },
+        { property: "og:image:width", content: "512" },
+        { property: "og:image:height", content: "512" },
         { property: "og:image:alt", content: title },
         ...(guide
           ? [

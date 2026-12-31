@@ -29,13 +29,13 @@ export const Route = createFileRoute("/docs/errors")({
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://sparrowx.net/docs" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "canonical", href: "https://sparrowx.net/docs" },
-      { rel: "icon", href: "/logos/sparrowx-silver.png", type: "image/png" },
-      { rel: "shortcut icon", href: "/logos/sparrowx-silver.png" },
+      { rel: "icon", href: "/sparrowx-logo.png", type: "image/png" },
+      { rel: "shortcut icon", href: "/sparrowx-logo.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
     ],
     scripts: [

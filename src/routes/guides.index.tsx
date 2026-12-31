@@ -50,10 +50,10 @@ export const Route = createFileRoute("/guides/")({
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://sparrowx.net/guides" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1024" },
-      { property: "og:image:height", content: "1024" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
       { property: "og:image:alt", content: "SparrowX Guides & Client Playbooks" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "SparrowX Guides & Client Playbooks" },
@@ -62,7 +62,7 @@ export const Route = createFileRoute("/guides/")({
         content:
           "Learn how SparrowX works: unified sign-in, SparrowX Coins, free game hosting, encrypted Drop Vault, and practical tutorials.",
       },
-      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { name: "twitter:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:image:alt", content: "SparrowX Guides & Client Playbooks" },
     ],
     links: [

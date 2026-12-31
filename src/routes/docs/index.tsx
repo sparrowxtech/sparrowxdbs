@@ -36,10 +36,10 @@ export const Route = createFileRoute("/docs/")({
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://sparrowx.net/docs" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1024" },
-      { property: "og:image:height", content: "1024" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
       { property: "og:image:alt", content: "SparrowX Support & Documentation Hub" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Documentation & Support Hub — SparrowX" },
@@ -48,7 +48,7 @@ export const Route = createFileRoute("/docs/")({
         content:
           "Quickstart references, connection string guides, engineering tutorials, and direct support from SparrowX.",
       },
-      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { name: "twitter:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:image:alt", content: "SparrowX Support & Documentation Hub" },
     ],
     links: [
