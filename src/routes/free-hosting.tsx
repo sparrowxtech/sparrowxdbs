@@ -424,7 +424,11 @@ function FreeHostingPage() {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("discord_linked") === "1") {
-        toast.success("Discord account linked successfully!");
+        toast.success(
+          sp.get("discord_joined") === "1"
+            ? "Discord linked & you joined our Discord server!"
+            : "Discord account linked successfully!",
+        );
       }
       if (sp.get("discord_warning")) {
         const warn = sp.get("discord_warning")!.slice(0, 220);
@@ -436,6 +440,23 @@ function FreeHostingPage() {
         const alert = classifyFreeHostingError(400, "DISCORD_ERROR", err);
         toast.error(alert.detail);
         setActionAlert(alert);
+      }
+      if (
+        sp.has("discord_linked") ||
+        sp.has("discord_joined") ||
+        sp.has("discord_warning") ||
+        sp.has("discord_error")
+      ) {
+        sp.delete("discord_linked");
+        sp.delete("discord_joined");
+        sp.delete("discord_warning");
+        sp.delete("discord_error");
+        const cleanQuery = sp.toString();
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}${window.location.hash}`,
+        );
       }
     }
   }, [loadStatus]);
