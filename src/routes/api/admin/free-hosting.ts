@@ -131,7 +131,7 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
           listFreeHostingNodes,
           listFreeHostingPlans,
         } = await import("@/services/game/server/free-hosting.server");
-        const { integrations } = await import("@/services/platform/server/config.server");
+        const { freePanelUrl, integrations } = await import("@/services/platform/server/config.server");
         const ptero = await import("@/services/game/server/ptero.server");
 
         const [config, nodes, plans, freeServers] = await Promise.all([
@@ -145,16 +145,17 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
         let liveEggs: Awaited<ReturnType<typeof ptero.listLiveEggsCached>> = [];
         let panelError: string | null = null;
         const { sanitizeSecurityError } = await import("@/services/game/server/ptero-security-auditor.server");
-        if (integrations().pterodactyl) {
+        const freeTarget = ptero.getFreePteroTarget();
+        if (integrations().freePterodactyl) {
           const [nRes, eRes] = await Promise.allSettled([
-            ptero.listNodes(),
-            ptero.listLiveEggsCached(),
+            ptero.listNodes(freeTarget),
+            ptero.listLiveEggsCached(freeTarget),
           ]);
           if (nRes.status === "fulfilled") liveNodes = nRes.value;
-          else panelError = sanitizeSecurityError(ptero.formatPteroError(nRes.reason), "Unable to query game panel nodes.");
+          else panelError = sanitizeSecurityError(ptero.formatPteroError(nRes.reason), "Unable to query free game panel nodes.");
           if (eRes.status === "fulfilled") liveEggs = eRes.value;
         } else {
-          panelError = "Game panel integration is not configured.";
+          panelError = `Free game panel integration is not configured (${freePanelUrl()}).`;
         }
 
         return Response.json(
@@ -166,7 +167,8 @@ export const Route = createFileRoute("/api/admin/free-hosting")({
             freeServers,
             liveNodes,
             liveEggs,
-            panelConfigured: integrations().pterodactyl,
+            freePanelUrl: freePanelUrl(),
+            panelConfigured: integrations().freePterodactyl,
             panelError,
           },
           { headers: { "Cache-Control": "no-store" } },

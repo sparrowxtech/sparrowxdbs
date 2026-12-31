@@ -110,6 +110,7 @@ export function AdminFreeHostingManager() {
   const [liveEggs, setLiveEggs] = useState<LiveEgg[]>([]);
   const [plans, setPlans] = useState<FreePlan[]>([]);
   const [servers, setServers] = useState<FreeServer[]>([]);
+  const [freePanelUrl, setFreePanelUrl] = useState<string>("https://free.game.sparrowx.net");
   const [panelError, setPanelError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
@@ -138,6 +139,7 @@ export function AdminFreeHostingManager() {
         liveEggs?: LiveEgg[];
         plans?: FreePlan[];
         freeServers?: FreeServer[];
+        freePanelUrl?: string;
         panelError?: string | null;
       };
       if (!res.ok || !json.ok) {
@@ -149,6 +151,7 @@ export function AdminFreeHostingManager() {
       setLiveEggs(json.liveEggs ?? []);
       setPlans(json.plans ?? []);
       setServers(json.freeServers ?? []);
+      if (json.freePanelUrl) setFreePanelUrl(json.freePanelUrl);
       setPanelError(json.panelError ?? null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load Free Hosting admin config.");
@@ -288,7 +291,7 @@ export function AdminFreeHostingManager() {
               Free Hosting &amp; Node Pool Manager
             </h2>
             <p className="text-xs text-zinc-400">
-              Add Pterodactyl free game nodes, edit Batch #1 caps, allowlist game eggs, and configure Discord gates live — zero `.env` edits needed.
+              Connected to <span className="font-mono text-sky-400">{freePanelUrl}</span> — add free game nodes, edit Batch #1 caps, allowlist eggs, and configure Discord gates live.
             </p>
           </div>
         </div>

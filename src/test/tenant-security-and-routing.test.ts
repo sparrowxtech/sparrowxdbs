@@ -223,6 +223,7 @@ describe("Game Portal & Pterodactyl Security Guards", () => {
 
   it("enforces panel origin allowlist and strict nextPath sanitization (anti-open-redirect)", () => {
     expect(resolveSafePanelOrigin("https://game.panel.sparrowx.net/")).toBe("https://game.panel.sparrowx.net");
+    expect(resolveSafePanelOrigin("https://free.game.sparrowx.net/")).toBe("https://free.game.sparrowx.net");
     expect(resolveSafePanelOrigin("https://panel.sparrowx.net")).toBe("https://panel.sparrowx.net");
     expect(resolveSafePanelOrigin("https://evil.example")).toBeNull();
     expect(resolveSafePanelOrigin("http://game.panel.sparrowx.net")).toBeNull();

@@ -136,6 +136,11 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-${SPARROWX_JWT_SECRET:?SPARROWX_JWT_SECRET must be set in .env}}
       PTERO_URL: ${PTERO_URL:-https://game.panel.sparrowx.net}
       PTERO_INTERNAL_URL: ${PTERO_INTERNAL_URL:-http://host.docker.internal:${PTERO_PORT:-8090}}
+      # Dedicated Free Game Hosting Pterodactyl Panel
+      PTERO_FREE_URL: ${PTERO_FREE_URL:-https://free.game.sparrowx.net}
+      PTERO_FREE_APPLICATION_API_KEY: ${PTERO_FREE_APPLICATION_API_KEY:-}
+      PTERO_FREE_CLIENT_API_KEY: ${PTERO_FREE_CLIENT_API_KEY:-}
+      PTERO_FREE_INTERNAL_URL: ${PTERO_FREE_INTERNAL_URL:-}
       # Self-Hosted SparrowX Pay Gateway defaults (secrets loaded via env_file .env + /etc/sparrowx/app.env)
       SPARROWX_UPI_ID: ${SPARROWX_UPI_ID:-bm.atchuthakrishna@okhdfcbank}
       SPARROWX_MERCHANT_NAME: ${SPARROWX_MERCHANT_NAME:-SparrowX Technologies}

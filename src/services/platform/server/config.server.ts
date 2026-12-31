@@ -227,7 +227,9 @@ export function integrations() {
     github: !!(githubCreds.clientId && githubCreds.clientSecret),
     discordOAuth: !!(discordCreds.clientId && discordCreds.clientSecret),
     pterodactyl: !!(env("PTERO_URL") && env("PTERO_APPLICATION_API_KEY")),
+    freePterodactyl: freePanelConfig().configured,
     pteroLiveUsage: !!env("PTERO_CLIENT_API_KEY"),
+    freePteroLiveUsage: !!freePanelConfig().clientKey,
     razorpay: razorpayCredentials().configured,
   };
 }
@@ -241,6 +243,50 @@ export function getMode(): Mode {
 
 export function panelUrl(): string {
   return (env("PTERO_URL") ?? "https://game.panel.sparrowx.net").replace(/\/+$/, "");
+}
+
+export function hasDedicatedFreePanel(): boolean {
+  return Boolean(env("PTERO_FREE_URL") || env("PTERO_FREE_APPLICATION_API_KEY"));
+}
+
+export function freePanelUrl(): string {
+  const explicit = env("PTERO_FREE_URL");
+  if (explicit) return explicit.replace(/\/+$/, "");
+  if (env("PTERO_FREE_APPLICATION_API_KEY")) return "https://free.game.sparrowx.net";
+  return panelUrl();
+}
+
+export interface FreePanelConfig {
+  dedicated: boolean;
+  url: string;
+  appKey: string;
+  clientKey: string;
+  internalUrl: string;
+  configured: boolean;
+}
+
+export function freePanelConfig(): FreePanelConfig {
+  const dedicated = hasDedicatedFreePanel();
+  const url = freePanelUrl();
+  const appKey =
+    env("PTERO_FREE_APPLICATION_API_KEY") ??
+    (!env("PTERO_FREE_URL") ? env("PTERO_APPLICATION_API_KEY") : undefined) ??
+    "";
+  const clientKey =
+    env("PTERO_FREE_CLIENT_API_KEY") ??
+    (!dedicated ? env("PTERO_CLIENT_API_KEY") : undefined) ??
+    "";
+  const internalUrl =
+    env("PTERO_FREE_INTERNAL_URL")?.replace(/\/+$/, "") ||
+    (!dedicated ? env("PTERO_INTERNAL_URL")?.replace(/\/+$/, "") || "" : "");
+  return {
+    dedicated,
+    url,
+    appKey,
+    clientKey,
+    internalUrl,
+    configured: Boolean(url && appKey),
+  };
 }
 
 export function sessionSecret(): string {

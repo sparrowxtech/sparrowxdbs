@@ -1,5 +1,31 @@
 // Pterodactyl Application API (and optional Client API for live usage). Server-only.
-import { env, panelUrl } from "@/services/platform/server/config.server";
+import { env, freePanelConfig, panelUrl } from "@/services/platform/server/config.server";
+
+export interface PteroTarget {
+  baseUrl: string;
+  appKey: string;
+  clientKey?: string | undefined;
+  internalUrl?: string | undefined;
+}
+
+export function getPaidPteroTarget(): PteroTarget {
+  return {
+    baseUrl: panelUrl(),
+    appKey: env("PTERO_APPLICATION_API_KEY") ?? "",
+    clientKey: env("PTERO_CLIENT_API_KEY") ?? "",
+    internalUrl: env("PTERO_INTERNAL_URL")?.replace(/\/+$/, "") || "",
+  };
+}
+
+export function getFreePteroTarget(): PteroTarget {
+  const cfg = freePanelConfig();
+  return {
+    baseUrl: cfg.url,
+    appKey: cfg.appKey,
+    clientKey: cfg.clientKey,
+    internalUrl: cfg.internalUrl,
+  };
+}
 import type { Plan, ServiceId } from "@/services/platform/lib/services";
 import type { EggDetailsView, EggVariableView, ServerConfigView, ServerStatus } from "@/services/game/lib/portal-types";
 import {
@@ -63,6 +89,7 @@ async function fetchPteroEndpoint(
   init: RequestInit,
   authKey: string,
   apiPrefix: "/api/application" | "/api/client",
+  target?: PteroTarget,
 ): Promise<Response> {
   if (
     !path.startsWith("/") ||
@@ -73,8 +100,10 @@ async function fetchPteroEndpoint(
   ) {
     throw new Error("Invalid Pterodactyl API path");
   }
-  const publicBase = panelUrl();
-  const internalBase = env("PTERO_INTERNAL_URL")?.replace(/\/+$/, "") || "";
+  const publicBase = (target?.baseUrl ?? panelUrl()).replace(/\/+$/, "");
+  const internalBase = target
+    ? (target.internalUrl ?? "").replace(/\/+$/, "")
+    : env("PTERO_INTERNAL_URL")?.replace(/\/+$/, "") || "";
   const publicHost = (() => {
     try {
       return new URL(publicBase).host;
@@ -120,10 +149,10 @@ async function fetchPteroEndpoint(
   });
 }
 
-async function app<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const key = env("PTERO_APPLICATION_API_KEY");
+async function app<T>(path: string, init: RequestInit = {}, target?: PteroTarget): Promise<T> {
+  const key = target ? target.appKey : env("PTERO_APPLICATION_API_KEY");
   if (!key) throw new Error("PTERO_APPLICATION_API_KEY is not configured");
-  const res = await fetchPteroEndpoint(path, init, key, "/api/application");
+  const res = await fetchPteroEndpoint(path, init, key, "/api/application", target);
   const text = await res.text();
   if (!res.ok) {
     throw new PteroError(res.status, text);
@@ -150,10 +179,10 @@ type PUser = {
 
 export type PteroUserAttributes = PUser["attributes"];
 
-export async function getUserById(userId: number) {
+export async function getUserById(userId: number, target?: PteroTarget) {
   const validUserId = assertValidPteroIntId(userId, "userId");
   try {
-    const r = await app<PUser>(`/users/${validUserId}`);
+    const r = await app<PUser>(`/users/${validUserId}`, {}, target);
     return r.attributes ?? null;
   } catch (err) {
     if (err instanceof PteroError && err.status === 404) return null;
@@ -161,20 +190,23 @@ export async function getUserById(userId: number) {
   }
 }
 
-export async function findUserByEmail(email: string) {
+export async function findUserByEmail(email: string, target?: PteroTarget) {
   const clean = email.trim().toLowerCase();
-  const r = await app<{ data: PUser[] }>(`/users?filter[email]=${encodeURIComponent(clean)}`);
+  const r = await app<{ data: PUser[] }>(`/users?filter[email]=${encodeURIComponent(clean)}`, {}, target);
   const exact = r.data.find((u) => u.attributes.email.trim().toLowerCase() === clean);
   return exact?.attributes ?? null;
 }
 
-export async function createUser(input: {
-  email: string;
-  username: string;
-  firstName: string;
-  password: string;
-  rootAdmin?: boolean;
-}) {
+export async function createUser(
+  input: {
+    email: string;
+    username: string;
+    firstName: string;
+    password: string;
+    rootAdmin?: boolean;
+  },
+  target?: PteroTarget,
+) {
   const cleanEmail = input.email.trim().toLowerCase();
   const cleanFirst = input.firstName.trim().replace(/[^a-zA-Z0-9 ._-]/g, "").slice(0, 50) || "Sparrow";
   let candidateUsername = input.username
@@ -186,29 +218,33 @@ export async function createUser(input: {
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await app<PUser>(`/users`, {
-        method: "POST",
-        body: JSON.stringify({
-          email: cleanEmail,
-          username: candidateUsername,
-          first_name: cleanFirst,
-          last_name: "Client",
-          password: input.password,
-          root_admin: Boolean(input.rootAdmin),
-        }),
-      });
+      const r = await app<PUser>(
+        `/users`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: cleanEmail,
+            username: candidateUsername,
+            first_name: cleanFirst,
+            last_name: "Client",
+            password: input.password,
+            root_admin: Boolean(input.rootAdmin),
+          }),
+        },
+        target,
+      );
       return r.attributes;
     } catch (err) {
       if (err instanceof PteroError && err.status === 422) {
         // If email already exists in Pterodactyl, return the existing account cleanly
         if (/email/i.test(err.body) && /taken|already|exists/i.test(err.body)) {
-          const existing = await findUserByEmail(cleanEmail).catch(() => null);
+          const existing = await findUserByEmail(cleanEmail, target).catch(() => null);
           if (existing) {
             if (
               input.rootAdmin !== undefined &&
               Boolean(existing.root_admin) !== Boolean(input.rootAdmin)
             ) {
-              return await setUserRootAdmin(existing.id, Boolean(input.rootAdmin), existing).catch(
+              return await setUserRootAdmin(existing.id, Boolean(input.rootAdmin), existing, target).catch(
                 () => existing,
               );
             }
@@ -250,60 +286,70 @@ export async function setUserRootAdmin(
   userId: number,
   rootAdmin: boolean,
   existingUser?: PteroUserAttributes | null,
+  target?: PteroTarget,
 ): Promise<PteroUserAttributes> {
   const validUserId = assertValidPteroIntId(userId, "userId");
-  const u = existingUser ?? (await app<PUser>(`/users/${validUserId}`)).attributes;
+  const u = existingUser ?? (await app<PUser>(`/users/${validUserId}`, {}, target)).attributes;
   const desired = Boolean(rootAdmin);
   if (Boolean(u.root_admin) === desired) {
     return u;
   }
-  const updated = await app<PUser>(`/users/${validUserId}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      email: u.email,
-      username: u.username,
-      first_name: u.first_name?.trim() || "Sparrow",
-      last_name: u.last_name?.trim() || "Client",
-      language: u.language || "en",
-      root_admin: desired,
-    }),
-  });
+  const updated = await app<PUser>(
+    `/users/${validUserId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        email: u.email,
+        username: u.username,
+        first_name: u.first_name?.trim() || "Sparrow",
+        last_name: u.last_name?.trim() || "Client",
+        language: u.language || "en",
+        root_admin: desired,
+      }),
+    },
+    target,
+  );
   return updated?.attributes ?? { ...u, root_admin: desired };
 }
 
-export async function deleteServer(serverId: number): Promise<void> {
+export async function deleteServer(serverId: number, target?: PteroTarget): Promise<void> {
   const validServerId = assertValidPteroIntId(serverId, "serverId");
-  await app(`/servers/${validServerId}`, { method: "DELETE" });
+  await app(`/servers/${validServerId}`, { method: "DELETE" }, target);
 }
 
 /**
  * Kills any active container process (best-effort) and force-deletes the server,
  * container, and volumes from Pterodactyl even if Wings is wedged or unresponsive.
  */
-export async function forceDeleteServer(serverId: number, identifier?: string | null): Promise<void> {
+export async function forceDeleteServer(
+  serverId: number,
+  identifier?: string | null,
+  target?: PteroTarget,
+): Promise<void> {
   const validServerId = assertValidPteroIntId(serverId, "serverId");
-  if (identifier && env("PTERO_CLIENT_API_KEY")) {
-    await sendServerPowerSignal(identifier, "kill").catch(() => {});
+  const hasClientKey = target ? Boolean(target.clientKey) : Boolean(env("PTERO_CLIENT_API_KEY"));
+  if (identifier && hasClientKey) {
+    await sendServerPowerSignal(identifier, "kill", target).catch(() => {});
   }
   try {
-    await app(`/servers/${validServerId}/force`, { method: "DELETE" });
+    await app(`/servers/${validServerId}/force`, { method: "DELETE" }, target);
   } catch (err) {
     if (err instanceof PteroError && (err.status === 404 || err.status === 405)) {
-      await deleteServer(validServerId);
+      await deleteServer(validServerId, target);
       return;
     }
     throw err;
   }
 }
 
-export async function suspendServer(serverId: number): Promise<void> {
+export async function suspendServer(serverId: number, target?: PteroTarget): Promise<void> {
   const validServerId = assertValidPteroIntId(serverId, "serverId");
-  await app(`/servers/${validServerId}/suspend`, { method: "POST" });
+  await app(`/servers/${validServerId}/suspend`, { method: "POST" }, target);
 }
 
-export async function unsuspendServer(serverId: number): Promise<void> {
+export async function unsuspendServer(serverId: number, target?: PteroTarget): Promise<void> {
   const validServerId = assertValidPteroIntId(serverId, "serverId");
-  await app(`/servers/${validServerId}/unsuspend`, { method: "POST" });
+  await app(`/servers/${validServerId}/unsuspend`, { method: "POST" }, target);
 }
 
 export async function updateServerBuildLimits(
@@ -371,13 +417,12 @@ export interface LivePteroEggSummary {
   dockerImage?: string | undefined;
 }
 
-let cachedLiveEggs: { at: number; items: LivePteroEggSummary[] } | null =
-  null;
+const cachedLiveEggsByPanel = new Map<string, { at: number; items: LivePteroEggSummary[] }>();
 let cachedLiveLocations: { at: number; ids: number[] } | null = null;
 const PTERO_DISCOVERY_TTL_MS = 5 * 60 * 1000;
 
 export function resetPteroDiscoveryCacheForTests(): void {
-  cachedLiveEggs = null;
+  cachedLiveEggsByPanel.clear();
   cachedLiveLocations = null;
 }
 
@@ -388,7 +433,9 @@ const SERVICE_EGG_PATTERNS: Record<ServiceId, RegExp[]> = {
   discord: [/node\.?js|discord\.?js/i, /python|discord\.?py/i, /discord|lavalink|\bbot\b/i, /generic/i],
 };
 
-export async function listLiveEggsCached(): Promise<LivePteroEggSummary[]> {
+export async function listLiveEggsCached(target?: PteroTarget): Promise<LivePteroEggSummary[]> {
+  const cacheKey = (target?.baseUrl ?? panelUrl()).replace(/\/+$/, "");
+  const cachedLiveEggs = cachedLiveEggsByPanel.get(cacheKey);
   if (cachedLiveEggs && Date.now() - cachedLiveEggs.at < PTERO_DISCOVERY_TTL_MS) {
     return cachedLiveEggs.items;
   }
@@ -398,7 +445,7 @@ export async function listLiveEggsCached(): Promise<LivePteroEggSummary[]> {
     const res = await app<{
       data: PteroNestWithEggs[];
       meta?: { pagination?: { current_page?: number; total_pages?: number } };
-    }>(`/nests?include=eggs&per_page=100&page=${page}`);
+    }>(`/nests?include=eggs&per_page=100&page=${page}`, {}, target);
     for (const n of res.data ?? []) {
       const nestId = n.attributes.id;
       const nestName = n.attributes.name || "";
@@ -418,7 +465,7 @@ export async function listLiveEggsCached(): Promise<LivePteroEggSummary[]> {
     if (cur >= total) break;
     page += 1;
   }
-  cachedLiveEggs = { at: Date.now(), items };
+  cachedLiveEggsByPanel.set(cacheKey, { at: Date.now(), items });
   return items;
 }
 
@@ -507,10 +554,10 @@ type EggResp = {
   };
 };
 
-export async function getEggDetails(nestId: number, eggId: number): Promise<EggDetailsView> {
+export async function getEggDetails(nestId: number, eggId: number, target?: PteroTarget): Promise<EggDetailsView> {
   const validNestId = assertValidPteroIntId(nestId, "nestId");
   const validEggId = assertValidPteroIntId(eggId, "eggId");
-  const res = await app<EggResp>(`/nests/${validNestId}/eggs/${validEggId}?include=variables`);
+  const res = await app<EggResp>(`/nests/${validNestId}/eggs/${validEggId}?include=variables`, {}, target);
   const a = res.attributes;
   const rawImages = a.docker_images && typeof a.docker_images === "object" ? a.docker_images : {};
   const dockerImages: Record<string, string> =
@@ -826,13 +873,13 @@ export async function listUserServers(userId: number): Promise<LiveServer[]> {
   });
 }
 
-export async function getServerConfig(serverId: number): Promise<ServerConfigView> {
+export async function getServerConfig(serverId: number, target?: PteroTarget): Promise<ServerConfigView> {
   const validServerId = assertValidPteroIntId(serverId, "serverId");
-  const srv = await app<PServer>(`/servers/${validServerId}?include=allocations,egg,nest`);
+  const srv = await app<PServer>(`/servers/${validServerId}?include=allocations,egg,nest`, {}, target);
   const a = srv.attributes;
   const nestId = a.nest ?? a.relationships?.egg?.attributes.nest ?? 1;
   const eggId = a.egg ?? a.relationships?.egg?.attributes.id ?? 1;
-  const eggDetails = await getEggDetails(nestId, eggId);
+  const eggDetails = await getEggDetails(nestId, eggId, target);
   const envMap = a.container?.environment ?? {};
 
   const variables: EggVariableView[] = eggDetails.variables
@@ -1022,8 +1069,9 @@ function assertValidIdentifier(identifier: string): string {
 
 export async function getClientServerResources(
   identifier: string,
+  target?: PteroTarget,
 ): Promise<PteroClientResources | null> {
-  const key = env("PTERO_CLIENT_API_KEY");
+  const key = target ? target.clientKey : env("PTERO_CLIENT_API_KEY");
   if (!key) return null;
   const cleanId = assertValidIdentifier(identifier);
   try {
@@ -1032,6 +1080,7 @@ export async function getClientServerResources(
       { method: "GET" },
       key,
       "/api/client",
+      target,
     );
     if (!res.ok) return null;
     const j = (await res.json()) as {
@@ -1068,8 +1117,9 @@ export async function getClientServerResources(
 export async function listServerFiles(
   identifier: string,
   directory = "/",
+  target?: PteroTarget,
 ): Promise<PteroFileEntry[] | null> {
-  const key = env("PTERO_CLIENT_API_KEY");
+  const key = target ? target.clientKey : env("PTERO_CLIENT_API_KEY");
   if (!key) return null;
   const cleanId = assertValidIdentifier(identifier);
   const safeDir = assertSafeServerFilePath(directory, "directory");
@@ -1079,6 +1129,7 @@ export async function listServerFiles(
       { method: "GET" },
       key,
       "/api/client",
+      target,
     );
     if (!res.ok) return null;
     const j = (await res.json()) as {
@@ -1300,8 +1351,9 @@ export async function sendServerCommand(identifier: string, command: string): Pr
 export async function sendServerPowerSignal(
   identifier: string,
   signal: "start" | "stop" | "restart" | "kill",
+  target?: PteroTarget,
 ): Promise<void> {
-  const key = env("PTERO_CLIENT_API_KEY");
+  const key = target ? target.clientKey : env("PTERO_CLIENT_API_KEY");
   if (!key) {
     throw new Error("Game panel power signals are not configured.");
   }
@@ -1314,6 +1366,7 @@ export async function sendServerPowerSignal(
     },
     key,
     "/api/client",
+    target,
   );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -1327,7 +1380,7 @@ export interface PteroLocationSummary {
   long: string;
 }
 
-export async function listLocations(): Promise<PteroLocationSummary[]> {
+export async function listLocations(target?: PteroTarget): Promise<PteroLocationSummary[]> {
   const res = await app<{
     data: Array<{
       attributes: {
@@ -1336,7 +1389,7 @@ export async function listLocations(): Promise<PteroLocationSummary[]> {
         long?: string | null;
       };
     }>;
-  }>(`/locations?per_page=100`);
+  }>(`/locations?per_page=100`, {}, target);
   return (res.data ?? [])
     .map((l) => l.attributes)
     .filter((a) => Number.isInteger(a?.id))
@@ -1362,7 +1415,7 @@ export interface PteroNodeSummary {
   totalAllocationsCount: number;
 }
 
-export async function listNodes(): Promise<PteroNodeSummary[]> {
+export async function listNodes(target?: PteroTarget): Promise<PteroNodeSummary[]> {
   const res = await app<{
     data: Array<{
       attributes: {
@@ -1383,7 +1436,7 @@ export async function listNodes(): Promise<PteroNodeSummary[]> {
         };
       };
     }>;
-  }>(`/nodes?include=allocations,location&per_page=100`);
+  }>(`/nodes?include=allocations,location&per_page=100`, {}, target);
 
   return (res.data ?? [])
     .map((n) => n.attributes)
@@ -1408,14 +1461,14 @@ export async function listNodes(): Promise<PteroNodeSummary[]> {
     });
 }
 
-export async function findFreeAllocationOnNode(nodeId: number): Promise<number | null> {
+export async function findFreeAllocationOnNode(nodeId: number, target?: PteroTarget): Promise<number | null> {
   const validNodeId = assertValidPteroIntId(nodeId, "nodeId");
   let page = 1;
   while (page <= 10) {
     const res = await app<{
       data: Array<{ attributes: { id: number; assigned: boolean } }>;
       meta?: { pagination?: { current_page?: number; total_pages?: number } };
-    }>(`/nodes/${validNodeId}/allocations?per_page=200&page=${page}`);
+    }>(`/nodes/${validNodeId}/allocations?per_page=200&page=${page}`, {}, target);
     const free = (res.data ?? []).find((a) => a.attributes && !a.attributes.assigned);
     if (free?.attributes?.id) return free.attributes.id;
     const cur = res.meta?.pagination?.current_page ?? page;
@@ -1449,7 +1502,7 @@ export interface PteroAuditServerSummary {
   };
 }
 
-export async function listAllServers(maxPages = 20): Promise<PteroAuditServerSummary[]> {
+export async function listAllServers(maxPages = 20, target?: PteroTarget): Promise<PteroAuditServerSummary[]> {
   const results: PteroAuditServerSummary[] = [];
   let page = 1;
   while (page <= maxPages) {
@@ -1467,7 +1520,7 @@ export async function listAllServers(maxPages = 20): Promise<PteroAuditServerSum
         }
       >;
       meta?: { pagination?: { current_page?: number; total_pages?: number } };
-    }>(`/servers?include=egg,user&per_page=100&page=${page}`);
+    }>(`/servers?include=egg,user&per_page=100&page=${page}`, {}, target);
 
     for (const s of res.data ?? []) {
       const a = s.attributes;
@@ -1524,8 +1577,10 @@ export async function createFreeServer(input: {
   };
   forcedEnv?: Record<string, string>;
   motdBranding?: string;
+  target?: PteroTarget;
 }): Promise<{ id: number; identifier: string; allocationId: number | null }> {
-  const eggInfo = await getEggDetails(input.nestId, input.eggId);
+  const target = input.target ?? getFreePteroTarget();
+  const eggInfo = await getEggDetails(input.nestId, input.eggId, target);
   const environment: Record<string, string> = {};
   for (const v of eggInfo.variables) {
     environment[v.envVariable] = v.defaultValue;
@@ -1546,7 +1601,7 @@ export async function createFreeServer(input: {
     }
   }
 
-  const freeAllocationId = await findFreeAllocationOnNode(input.nodeId).catch(() => null);
+  const freeAllocationId = await findFreeAllocationOnNode(input.nodeId, target).catch(() => null);
   const strictMemory = Math.max(128, Math.min(2048, Math.floor(input.limits.ramMb || 512)));
   const strictCpu = Math.max(25, Math.min(100, Math.floor(input.limits.cpuPercent || 75)));
   const strictDisk = Math.max(512, Math.min(5120, Math.floor(input.limits.diskMb || 3072)));
@@ -1584,10 +1639,14 @@ export async function createFreeServer(input: {
     };
   }
 
-  const r = await app<{ attributes: { id: number; identifier: string } }>(`/servers`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  const r = await app<{ attributes: { id: number; identifier: string } }>(
+    `/servers`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    target,
+  );
   void import("@/services/platform/server/discord-webhook.server")
     .then(({ emitServerTelemetry }) =>
       emitServerTelemetry({

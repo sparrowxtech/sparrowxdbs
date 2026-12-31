@@ -10,7 +10,7 @@
  * Executes Master Admin policy: `audit_only` | `auto_suspend` | `auto_ban` | `auto_purge`.
  */
 import * as ptero from "@/services/game/server/ptero.server";
-import { env, integrations } from "@/services/platform/server/config.server";
+import { env, hasDedicatedFreePanel, integrations } from "@/services/platform/server/config.server";
 import { getBootstrapAdminEmails, listAppointedAdminEmailsInDb } from "@/services/auth/server/master-sso.server";
 import {
   HARD_FREE_TIER_RESOURCE_CAPS,
@@ -575,14 +575,17 @@ export async function banClientAccount(params: {
 
   let suspendedCount = 0;
   if (params.suspendAllServers !== false) {
-    const subs = await pool.query<{ id: string; ptero_server_id: number | null }>(
-      `SELECT id, ptero_server_id FROM public.subscriptions
+    const subs = await pool.query<{ id: string; ptero_server_id: number | null; is_free_tier: boolean }>(
+      `SELECT id, ptero_server_id, COALESCE(is_free_tier, FALSE) AS is_free_tier FROM public.subscriptions
         WHERE client_id = $1 AND status = 'active'`,
       [client.id],
     );
+    const paidTarget = ptero.getPaidPteroTarget();
+    const freeTarget = ptero.getFreePteroTarget();
     for (const s of subs.rows) {
-      if (s.ptero_server_id && integrations().pterodactyl) {
-        await ptero.suspendServer(s.ptero_server_id).catch(() => {});
+      const canContact = s.is_free_tier ? integrations().freePterodactyl : integrations().pterodactyl;
+      if (s.ptero_server_id && canContact) {
+        await ptero.suspendServer(s.ptero_server_id, s.is_free_tier ? freeTarget : paidTarget).catch(() => {});
       }
       await pool.query(
         `UPDATE public.subscriptions SET status = 'expired', suspended_reason = $2 WHERE id = $1`,
@@ -657,14 +660,17 @@ export async function unbanClientAccount(params: {
   );
   let restoredCount = 0;
   if (params.unsuspendServers) {
-    const subs = await pool.query<{ id: string; ptero_server_id: number | null }>(
-      `SELECT id, ptero_server_id FROM public.subscriptions
+    const subs = await pool.query<{ id: string; ptero_server_id: number | null; is_free_tier: boolean }>(
+      `SELECT id, ptero_server_id, COALESCE(is_free_tier, FALSE) AS is_free_tier FROM public.subscriptions
         WHERE client_id = $1 AND status = 'expired' AND suspended_reason LIKE 'Account banned%'`,
       [params.clientId],
     );
+    const paidTarget = ptero.getPaidPteroTarget();
+    const freeTarget = ptero.getFreePteroTarget();
     for (const s of subs.rows) {
-      if (s.ptero_server_id && integrations().pterodactyl) {
-        await ptero.unsuspendServer(s.ptero_server_id).catch(() => {});
+      const canContact = s.is_free_tier ? integrations().freePterodactyl : integrations().pterodactyl;
+      if (s.ptero_server_id && canContact) {
+        await ptero.unsuspendServer(s.ptero_server_id, s.is_free_tier ? freeTarget : paidTarget).catch(() => {});
       }
       await pool.query(
         `UPDATE public.subscriptions SET status = 'active', suspended_reason = NULL WHERE id = $1`,
@@ -700,11 +706,21 @@ export async function purgeSuspiciousServer(params: {
   reason: string;
   actor: string;
   banOwner?: boolean | undefined;
+  target?: ptero.PteroTarget | undefined;
+  isFreePool?: boolean | undefined;
 }): Promise<{ ok: true; actionTaken: "purged" | "purged_and_banned" }> {
   const pool = await ensureSecurityPool();
 
-  if (integrations().pterodactyl) {
-    await ptero.forceDeleteServer(params.pteroServerId, params.serverIdent ?? null).catch(() => {});
+  const resolvedTarget =
+    params.target ?? (params.isFreePool ? ptero.getFreePteroTarget() : ptero.getPaidPteroTarget());
+  const canForceDelete = params.target
+    ? Boolean(params.target.appKey)
+    : params.isFreePool
+      ? integrations().freePterodactyl
+      : integrations().pterodactyl;
+
+  if (canForceDelete) {
+    await ptero.forceDeleteServer(params.pteroServerId, params.serverIdent ?? null, resolvedTarget).catch(() => {});
   }
 
   if (pool) {
@@ -996,16 +1012,28 @@ export async function runPteroSecurityAuditScan(options: {
   if (!policy.enabled && !options.ignoreDisabled) {
     return { ok: true, dryRun, scannedServers: 0, findingsCount: 0, actionsTaken: 0, purgedCount: 0, findings: [], skippedReason: "Policy disabled" };
   }
-  if (!integrations().pterodactyl) {
+  const hasPaid = integrations().pterodactyl;
+  const hasFree = integrations().freePterodactyl;
+  if (!hasPaid && !hasFree) {
     return { ok: true, dryRun, scannedServers: 0, findingsCount: 0, actionsTaken: 0, purgedCount: 0, findings: [], skippedReason: "Pterodactyl API not configured" };
   }
 
-  const [servers, freeNodes, freePlans, adminEmails] = await Promise.all([
-    ptero.listAllServers(),
+  const paidTarget = ptero.getPaidPteroTarget();
+  const freeTarget = ptero.getFreePteroTarget();
+  const dedicatedFree = hasDedicatedFreePanel();
+
+  type TaggedServer = ptero.PteroAuditServerSummary & { _target: ptero.PteroTarget; _isFreePanel: boolean };
+  const [paidServersRaw, freeServersRaw, freeNodes, freePlans, adminEmails] = await Promise.all([
+    hasPaid ? ptero.listAllServers(20, paidTarget) : Promise.resolve([]),
+    dedicatedFree && hasFree ? ptero.listAllServers(20, freeTarget).catch(() => []) : Promise.resolve([]),
     listFreeHostingNodes(),
     listFreeHostingPlans(),
     getConfiguredAdminEmails(),
   ]);
+  const servers: TaggedServer[] = [
+    ...paidServersRaw.map((s) => ({ ...s, _target: paidTarget, _isFreePanel: false })),
+    ...freeServersRaw.map((s) => ({ ...s, _target: freeTarget, _isFreePanel: true })),
+  ];
   const freeNodeIds = new Set(freeNodes.map((n) => n.pteroNodeId));
   const allowedEggIds = new Set<number>();
   for (const p of freePlans) {
@@ -1014,10 +1042,16 @@ export async function runPteroSecurityAuditScan(options: {
   const whitelist = new Set(policy.whitelistedServerIds);
 
   const pool = await ensureSecurityPool();
-  const subByServerId = new Map<
-    number,
-    { subId: string; clientId: string; email: string | null; isFree: boolean; claimedIp: string | null; isBanned: boolean }
-  >();
+  type SubAuditMeta = {
+    subId: string;
+    clientId: string;
+    email: string | null;
+    isFree: boolean;
+    claimedIp: string | null;
+    isBanned: boolean;
+  };
+  const paidSubByServerId = new Map<number, SubAuditMeta>();
+  const freeSubByServerId = new Map<number, SubAuditMeta>();
   if (pool) {
     const subRes = await pool.query<{
       id: string;
@@ -1038,14 +1072,19 @@ export async function runPteroSecurityAuditScan(options: {
     );
     for (const r of subRes.rows) {
       if (r.ptero_server_id) {
-        subByServerId.set(Number(r.ptero_server_id), {
+        const meta: SubAuditMeta = {
           subId: r.id,
           clientId: r.client_id,
           email: r.email,
-          isFree: r.is_free_tier,
+          isFree: Boolean(r.is_free_tier),
           claimedIp: r.claimed_ip,
           isBanned: Boolean(r.is_banned),
-        });
+        };
+        if (dedicatedFree && meta.isFree) {
+          freeSubByServerId.set(Number(r.ptero_server_id), meta);
+        } else {
+          paidSubByServerId.set(Number(r.ptero_server_id), meta);
+        }
       }
     }
   }
@@ -1131,24 +1170,29 @@ export async function runPteroSecurityAuditScan(options: {
   }
 
   for (const srv of servers) {
-    if (whitelist.has(srv.id)) continue;
+    if (!srv._isFreePanel && whitelist.has(srv.id)) continue;
 
-    const sub = subByServerId.get(srv.id);
+    const sub = srv._isFreePanel ? freeSubByServerId.get(srv.id) : paidSubByServerId.get(srv.id);
     const ownerEmailClean = (srv.ownerEmail ?? sub?.email ?? "").trim().toLowerCase();
     const ownerIsAdmin = Boolean(ownerEmailClean && adminEmails.has(ownerEmailClean));
     const isUnlinkedManualServer = !sub;
-    const isFreePoolServer = Boolean(sub?.isFree || (srv.nodeId && freeNodeIds.has(srv.nodeId)));
+    const isFreePoolServer = Boolean(
+      srv._isFreePanel || sub?.isFree || (srv.nodeId && freeNodeIds.has(srv.nodeId)),
+    );
     const isOrphanFreeServer = Boolean(isFreePoolServer && !sub);
     const ownerIsBanned = Boolean(sub?.isBanned);
+    const canReadClientFiles = srv._isFreePanel
+      ? integrations().freePteroLiveUsage
+      : integrations().pteroLiveUsage;
 
     // Skip already-suspended servers unless owned by an explicitly banned client
     if (srv.suspended && !ownerIsBanned) continue;
 
     let rootFileNames: string[] = [];
-    if ((policy.detectMinerSignatures || policy.detectGhostRunners) && integrations().pteroLiveUsage) {
+    if ((policy.detectMinerSignatures || policy.detectGhostRunners) && canReadClientFiles) {
       const scanDirs = policy.detectGhostRunners ? ["/", "/.config", "/.local"] : ["/"];
       const fileSets = await Promise.all(
-        scanDirs.map((dir) => ptero.listServerFiles(srv.identifier, dir).catch(() => null)),
+        scanDirs.map((dir) => ptero.listServerFiles(srv.identifier, dir, srv._target).catch(() => null)),
       );
       const seen = new Set<string>();
       for (const list of fileSets) {
@@ -1188,8 +1232,8 @@ export async function runPteroSecurityAuditScan(options: {
     }
 
     // Live resource check (CPU peg strikes, RAM ceiling abuse & disk saturation)
-    if (integrations().pteroLiveUsage && srv.limits.cpu > 0) {
-      const live = await ptero.getClientServerResources(srv.identifier).catch(() => null);
+    if (canReadClientFiles && srv.limits.cpu > 0) {
+      const live = await ptero.getClientServerResources(srv.identifier, srv._target).catch(() => null);
       if (live && live.state === "running") {
         const cpuLimit = srv.limits.cpu;
         const cpuPctOfLimit = (live.cpuAbsolute / cpuLimit) * 100;
@@ -1295,13 +1339,15 @@ export async function runPteroSecurityAuditScan(options: {
           ),
           actor: "ptero-security-auditor",
           banOwner: Boolean(sub?.clientId),
+          target: srv._target,
+          isFreePool: isFreePoolServer,
         });
         actionTaken = purgeRes.actionTaken;
         actionsTaken++;
         purgedCount++;
         alreadyLoggedByPurge = true;
       } else if (policy.enforcementMode === "auto_suspend") {
-        await ptero.suspendServer(srv.id).catch(() => {});
+        await ptero.suspendServer(srv.id, srv._target).catch(() => {});
         actionTaken = "suspended";
         actionsTaken++;
         if (pool && sub) {
@@ -1311,7 +1357,7 @@ export async function runPteroSecurityAuditScan(options: {
           );
         }
       } else if (policy.enforcementMode === "auto_ban") {
-        await ptero.suspendServer(srv.id).catch(() => {});
+        await ptero.suspendServer(srv.id, srv._target).catch(() => {});
         actionTaken = "banned_and_suspended";
         actionsTaken++;
         if (sub?.clientId) {

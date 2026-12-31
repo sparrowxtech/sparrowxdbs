@@ -825,12 +825,12 @@ function FreeHostingPage() {
                   Renew Free ({status?.renewalDays ?? 5} Days)
                 </Button>
                 <a
-                  href="/api/game/panel-sso?next=%2F"
+                  href={status?.panelUrl || "https://free.game.sparrowx.net"}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-white hover:border-white/25"
                 >
-                  Open Game Panel <ExternalLink className="size-3.5" />
+                  Open Free Panel <ExternalLink className="size-3.5" />
                 </a>
                 <Link
                   to="/game/dashboard"

@@ -7,7 +7,12 @@
  */
 import crypto from "node:crypto";
 import pg from "pg";
-import { env, integrations, panelUrl } from "@/services/platform/server/config.server";
+import {
+  env,
+  freePanelUrl,
+  hasDedicatedFreePanel,
+  integrations,
+} from "@/services/platform/server/config.server";
 import { isEmailVerifiedInDb } from "@/services/auth/server/email-verification.server";
 import * as ptero from "@/services/game/server/ptero.server";
 import * as db from "@/services/database/server/db.server";
@@ -1169,7 +1174,7 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
     autoHibernateEmpty: config.autoHibernateEmpty,
     discordInviteUrl: config.discordInviteUrl,
     discordOAuthConfigured: integrations().discordOAuth,
-    panelUrl: panelUrl(),
+    panelUrl: freePanelUrl(),
     upgradeBannerText: config.upgradeBannerText,
     motdBranding: config.motdBranding,
     nodeCount: enabledNodes.length,
@@ -1257,12 +1262,12 @@ export async function provisionFreeServerForUser(params: {
     if (!pool) {
       return { ok: false, code: "DB_UNAVAILABLE", status: 503, error: "Database is temporarily unavailable." };
     }
-    if (!integrations().pterodactyl) {
+    if (!integrations().freePterodactyl) {
       return {
         ok: false,
         code: "PANEL_UNAVAILABLE",
         status: 503,
-        error: "Game panel API is not configured on this server yet.",
+        error: "Free game panel API is not configured on this server yet.",
       };
     }
 
@@ -1309,12 +1314,50 @@ export async function provisionFreeServerForUser(params: {
 
     const { resolveLiveClient } = await import("@/services/game/server/portal.server");
     const client = await resolveLiveClient(params.claims);
-    if (!client || !client.ptero_user_id) {
+    if (!client) {
       return {
         ok: false,
         code: "PANEL_USER_SYNC_FAILED",
         status: 502,
         error: "Could not sync your game panel user account. Please sign in again.",
+      };
+    }
+
+    const freeTarget = ptero.getFreePteroTarget();
+    let freePteroUserId = client.ptero_user_id;
+    if (hasDedicatedFreePanel()) {
+      const cleanEmail = (client.email || params.claims.email).trim().toLowerCase();
+      let freeUser = await ptero.findUserByEmail(cleanEmail, freeTarget).catch(() => null);
+      if (!freeUser) {
+        const randBytes = crypto.getRandomValues(new Uint8Array(18));
+        const generatedPass =
+          Array.from(randBytes, (b) => b.toString(36)).join("").slice(0, 24) + "A1!";
+        const firstName =
+          (params.claims.name || cleanEmail.split("@")[0] || "Sparrow")
+            .replace(/[^a-zA-Z0-9 ._-]/g, "")
+            .slice(0, 40) || "Sparrow";
+        freeUser = await ptero
+          .createUser(
+            {
+              email: cleanEmail,
+              username: cleanEmail.split("@")[0] || "player",
+              firstName,
+              password: generatedPass,
+              rootAdmin: false,
+            },
+            freeTarget,
+          )
+          .catch(() => null);
+      }
+      freePteroUserId = freeUser?.id ?? null;
+    }
+
+    if (!freePteroUserId) {
+      return {
+        ok: false,
+        code: "PANEL_USER_SYNC_FAILED",
+        status: 502,
+        error: "Could not sync your free game panel user account. Please sign in again.",
       };
     }
 
@@ -1544,7 +1587,7 @@ export async function provisionFreeServerForUser(params: {
 
     try {
       const created = await ptero.createFreeServer({
-        userId: client.ptero_user_id,
+        userId: freePteroUserId,
         name: nameCheck.name,
         nodeId: chosenNode.pteroNodeId,
         locationId: chosenNode.pteroLocationId,
@@ -1553,6 +1596,7 @@ export async function provisionFreeServerForUser(params: {
         limits: cappedLimits,
         forcedEnv,
         motdBranding: config.motdBranding,
+        target: freeTarget,
       });
 
       const updated = await pool.query<Record<string, unknown>>(
@@ -1690,8 +1734,8 @@ export async function renewFreeServerForUser(params: {
     };
   }
 
-  if (current.pteroServerId && current.status === "expired" && integrations().pterodactyl) {
-    await ptero.unsuspendServer(current.pteroServerId).catch(() => {});
+  if (current.pteroServerId && current.status === "expired" && integrations().freePterodactyl) {
+    await ptero.unsuspendServer(current.pteroServerId, ptero.getFreePteroTarget()).catch(() => {});
   }
 
   const updated = await pool.query<Record<string, unknown>>(
@@ -1757,11 +1801,12 @@ export async function wakeFreeServerForUser(params: {
   }
 
   let started = false;
-  if (current.pteroServerId && integrations().pterodactyl) {
+  if (current.pteroServerId && integrations().freePterodactyl) {
+    const freeTarget = ptero.getFreePteroTarget();
     try {
-      const cfg = await ptero.getServerConfig(current.pteroServerId);
+      const cfg = await ptero.getServerConfig(current.pteroServerId, freeTarget);
       if (cfg.identifier) {
-        await ptero.sendServerPowerSignal(cfg.identifier, "start");
+        await ptero.sendServerPowerSignal(cfg.identifier, "start", freeTarget);
         started = true;
       }
     } catch {
@@ -1819,6 +1864,9 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
   let hibernatedEmpty = 0;
   let markedIdleEmpty = 0;
 
+  const freeTarget = ptero.getFreePteroTarget();
+  const hasFreePanel = integrations().freePterodactyl;
+
   // Stage A: Suspend expired active free servers & start grace countdown
   const expiredRes = await pool.query<{ id: string; ptero_server_id: number | null; client_id: string }>(
     `SELECT id, ptero_server_id, client_id
@@ -1826,8 +1874,8 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
       WHERE is_free_tier = TRUE AND status = 'active' AND expires_at < NOW()`,
   );
   for (const srv of expiredRes.rows) {
-    if (srv.ptero_server_id && integrations().pterodactyl) {
-      await ptero.suspendServer(srv.ptero_server_id).catch(() => {});
+    if (srv.ptero_server_id && hasFreePanel) {
+      await ptero.suspendServer(srv.ptero_server_id, freeTarget).catch(() => {});
     }
     await pool.query(
       `UPDATE public.subscriptions
@@ -1869,8 +1917,8 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
       } else {
         const leftMs = new Date(row.discord_left_at).getTime();
         if (Date.now() - leftMs >= config.discordLeaveGraceHours * 3600_000) {
-          if (row.ptero_server_id && integrations().pterodactyl) {
-            await ptero.suspendServer(row.ptero_server_id).catch(() => {});
+          if (row.ptero_server_id && hasFreePanel) {
+            await ptero.suspendServer(row.ptero_server_id, freeTarget).catch(() => {});
           }
           await pool.query(
             `UPDATE public.subscriptions
@@ -1893,8 +1941,8 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
       WHERE is_free_tier = TRUE AND status = 'expired' AND grace_delete_at IS NOT NULL AND grace_delete_at < NOW()`,
   );
   for (const srv of deleteRes.rows) {
-    if (srv.ptero_server_id && integrations().pterodactyl) {
-      await ptero.deleteServer(srv.ptero_server_id).catch(() => {});
+    if (srv.ptero_server_id && hasFreePanel) {
+      await ptero.deleteServer(srv.ptero_server_id, freeTarget).catch(() => {});
     }
     await pool.query(
       `UPDATE public.subscriptions SET status = 'cancelled', suspended_reason = 'Auto-deleted after grace period' WHERE id = $1`,
@@ -1926,8 +1974,8 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
       ) {
         continue;
       }
-      if (row.ptero_server_id && integrations().pterodactyl) {
-        await ptero.deleteServer(row.ptero_server_id).catch(() => {});
+      if (row.ptero_server_id && hasFreePanel) {
+        await ptero.deleteServer(row.ptero_server_id, freeTarget).catch(() => {});
       }
       await pool.query(
         `UPDATE public.subscriptions
@@ -1948,7 +1996,7 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
   }
 
   // Stage D: Free Hosting 12-hour login inactivity auto-stop (graceful stop -> hibernated)
-  if (integrations().pterodactyl && config.loginInactivityHours > 0) {
+  if (hasFreePanel && config.loginInactivityHours > 0) {
     const inactiveRes = await pool.query<{
       id: string;
       ptero_server_id: number | null;
@@ -1971,11 +2019,11 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
         continue;
       }
       try {
-        const cfg = await ptero.getServerConfig(row.ptero_server_id);
+        const cfg = await ptero.getServerConfig(row.ptero_server_id, freeTarget);
         if (!cfg.identifier) continue;
-        const resources = await ptero.getClientServerResources(cfg.identifier).catch(() => null);
+        const resources = await ptero.getClientServerResources(cfg.identifier, freeTarget).catch(() => null);
         if (!resources || (resources.state !== "running" && resources.state !== "starting")) continue;
-        await ptero.sendServerPowerSignal(cfg.identifier, "stop");
+        await ptero.sendServerPowerSignal(cfg.identifier, "stop", freeTarget);
         await pool.query(
           `UPDATE public.subscriptions
               SET hibernated_at = NOW(),
@@ -1993,27 +2041,32 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
   }
 
   // Stage E: 0-Player Empty Game Server Auto-Hibernate (free tier + optional all game servers)
-  if (integrations().pterodactyl && config.autoHibernateEmpty) {
+  if ((hasFreePanel || integrations().pterodactyl) && config.autoHibernateEmpty) {
     const { probeGameServerPlayers } = await import("@/services/game/server/game-player-probe.server");
     const candidatesRes = await pool.query<{
       id: string;
       ptero_server_id: number | null;
       idle_empty_since: string | null;
+      is_free_tier: boolean;
     }>(
       config.hibernateAllServers
-        ? `SELECT id, ptero_server_id, idle_empty_since
+        ? `SELECT id, ptero_server_id, idle_empty_since, COALESCE(is_free_tier, FALSE) AS is_free_tier
              FROM public.subscriptions
             WHERE status = 'active' AND ptero_server_id IS NOT NULL`
-        : `SELECT id, ptero_server_id, idle_empty_since
+        : `SELECT id, ptero_server_id, idle_empty_since, COALESCE(is_free_tier, FALSE) AS is_free_tier
              FROM public.subscriptions
             WHERE is_free_tier = TRUE AND status = 'active' AND ptero_server_id IS NOT NULL`,
     );
+    const paidTarget = ptero.getPaidPteroTarget();
     for (const row of candidatesRes.rows) {
       if (!row.ptero_server_id || stoppedSubIds.has(row.id)) continue;
+      if (row.is_free_tier && !hasFreePanel) continue;
+      if (!row.is_free_tier && !integrations().pterodactyl) continue;
+      const rowTarget = row.is_free_tier ? freeTarget : paidTarget;
       try {
-        const cfg = await ptero.getServerConfig(row.ptero_server_id);
+        const cfg = await ptero.getServerConfig(row.ptero_server_id, rowTarget);
         if (!cfg.identifier || !cfg.address) continue;
-        const resources = await ptero.getClientServerResources(cfg.identifier).catch(() => null);
+        const resources = await ptero.getClientServerResources(cfg.identifier, rowTarget).catch(() => null);
         if (!resources || resources.state !== "running") continue;
 
         const lastColon = cfg.address.lastIndexOf(":");
@@ -2052,7 +2105,7 @@ export async function runFreeHostingLifecycleSweep(): Promise<{
           );
           markedIdleEmpty++;
         } else if (decision === "hibernate") {
-          await ptero.sendServerPowerSignal(cfg.identifier, "stop");
+          await ptero.sendServerPowerSignal(cfg.identifier, "stop", rowTarget);
           await pool.query(
             `UPDATE public.subscriptions
                 SET hibernated_at = NOW(),
@@ -2111,9 +2164,12 @@ export async function adminActionFreeServer(
   const srv = res.rows[0];
   if (!srv) throw new Error("Free server subscription not found.");
 
+  const freeTarget = ptero.getFreePteroTarget();
+  const hasFreePanel = integrations().freePterodactyl;
+
   if (action === "renew") {
-    if (srv.ptero_server_id && integrations().pterodactyl) {
-      await ptero.unsuspendServer(srv.ptero_server_id).catch(() => {});
+    if (srv.ptero_server_id && hasFreePanel) {
+      await ptero.unsuspendServer(srv.ptero_server_id, freeTarget).catch(() => {});
     }
     await pool.query(
       `UPDATE public.subscriptions
@@ -2123,8 +2179,8 @@ export async function adminActionFreeServer(
       [srv.id, config.renewalDays],
     );
   } else if (action === "suspend") {
-    if (srv.ptero_server_id && integrations().pterodactyl) {
-      await ptero.suspendServer(srv.ptero_server_id).catch(() => {});
+    if (srv.ptero_server_id && hasFreePanel) {
+      await ptero.suspendServer(srv.ptero_server_id, freeTarget).catch(() => {});
     }
     await pool.query(
       `UPDATE public.subscriptions
@@ -2134,8 +2190,8 @@ export async function adminActionFreeServer(
       [srv.id, config.graceDeleteDays],
     );
   } else if (action === "unsuspend") {
-    if (srv.ptero_server_id && integrations().pterodactyl) {
-      await ptero.unsuspendServer(srv.ptero_server_id).catch(() => {});
+    if (srv.ptero_server_id && hasFreePanel) {
+      await ptero.unsuspendServer(srv.ptero_server_id, freeTarget).catch(() => {});
     }
     await pool.query(
       `UPDATE public.subscriptions
@@ -2144,8 +2200,8 @@ export async function adminActionFreeServer(
       [srv.id],
     );
   } else if (action === "delete") {
-    if (srv.ptero_server_id && integrations().pterodactyl) {
-      await ptero.deleteServer(srv.ptero_server_id).catch(() => {});
+    if (srv.ptero_server_id && hasFreePanel) {
+      await ptero.deleteServer(srv.ptero_server_id, freeTarget).catch(() => {});
     }
     await pool.query(
       `UPDATE public.subscriptions SET status = 'cancelled', suspended_reason = 'Deleted by Master Admin' WHERE id = $1`,

@@ -1230,4 +1230,49 @@ describe("Free Hosting 12h No-Login Auto-Stop & Empty Server Auto-Hibernate", ()
       await new Promise<void>((resolve) => srv.close(() => resolve()));
     }
   });
+
+  it("isolates dedicated Free Hosting Pterodactyl target (free.game.sparrowx.net) without breaking paid panel", async () => {
+    const prevUrl = process.env.PTERO_URL;
+    const prevKey = process.env.PTERO_APPLICATION_API_KEY;
+    const prevFreeUrl = process.env.PTERO_FREE_URL;
+    const prevFreeKey = process.env.PTERO_FREE_APPLICATION_API_KEY;
+
+    process.env.PTERO_URL = "https://game.panel.sparrowx.net";
+    process.env.PTERO_APPLICATION_API_KEY = "ptla_paid_key_example_123456";
+    process.env.PTERO_FREE_URL = "https://free.game.sparrowx.net/";
+    process.env.PTERO_FREE_APPLICATION_API_KEY = "ptla_free_key_example_987654";
+
+    try {
+      const { freePanelConfig, freePanelUrl, hasDedicatedFreePanel, integrations, panelUrl } = await import(
+        "@/services/platform/server/config.server"
+      );
+      const { getFreePteroTarget, getPaidPteroTarget } = await import("@/services/game/server/ptero.server");
+
+      expect(panelUrl()).toBe("https://game.panel.sparrowx.net");
+      expect(hasDedicatedFreePanel()).toBe(true);
+      expect(freePanelUrl()).toBe("https://free.game.sparrowx.net");
+
+      const cfg = freePanelConfig();
+      expect(cfg.configured).toBe(true);
+      expect(cfg.url).toBe("https://free.game.sparrowx.net");
+      expect(cfg.appKey).toBe("ptla_free_key_example_987654");
+      expect(integrations().freePterodactyl).toBe(true);
+
+      const paidTarget = getPaidPteroTarget();
+      const freeTarget = getFreePteroTarget();
+      expect(paidTarget.baseUrl).toBe("https://game.panel.sparrowx.net");
+      expect(paidTarget.appKey).toBe("ptla_paid_key_example_123456");
+      expect(freeTarget.baseUrl).toBe("https://free.game.sparrowx.net");
+      expect(freeTarget.appKey).toBe("ptla_free_key_example_987654");
+    } finally {
+      if (prevUrl === undefined) delete process.env.PTERO_URL;
+      else process.env.PTERO_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.PTERO_APPLICATION_API_KEY;
+      else process.env.PTERO_APPLICATION_API_KEY = prevKey;
+      if (prevFreeUrl === undefined) delete process.env.PTERO_FREE_URL;
+      else process.env.PTERO_FREE_URL = prevFreeUrl;
+      if (prevFreeKey === undefined) delete process.env.PTERO_FREE_APPLICATION_API_KEY;
+      else process.env.PTERO_FREE_APPLICATION_API_KEY = prevFreeKey;
+    }
+  });
 });
