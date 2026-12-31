@@ -124,12 +124,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogDescription: IAAS_ONLY_REVIEW_MODE
       ? "Developer cloud platform for managed PostgreSQL databases, Deploy PaaS, REST APIs, NetSec Guard DDoS protection, and encrypted file transfer."
       : "One account for Mumbai, India VPS/VDS, managed PostgreSQL 16, Deploy PaaS, Game Hosting, NetSec Guard, REST APIs, and encrypted file drop.",
-    ogImage: "https://sparrowx.net/logos/sparrowx-main.jpg",
+    ogImage: "https://sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Technologies Official Platform Logo",
     twitterTitle: "SparrowX — Official Cloud & Security Ecosystem",
     twitterDescription:
       "Official hub for SparrowX Technologies products and the unified SparrowX Client Area.",
-    iconHref: "/logos/sparrowx-main.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#090B0E",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
@@ -143,12 +143,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://sparrowx.net/",
           logo: {
             "@type": "ImageObject",
-            url: "https://sparrowx.net/logos/sparrowx-main.jpg",
-            width: 1024,
-            height: 1024,
+            url: "https://sparrowx.net/sparrowx-logo.png",
+            width: 512,
+            height: 512,
             caption: "SparrowX Technologies Official Emblem",
           },
-          image: "https://sparrowx.net/logos/sparrowx-main.jpg",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description: IAAS_ONLY_REVIEW_MODE
             ? "SparrowX Technologies provides developer cloud and security products across dedicated subdomains: SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net)."
             : "SparrowX Technologies provides cloud and security products across dedicated subdomains: SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net).",
@@ -303,12 +303,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Game Hosting — Low-Ping FiveM, Minecraft, SA-MP & Bot Servers (₹49/mo)",
     ogDescription:
       "NVMe Gen4 game server hosting in India & Asia with 12–15ms ping, DDoS protection, 1-click Game Panel SSO, unified billing & tickets, and free Batch #1 slots.",
-    ogImage: "https://sparrowx.net/logos/sparrowx-main.jpg",
+    ogImage: "https://sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Discord Bot Servers",
     twitterTitle: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Bot Hosting (₹49/mo)",
     twitterDescription:
       "12ms India & Asia NVMe Gen4 game servers with DDoS protection, 1-click Game Panel SSO, unified billing, and free Batch #1 slots.",
-    iconHref: "/logos/sparrowx-main.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#FF6B00",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
@@ -320,7 +320,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           name: "SparrowX Game Hosting",
           serviceType: "Game Server Hosting",
           url: "https://sparrowx.net/game",
-          image: "https://sparrowx.net/logos/sparrowx-main.jpg",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description:
             "Low-ping NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with 1-click Game Panel SSO, unified billing & support tickets, L4/L7 DDoS protection, and free Batch #1 server slots.",
           provider: {
@@ -392,12 +392,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     ogDescription:
       "Enterprise ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage fees.",
-    ogImage: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
+    ogImage: "https://infra.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     twitterTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     twitterDescription:
       "Enterprise ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage bills.",
-    iconHref: "/logos/sparrowx-silver.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#0EA5E9",
     robots: IAAS_ONLY_REVIEW_MODE
       ? "noindex, nofollow"
@@ -411,7 +411,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           name: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
           serviceType: "Cloud VPS & Virtual Dedicated Server (VDS) Hosting",
           url: "https://infra.sparrowx.net/",
-          image: "https://infra.sparrowx.net/3d/cloud-infra-server.jpg",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description:
             "Enterprise ECC KVM VPS and 1:1 pinned-core VDS in our Mumbai, India (IN · BOM) infrastructure node with automatic dedicated IPv4 allocation.",
           areaServed: ["India"],
@@ -492,12 +492,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Cloud DB — Managed PostgreSQL 16 & pgvector AI Studio",
     ogDescription:
       "High-performance managed PostgreSQL with visual table editor, pgvector AI search, instant PostgREST API, and zero bandwidth egress fees.",
-    ogImage: "https://db.sparrowx.net/logos/sparrowx-db.jpg",
+    ogImage: "https://db.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Cloud DB — Managed PostgreSQL 16 and pgvector",
     twitterTitle: "SparrowX Cloud DB — Managed PostgreSQL & pgvector",
     twitterDescription:
       "Fast managed PostgreSQL 16+ with pgvector AI search, instant REST API, and zero egress fees at db.sparrowx.net.",
-    iconHref: "/logos/sparrowx-db.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#A3E635",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
@@ -510,7 +510,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           applicationCategory: "DeveloperApplication",
           operatingSystem: "Web",
           url: "https://db.sparrowx.net/",
-          image: "https://sparrowx.net/logos/sparrowx-db.jpg",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description:
             "Managed PostgreSQL 16+ database studio with native pgvector AI embeddings, PgBouncer pooling, instant REST API, and automated backups.",
           provider: {
@@ -573,12 +573,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Drop — Zero-Knowledge Encrypted File Transfer & Free 10 GB Vault",
     ogDescription:
       "Browser-side AES-256 encrypted file sharing with zero login required, auto-expiring links, and a 10 GB free encrypted vault at file.sparrowx.net.",
-    ogImage: "https://file.sparrowx.net/logos/sparrowx-drop.jpg",
+    ogImage: "https://file.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Drop — Zero-Knowledge Encrypted File Transfer",
     twitterTitle: "SparrowX Drop — Free Encrypted File Transfer & 10 GB Vault",
     twitterDescription:
       "Zero-login AES-256 encrypted file sharing up to 2.5 GB and a 10 GB free private vault at file.sparrowx.net.",
-    iconHref: "/logos/sparrowx-drop.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#A855F7",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
@@ -591,7 +591,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           applicationCategory: "UtilitiesApplication",
           operatingSystem: "All",
           url: "https://file.sparrowx.net/",
-          image: "https://sparrowx.net/logos/sparrowx-drop.jpg",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description:
             "Zero-knowledge browser-encrypted file transfer up to 2.5 GB without registration, plus a 10 GB free encrypted cloud vault.",
           provider: {
@@ -653,12 +653,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX API Gateway — Instant Hosted PostgreSQL REST API & SDKs",
     ogDescription:
       "Sub-millisecond REST API over your sovereign PostgreSQL tables with scoped keys, automatic OpenAPI docs, and instant SDK snippets.",
-    ogImage: "https://api.sparrowx.net/logos/sparrowx-network.jpg",
+    ogImage: "https://api.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX API Gateway — Hosted PostgreSQL REST API & SDKs",
     twitterTitle: "SparrowX API Gateway — Instant PostgreSQL REST API",
     twitterDescription:
       "Query sovereign PostgreSQL tables over HTTPS with scoped API keys and instant TypeScript, Python & cURL SDKs.",
-    iconHref: "/logos/sparrowx-network.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#38BDF8",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
@@ -671,7 +671,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           applicationCategory: "DeveloperApplication",
           operatingSystem: "Web, Linux, REST, HTTPS",
           url: "https://api.sparrowx.net/",
-          image: "https://api.sparrowx.net/logos/sparrowx-network.png",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description:
             "Instant RESTful PostgreSQL API gateway with scoped spx_db keys, row-level security, OpenAPI specs, and ready-to-run cURL, TypeScript, and Python SDKs.",
           provider: {
@@ -739,12 +739,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX NetSec — Stop DDoS Attacks Before They Reach Your Server",
     ogDescription:
       "India L3/L4/L7 DDoS mitigation in Mumbai with kernel eBPF/XDP scrubbing, WireGuard tunnels, and live threat radar.",
-    ogImage: "https://netsec.sparrowx.net/logos/sparrowx-netsec-3d.png",
+    ogImage: "https://netsec.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX NetSec — Autonomous Linux & Game Server DDoS Protection",
     twitterTitle: "SparrowX NetSec — India L3/L4/L7 DDoS Protection & XDP Shield",
     twitterDescription:
       "Filter SYN, UDP, and HTTP floods at our Mumbai, India scrubbing PoP with eBPF/XDP scrubbing and WireGuard origin cloaking.",
-    iconHref: "/logos/sparrowx-netsec-3d.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#FF223A",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
@@ -757,7 +757,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           applicationCategory: "SecurityApplication",
           operatingSystem: "Linux, Ubuntu, Debian",
           url: "https://netsec.sparrowx.net/",
-          image: "https://netsec.sparrowx.net/logos/sparrowx-netsec-3d.png",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description:
             "India L3/L4/L7 DDoS protection platform powered by our Mumbai, India scrubbing PoP, eBPF/XDP filtering, smart firewall orchestration, WireGuard origin cloaking, and live threat radar.",
           provider: {
@@ -822,12 +822,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     ogTitle: "SparrowX Deploy — Zero-Config Git-to-Edge Cloud PaaS",
     ogDescription:
       "Connect GitHub and deploy React, Next.js, Node.js, Python, and Docker apps with automatic SSL, live build streaming, and zero egress fees.",
-    ogImage: "https://deploy.sparrowx.net/logos/sparrowx-network.jpg",
+    ogImage: "https://deploy.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Deploy — Git-to-Edge Cloud PaaS",
     twitterTitle: "SparrowX Deploy — Zero-Config Git-to-Edge PaaS",
     twitterDescription:
       "Deploy Next.js, React, Node.js, Python, and Docker workloads with instant HTTPS subdomains and zero egress fees.",
-    iconHref: "/logos/sparrowx-network.png",
+    iconHref: "/sparrowx-logo.png",
     themeColor: "#000000",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
     jsonLd: {
@@ -840,7 +840,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           applicationCategory: "DeveloperApplication",
           operatingSystem: "Web, Linux, Docker",
           url: "https://deploy.sparrowx.net/",
-          image: "https://deploy.sparrowx.net/logos/sparrowx-network.png",
+          image: "https://sparrowx.net/sparrowx-logo.png",
           description:
             "Zero-config Git-to-Edge PaaS for Next.js, Vite, React, Node.js, Python, and Docker applications with automatic SSL, custom domains, and live build logs.",
           provider: { "@type": "Organization", name: "SparrowX Technologies", url: "https://sparrowx.net/" },
@@ -941,13 +941,13 @@ function escapeXml(value: string): string {
 
 function resolveOgImageDimensions(ogImageUrl: string): { width: string; height: string } {
   const lower = ogImageUrl.toLowerCase();
-  if (lower.includes("/3d/cloud-infra-server.jpg")) {
-    return { width: "800", height: "800" };
+  if (lower.includes("/sparrowx-logo.png")) {
+    return { width: "512", height: "512" };
   }
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
     return { width: "1024", height: "1024" };
   }
-  return { width: "256", height: "256" };
+  return { width: "512", height: "512" };
 }
 
 export function buildRouteHeadFromProfile(profile: SeoProfile) {
@@ -1441,7 +1441,7 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://sparrowx.net/logos/sparrowx-main.png</image:loc>
+      <image:loc>https://sparrowx.net/sparrowx-logo.png</image:loc>
       <image:title>SparrowX Technologies Official Platform</image:title>
     </image:image>
   </url>${
@@ -1453,7 +1453,7 @@ export function buildHostSitemapXml(rawHost: string | null | undefined): string 
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
     <image:image>
-      <image:loc>https://sparrowx.net/logos/sparrowx-main.png</image:loc>
+      <image:loc>https://sparrowx.net/sparrowx-logo.png</image:loc>
       <image:title>SparrowX Game Hosting — FiveM, Minecraft, SA-MP and Discord Bot Servers</image:title>
     </image:image>
   </url>

@@ -186,16 +186,50 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     define: envDefine,
-    ...(isDevBuild
-      ? {
-          environments: {
-            client: {
-              define: { "process.env.NODE_ENV": JSON.stringify("development") },
+    environments: {
+      client: {
+        ...(isDevBuild
+          ? { define: { "process.env.NODE_ENV": JSON.stringify("development") } }
+          : {}),
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                minSize: 30_000,
+                groups: [
+                  {
+                    name: "vendor-react",
+                    test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                    priority: 30,
+                  },
+                  {
+                    name: "vendor-router",
+                    test: /node_modules[\\/]@tanstack[\\/]/,
+                    priority: 25,
+                  },
+                  {
+                    name: "vendor-icons",
+                    test: /node_modules[\\/](lucide-react|react-icons)[\\/]/,
+                    priority: 20,
+                  },
+                  {
+                    name: "vendor-radix",
+                    test: /node_modules[\\/]@radix-ui[\\/]/,
+                    priority: 18,
+                  },
+                  {
+                    name: "ui-shared",
+                    test: /[\\/]src[\\/](components[\\/]ui|services[\\/](platform|support|gateway|billing|auth)[\\/]lib)[\\/]/,
+                    priority: 12,
+                  },
+                ],
+              },
             },
           },
-          esbuild: { keepNames: true },
-        }
-      : {}),
+        },
+      },
+    },
+    ...(isDevBuild ? { esbuild: { keepNames: true } } : {}),
     css: { transformer: "lightningcss" },
     resolve: {
       alias: { "@": path.resolve(process.cwd(), "src") },

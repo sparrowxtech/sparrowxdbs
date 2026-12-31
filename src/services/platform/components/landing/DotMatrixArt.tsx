@@ -951,9 +951,46 @@ interface TelemetryWindowDataset {
   yAxisTicks: [string, string, string, string];
   xAxisLabels: string[];
   buckets: TelemetryBucket[];
+  pops: Array<{
+    code: string;
+    city: string;
+    share: string;
+    latency: string;
+    reqBlocks: number;
+    scrubBlocks: number;
+  }>;
 }
 
 const BOM_CORRIDOR = estimateFiberLatency({ lat: 19.076, lon: 72.8777 }, "in-mum");
+const BLR_CORRIDOR = estimateFiberLatency({ lat: 12.9716, lon: 77.5946 }, "in-mum");
+const DEL_CORRIDOR = estimateFiberLatency({ lat: 28.6139, lon: 77.209 }, "in-mum");
+
+const HONEST_CORRIDOR_POPS: TelemetryWindowDataset["pops"] = [
+  {
+    code: "BOM",
+    city: "Mumbai",
+    share: "Metro Core",
+    latency: `~${BOM_CORRIDOR.typicalMs}ms est.`,
+    reqBlocks: 9,
+    scrubBlocks: 4,
+  },
+  {
+    code: "BLR",
+    city: "Bengaluru",
+    share: `${BLR_CORRIDOR.distanceKm} km`,
+    latency: `~${BLR_CORRIDOR.typicalMs}ms est.`,
+    reqBlocks: 6,
+    scrubBlocks: 3,
+  },
+  {
+    code: "DEL",
+    city: "New Delhi",
+    share: `${DEL_CORRIDOR.distanceKm} km`,
+    latency: `~${DEL_CORRIDOR.typicalMs}ms est.`,
+    reqBlocks: 5,
+    scrubBlocks: 3,
+  },
+];
 
 const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
   all: {
@@ -994,6 +1031,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "2026 Q4 · W2", totalCells: 15, scrubCells: 6, requestsText: "638,910", scrubbedText: "268,500", latencyMs: 10 },
       { period: "2026 Q4 · LIVE", totalCells: 16, scrubCells: 7, requestsText: "684,520", scrubbedText: "301,840", latencyMs: 10 },
     ],
+    pops: HONEST_CORRIDOR_POPS,
   },
   "30d": {
     label: "30d Window",
@@ -1033,6 +1071,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "Nov 30", totalCells: 15, scrubCells: 6, requestsText: "90,480", scrubbedText: "36,400", latencyMs: 10 },
       { period: "Dec 01 · LIVE", totalCells: 16, scrubCells: 6, requestsText: "94,620", scrubbedText: "38,150", latencyMs: 9 },
     ],
+    pops: HONEST_CORRIDOR_POPS,
   },
   "24h": {
     label: "24h Live",
@@ -1072,6 +1111,7 @@ const TELEMETRY_WINDOWS: Record<TelemetryWindowKey, TelemetryWindowDataset> = {
       { period: "22:40 UTC", totalCells: 15, scrubCells: 5, requestsText: "4,620", scrubbedText: "1,690", latencyMs: 9 },
       { period: "LIVE · NOW", totalCells: 16, scrubCells: 6, requestsText: "4,820", scrubbedText: "1,890", latencyMs: 9 },
     ],
+    pops: HONEST_CORRIDOR_POPS,
   },
 };
 
@@ -1678,7 +1718,7 @@ export function DotMatrixTelemetryBoard({
           })()}
 
           {/* Cells 2-4: Honest Physics-Based India Optical Fiber Corridor Estimates to Mumbai */}
-          {activeDataset.pops.map((pop) => {
+          {(activeDataset.pops ?? []).map((pop) => {
             const totalSegments = 14;
             return (
               <div key={pop.code} className="px-3.5 sm:px-4 py-3 space-y-2">

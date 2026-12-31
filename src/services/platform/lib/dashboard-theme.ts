@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { readCookieConsent } from "@/services/platform/lib/cookie-consent";
 
 export type DashboardThemePreference = "system" | "light" | "dark";
 export type ResolvedDashboardTheme = "light" | "dark";
@@ -7,6 +8,11 @@ export const DASHBOARD_THEME_STORAGE_KEY = "spx_dashboard_theme";
 const DASHBOARD_THEME_EVENT = "spx-dashboard-theme-change";
 
 let activeDashboardMounts = 0;
+
+function isPreferenceStorageOptedOut(): boolean {
+  const consent = readCookieConsent();
+  return consent.decided && !consent.preferences;
+}
 
 export function readStoredDashboardTheme(): DashboardThemePreference {
   if (typeof window === "undefined") return "system";
@@ -67,7 +73,7 @@ function emitDashboardThemeChange(): void {
 export function setDashboardThemePreference(preference: DashboardThemePreference): void {
   if (typeof window !== "undefined") {
     try {
-      if (preference === "system") {
+      if (preference === "system" || isPreferenceStorageOptedOut()) {
         window.localStorage.removeItem(DASHBOARD_THEME_STORAGE_KEY);
       } else {
         window.localStorage.setItem(DASHBOARD_THEME_STORAGE_KEY, preference);
@@ -82,7 +88,8 @@ export function setDashboardThemePreference(preference: DashboardThemePreference
 /**
  * Two-state adaptive toggle matching Modern Web Guidance:
  * - Target = opposite of currently rendered theme.
- * - If target differs from the current OS preference, persist literal "light" or "dark".
+ * - If target differs from the current OS preference, persist literal "light" or "dark"
+ *   (unless the visitor explicitly opted out of preference cookies/storage).
  * - If target matches the current OS preference, clear storage so it follows the system again.
  */
 export function toggleDashboardTheme(): ResolvedDashboardTheme {
@@ -94,7 +101,7 @@ export function toggleDashboardTheme(): ResolvedDashboardTheme {
 
   if (typeof window !== "undefined") {
     try {
-      if (target === systemResolved) {
+      if (target === systemResolved || isPreferenceStorageOptedOut()) {
         window.localStorage.removeItem(DASHBOARD_THEME_STORAGE_KEY);
       } else {
         window.localStorage.setItem(DASHBOARD_THEME_STORAGE_KEY, target);

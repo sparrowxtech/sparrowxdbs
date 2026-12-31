@@ -29,10 +29,10 @@ export const Route = createFileRoute("/privacy")({
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://sparrowx.net/privacy" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1024" },
-      { property: "og:image:height", content: "1024" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
       { property: "og:image:alt", content: "SparrowX Technologies Privacy Policy" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Privacy Policy & Cookie Disclosure — SparrowX Technologies" },
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/privacy")({
         content:
           "Transparent data privacy practices, Google AdSense cookie disclosures, and user opt-out controls at SparrowX Technologies.",
       },
-      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { name: "twitter:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:image:alt", content: "SparrowX Technologies Privacy Policy" },
     ],
     links: [

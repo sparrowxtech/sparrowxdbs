@@ -15,8 +15,7 @@ import appCss from "../styles.css?url";
 import { reportSparrowxError } from "@/services/support/lib/sparrowx-error-reporting";
 import {
   ADSENSE_CLIENT,
-  ADSENSE_SCRIPT_SRC,
-  shouldLoadAdSenseOnPath,
+  ConsentGatedAdSense,
 } from "@/services/platform/lib/adsense";
 import { useServiceFavicon } from "@/services/platform/lib/service-favicon";
 import { clearSessionToken } from "@/services/platform/lib/advanced-features";
@@ -24,6 +23,12 @@ import {
   resolveAutoCorrectedPath,
   resolveCanonicalSubdomainRedirect,
 } from "@/services/platform/lib/route-autocorrect";
+
+const CookieConsentBanner = lazy(() =>
+  import("@/services/platform/components/CookieConsentBanner").then((m) => ({
+    default: m.CookieConsentBanner,
+  })),
+);
 
 const GlobalEmailVerificationHost = lazy(() =>
   import("@/services/auth/components/EmailVerificationModal").then((m) => ({
@@ -93,6 +98,24 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportSparrowxError(error, { boundary: "tanstack_root_error_component" });
+    try {
+      if (typeof window === "undefined") return;
+      const msg = error instanceof Error ? error.message : String(error ?? "");
+      const isChunkError =
+        /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError|Unable to preload CSS/i.test(
+          msg,
+        );
+      if (isChunkError) {
+        const key = "spx_chunk_reload_at";
+        const last = Number(window.sessionStorage.getItem(key) || "0");
+        if (!Number.isFinite(last) || Date.now() - last > 15_000) {
+          window.sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+        }
+      }
+    } catch {
+      // ignore storage/reload errors
+    }
   }, [error]);
 
   return (
@@ -172,9 +195,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico?v=4", sizes: "any" },
-      { rel: "icon", type: "image/png", href: "/favicon-32x32.png?v=4", sizes: "32x32" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=4", sizes: "180x180" },
+      { rel: "icon", href: "/favicon.ico?v=5", sizes: "any" },
+      { rel: "icon", type: "image/png", href: "/favicon-32x32.png?v=5", sizes: "32x32" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=5", sizes: "180x180" },
       { rel: "manifest", href: "/site.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -192,22 +215,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  const pathname = useRouterState({
-    select: (s) => s.location.pathname,
-  });
-  const loadAdSense = shouldLoadAdSenseOnPath(pathname);
-
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head suppressHydrationWarning>
         <HeadContent />
-        {loadAdSense && (
-          <script
-            async
-            src={ADSENSE_SCRIPT_SRC}
-            crossOrigin="anonymous"
-          />
-        )}
       </head>
       <body className="min-h-dvh overflow-x-clip" suppressHydrationWarning>
         <a
@@ -389,6 +400,9 @@ function useGlobalErrorWebhookCapture() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({
+    select: (s) => s.location.pathname,
+  });
   const [clientWidgetsReady, setClientWidgetsReady] = useState(false);
   useSilentProductionConsole();
   useServiceFavicon();
@@ -404,10 +418,14 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       {clientWidgetsReady && (
-        <Suspense fallback={null}>
-          <GlobalEmailVerificationHost />
-          <RowieSupportAssistant />
-        </Suspense>
+        <>
+          <ConsentGatedAdSense pathname={pathname} />
+          <Suspense fallback={null}>
+            <CookieConsentBanner />
+            <GlobalEmailVerificationHost />
+            <RowieSupportAssistant />
+          </Suspense>
+        </>
       )}
     </QueryClientProvider>
   );

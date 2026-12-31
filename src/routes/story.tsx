@@ -29,10 +29,10 @@ export const Route = createFileRoute("/story")({
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
       { property: "og:url", content: "https://sparrowx.net/story" },
-      { property: "og:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1024" },
-      { property: "og:image:height", content: "1024" },
+      { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
       { property: "og:image:alt", content: "SparrowX — Built in the Dark, Made for Builders Like You" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Our Story: Built in the Dark — SparrowX" },
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/story")({
         content:
           "Born at 3:14 AM with zero outside funding: radically honest cloud and server infrastructure in Mumbai, India.",
       },
-      { name: "twitter:image", content: "https://sparrowx.net/logos/sparrowx-main.jpg" },
+      { name: "twitter:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:image:alt", content: "SparrowX — Built in the Dark, Made for Builders Like You" },
     ],
     links: [
@@ -69,7 +69,7 @@ export const Route = createFileRoute("/story")({
                 "@type": "Organization",
                 name: "SparrowX Technologies",
                 url: "https://sparrowx.net/",
-                logo: "https://sparrowx.net/logos/sparrowx-main.jpg",
+                logo: "https://sparrowx.net/sparrowx-logo.png",
               },
             },
             {

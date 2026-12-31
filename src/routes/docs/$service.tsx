@@ -23,7 +23,7 @@ export const Route = createFileRoute("/docs/$service")({
     const description = doc
       ? `${doc.tagline}. Official quickstart, CLI setup, API examples, and configuration reference for ${doc.name} (${doc.domain}).`
       : "Official documentation for SparrowX cloud, database, security, and hosting services.";
-    const ogImage = doc ? `https://sparrowx.net${doc.logo}` : "https://sparrowx.net/logos/sparrowx-main.png";
+    const ogImage = "https://sparrowx.net/sparrowx-logo.png";
     return {
       meta: [
         { title },

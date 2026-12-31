@@ -584,9 +584,38 @@ function Dashboard() {
           setActiveNav((prev) => (prev === "Overview" ? "My Services" : prev));
         }
       });
+    }
+
+    const loadAuthenticatedWorkspace = () => {
+      void fetchAllWorkspaceData().then((data) => {
+        if (!active) return;
+        setIncidents(data.incidents);
+        setBackendSource(data.source);
+        setThreatIndicators(data.threatIndicators);
+        setAssets(data.assets);
+        setVulnerabilities(data.vulnerabilities);
+        setReports(data.reports);
+        setProtectedServices(data.protectedServices);
+        setTeamMembers(data.teamMembers);
+        setIntegrations(data.integrations);
+        setClientTenants(data.clientTenants);
+        if (data.clientTenants.length > 0) {
+          setSelectedTenantId((prev) => prev ?? data.clientTenants[0]?.id ?? null);
+        }
+        setAuditLogs(data.auditLogs);
+        setIsLoadingWorkspace(false);
+      });
+    };
+
+    if (storedSession) {
+      loadAuthenticatedWorkspace();
     } else {
       void fetchMasterSsoUser().then((ssoUser) => {
-        if (!active || !ssoUser) return;
+        if (!active) return;
+        if (!ssoUser) {
+          setIsLoadingWorkspace(false);
+          return;
+        }
         issueSignedSessionToken({
           id: ssoUser.id,
           email: ssoUser.email,
@@ -622,29 +651,41 @@ function Dashboard() {
           setPortalMode("client");
           setActiveNav((prev) => (prev === "Overview" ? "My Services" : prev));
         }
+        loadAuthenticatedWorkspace();
       });
     }
 
-    fetchAllWorkspaceData().then((data) => {
+    const handleCrossTabSignOut = () => {
       if (!active) return;
-      setIncidents(data.incidents);
-      setBackendSource(data.source);
-      setThreatIndicators(data.threatIndicators);
-      setAssets(data.assets);
-      setVulnerabilities(data.vulnerabilities);
-      setReports(data.reports);
-      setProtectedServices(data.protectedServices);
-      setTeamMembers(data.teamMembers);
-      setIntegrations(data.integrations);
-      setClientTenants(data.clientTenants);
-      if (data.clientTenants.length > 0) {
-        setSelectedTenantId((prev) => prev ?? data.clientTenants[0]?.id ?? null);
+      setCurrentUser(null);
+      setAuthSession({ role: "unauthenticated" });
+    };
+    const onStorageSync = (ev: StorageEvent) => {
+      if (ev.key === "sparrowx_auth_jwt_v1" && ev.newValue === null) {
+        handleCrossTabSignOut();
       }
-      setAuditLogs(data.auditLogs);
-      setIsLoadingWorkspace(false);
-    });
+    };
+    window.addEventListener("sparrowx:signed-out", handleCrossTabSignOut);
+    window.addEventListener("storage", onStorageSync);
+    let authBc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        authBc = new BroadcastChannel("sparrowx_auth_sync");
+        authBc.onmessage = (ev) => {
+          if (ev.data?.type === "signed-out") {
+            handleCrossTabSignOut();
+          }
+        };
+      }
+    } catch {
+      authBc = null;
+    }
+
     return () => {
       active = false;
+      window.removeEventListener("sparrowx:signed-out", handleCrossTabSignOut);
+      window.removeEventListener("storage", onStorageSync);
+      authBc?.close();
     };
   }, []);
 

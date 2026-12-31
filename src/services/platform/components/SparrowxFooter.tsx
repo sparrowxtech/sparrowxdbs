@@ -6,6 +6,7 @@ import {
   WHATSAPP_SUPPORT_DISPLAY,
 } from "@/services/support/lib/whatsapp-support";
 import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
+import { openCookiePreferencesModal } from "@/services/platform/lib/cookie-consent";
 
 export type SparrowxServiceKey =
   | "db"
@@ -519,6 +520,13 @@ export function SparrowxFooter({
             >
               Data Security
             </a>
+            <button
+              type="button"
+              onClick={() => openCookiePreferencesModal()}
+              className="min-h-10 sm:min-h-6 inline-flex items-center text-zinc-400 hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 rounded-sm cursor-pointer"
+            >
+              Cookie Settings
+            </button>
             <a
               href={buildMasterHref("/privacy")}
               className="min-h-10 sm:min-h-6 inline-flex items-center hover:text-[#F4F6FA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B87FF] rounded-sm"

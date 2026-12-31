@@ -1,4 +1,8 @@
 import { useEffect } from "react";
+import {
+  COOKIE_CONSENT_CHANGE_EVENT,
+  canUseAdsAndAnalytics,
+} from "@/services/platform/lib/cookie-consent";
 
 export const ADSENSE_CLIENT = "ca-pub-5926090831336748";
 export const ADSENSE_SCRIPT_SRC =
@@ -58,31 +62,74 @@ export function shouldLoadAdSenseOnPath(pathname: string): boolean {
   return false;
 }
 
+function mountAdSenseScript(): void {
+  if (typeof document === "undefined") return;
+  if (
+    document.querySelector(
+      'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+    )
+  ) {
+    return;
+  }
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = ADSENSE_SCRIPT_SRC;
+  script.crossOrigin = "anonymous";
+  script.setAttribute("data-sparrowx-adsense", ADSENSE_CLIENT);
+  document.head.appendChild(script);
+}
+
+function unmountAdSenseScript(): void {
+  if (typeof document === "undefined") return;
+  const nodes = document.head.querySelectorAll(
+    `script[data-sparrowx-adsense="${ADSENSE_CLIENT}"], script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]`,
+  );
+  nodes.forEach((node) => node.remove());
+}
+
+/**
+ * Loads Google AdSense strictly on approved routes AND only after the visitor
+ * explicitly grants Ads & Analytics cookie consent.
+ */
+export function ConsentGatedAdSense({ pathname }: { pathname: string }) {
+  useEffect(() => {
+    const allowedRoute = shouldLoadAdSenseOnPath(pathname);
+    const sync = () => {
+      if (allowedRoute && canUseAdsAndAnalytics()) {
+        mountAdSenseScript();
+      } else {
+        unmountAdSenseScript();
+      }
+    };
+    sync();
+    window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, sync);
+    return () => {
+      window.removeEventListener(COOKIE_CONSENT_CHANGE_EVENT, sync);
+    };
+  }, [pathname]);
+
+  return null;
+}
+
 /**
  * Loads Google AdSense strictly while a FREE service page is mounted
- * (File Upload, Password Generator, Free Game Hosting) and removes the tag on
- * unmount so ads never appear on paid dashboards or enterprise routes.
+ * (File Upload, Password Generator, Free Game Hosting) AND after cookie consent,
+ * removing the tag on unmount so ads never appear on paid dashboards or enterprise routes.
  */
 export function FreeServiceAdSense() {
   useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (
-      document.querySelector(
-        'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
-      )
-    ) {
-      return;
-    }
-    const selector = `script[data-sparrowx-adsense="${ADSENSE_CLIENT}"]`;
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = ADSENSE_SCRIPT_SRC;
-    script.crossOrigin = "anonymous";
-    script.setAttribute("data-sparrowx-adsense", ADSENSE_CLIENT);
-    document.head.appendChild(script);
+    const sync = () => {
+      if (canUseAdsAndAnalytics()) {
+        mountAdSenseScript();
+      } else {
+        unmountAdSenseScript();
+      }
+    };
+    sync();
+    window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, sync);
     return () => {
-      const existing = document.head.querySelector(selector);
-      if (existing) existing.remove();
+      window.removeEventListener(COOKIE_CONSENT_CHANGE_EVENT, sync);
+      unmountAdSenseScript();
     };
   }, []);
 
