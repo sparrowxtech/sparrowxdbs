@@ -151,6 +151,10 @@ def ensure_record(rtype: str, name: str, content: str, proxied=None):
         return "failed"
 
 # 3. Sync active SparrowX A records (only subdomains backed by real dedicated services/routes)
+# Preserve externally hosted subdomains (e.g. game.sparrowx.net on external Paymenter)
+preserve_raw = os.environ.get("CF_DNS_PRESERVE_HOSTS", f"game.{domain}")
+preserve_hosts = {h.strip().lower() for h in preserve_raw.split(",") if h.strip()}
+
 a_hosts = [
     domain,
     f"www.{domain}",
@@ -180,6 +184,10 @@ a_hosts = [
 
 counts = {"created": 0, "updated": 0, "ok": 0, "deleted": 0, "failed": 0}
 for h in a_hosts:
+    if h.lower() in preserve_hosts:
+        print(f"  [CF-DNS] PRESERVED external host {h} (skipped)")
+        counts["ok"] += 1
+        continue
     # Force proxied=False for edge target, wildcards, php, panel, game.panel, ingest, netsec
     force_direct = (
         h.startswith("*.")
