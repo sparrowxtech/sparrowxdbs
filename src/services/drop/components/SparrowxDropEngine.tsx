@@ -1580,7 +1580,8 @@ export function SparrowxDropEngine() {
   const ephemeralInputRef = useRef<HTMLInputElement | null>(null);
 
   const processAndEncryptFile = async (rawFile: File) => {
-    if (rawFile.size > 100 * 1024 * 1024) {
+    const MAX_BURN_RAW_BYTES = 18 * 1024 * 1024; // ~24 MB after base64 + JSON (fits server 25 MB RAM cap)
+    if (rawFile.size > MAX_BURN_RAW_BYTES) {
       if (isDropPremium) {
         setBurnNotice(null);
         setActiveMode("storage");
@@ -1588,7 +1589,7 @@ export function SparrowxDropEngine() {
         return;
       }
       setBurnNotice(
-        "File exceeds 100 MB limit for zero-disk RAM transfer. Upgrade to Vault 10–60 (10 GB to 60 GB max upload) for chunked resumable uploads.",
+        "File exceeds 18 MB limit for Burn RAM transfer (25 MB encrypted). Switch to Vault or upgrade for larger chunked uploads.",
       );
       return;
     }
@@ -1626,25 +1627,28 @@ export function SparrowxDropEngine() {
       combined.set(iv, 0);
       combined.set(new Uint8Array(encrypted), iv.length);
 
-      // Base64 encode for RAM storage & relay
-      let binary = "";
-      const len = combined.byteLength;
-      for (let i = 0; i < len; i++) {
-        binary += String.fromCharCode(combined[i] ?? 0);
+      // Fast chunked Base64 encoding (prevents O(n^2) string-concat freeze on multi-MB files)
+      const CHUNK_SIZE = 0x4000; // 16 KB chunks — safe on all JS engines
+      const binaryChunks: string[] = [];
+      for (let i = 0; i < combined.byteLength; i += CHUNK_SIZE) {
+        binaryChunks.push(String.fromCharCode(...combined.subarray(i, i + CHUNK_SIZE)));
       }
-      const base64Ciphertext = btoa(binary);
+      const base64Ciphertext = btoa(binaryChunks.join(""));
 
       const dropIdBytes = new Uint8Array(12);
       crypto.getRandomValues(dropIdBytes);
       const dropId = `spx_drop_${Array.from(dropIdBytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 
-      // Post encrypted ciphertext into server RAM (Zero bytes to disk) & capture deleteToken
+      // Post encrypted ciphertext into server RAM (Zero bytes to disk) with 30s timeout so UI never hangs
       let uploadedToServer = false;
       let serverDeleteToken: string | null = null;
+      const uploadAbort = new AbortController();
+      const uploadTimer = window.setTimeout(() => uploadAbort.abort(), 30_000);
       try {
         const res = await fetch(`/api/drop/payload/${dropId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: uploadAbort.signal,
           body: JSON.stringify({
             id: dropId,
             ciphertext: base64Ciphertext,
@@ -1669,8 +1673,15 @@ export function SparrowxDropEngine() {
               : `Server RAM relay unavailable (HTTP ${res.status}). Link works in this browser only.`,
           );
         }
-      } catch {
-        setBurnNotice("Edge RAM relay unreachable. Link is cached in this browser tab only.");
+      } catch (uploadErr) {
+        const isTimeout = uploadErr instanceof Error && uploadErr.name === "AbortError";
+        setBurnNotice(
+          isTimeout
+            ? "Upload timed out after 30s (server busy or 502). Link is cached in this browser tab only — please retry."
+            : "Edge RAM relay unreachable. Link is cached in this browser tab only.",
+        );
+      } finally {
+        window.clearTimeout(uploadTimer);
       }
 
       // Also cache in sessionStorage so same-browser / local tab always succeeds
@@ -1719,8 +1730,9 @@ export function SparrowxDropEngine() {
       setDirectShareLink(currentHostLink);
       setSessionActive(true);
       setTtlSeconds(selectedTtlMinutes * 60);
-    } catch {
-      setBurnNotice("Failed to encrypt file in browser memory.");
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : "";
+      setBurnNotice(`Failed to encrypt file in browser memory${detail}.`);
     } finally {
       setEncrypting(false);
     }
@@ -3736,8 +3748,10 @@ export function SparrowxDropEngine() {
                       type="file"
                       ref={ephemeralInputRef}
                       onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          processAndEncryptFile(e.target.files[0]);
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          processAndEncryptFile(file);
                         }
                       }}
                       className="hidden"
@@ -3768,8 +3782,8 @@ export function SparrowxDropEngine() {
                         </p>
                         <p className="text-xs text-zinc-400">
                           {isDropPremium
-                            ? `Up to 100 MB in RAM · Files up to ${activeDropTier.maxUploadLabel} auto-route to your ${activeDropPlan.name}`
-                            : "Up to 100 MB · Private link"}
+                            ? `Up to 18 MB in RAM · Larger files (up to ${activeDropTier.maxUploadLabel}) auto-route to your ${activeDropPlan.name}`
+                            : "Up to 18 MB · Private link"}
                         </p>
                       </div>
 
