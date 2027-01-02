@@ -185,12 +185,36 @@ export interface PaymenterRemoteStatus {
  * Guarded by `PAYMENTER_URL` and `PAYMENTER_API_KEY` env vars — never hardcoded,
  * never throws when unset, and seamlessly falls back to the native persistent store.
  */
-export function getPaymenterRemoteConfig(): { url: string; apiKey: string } | null {
+function isInternalPaymenterUrl(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "host.docker.internal" ||
+      host === "sparrowx-paymenter" ||
+      !host.includes(".") ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function getPaymenterRemoteConfig(): { url: string; publicUrl: string; apiKey: string } | null {
   const rawUrl = (env("PAYMENTER_URL") || process.env.PAYMENTER_URL || "").trim().replace(/\/+$/, "");
   const apiKey = (env("PAYMENTER_API_KEY") || process.env.PAYMENTER_API_KEY || "").trim();
   if (!rawUrl || !apiKey) return null;
   if (!/^https?:\/\//i.test(rawUrl)) return null;
-  return { url: rawUrl, apiKey };
+  const rawPublic = (env("PAYMENTER_PUBLIC_URL") || process.env.PAYMENTER_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+  const publicUrl =
+    rawPublic && /^https?:\/\//i.test(rawPublic)
+      ? rawPublic
+      : isInternalPaymenterUrl(rawUrl)
+        ? "https://game.sparrowx.net"
+        : rawUrl;
+  return { url: rawUrl, publicUrl, apiKey };
 }
 
 export async function paymenterRemoteFetch<T = unknown>(
@@ -362,7 +386,7 @@ async function fetchRemotePaymenterUserData(email: string): Promise<{
     { method: "GET" },
   );
   if (!userRes.ok) {
-    return { ok: false, found: false, remoteUrl: cfg.url, services: [], invoices: [], tickets: [] };
+    return { ok: false, found: false, remoteUrl: cfg.publicUrl, services: [], invoices: [], tickets: [] };
   }
 
   const rawUsers = Array.isArray(userRes.data?.data)
@@ -376,7 +400,7 @@ async function fetchRemotePaymenterUserData(email: string): Promise<{
   });
 
   if (!matchedUser || matchedUser.id === undefined || matchedUser.id === null) {
-    return { ok: true, found: false, remoteUrl: cfg.url, services: [], invoices: [], tickets: [] };
+    return { ok: true, found: false, remoteUrl: cfg.publicUrl, services: [], invoices: [], tickets: [] };
   }
 
   const remoteUserId = String(matchedUser.id);
@@ -446,7 +470,7 @@ async function fetchRemotePaymenterUserData(email: string): Promise<{
         metadata: {
           remotePaymenter: true,
           remoteServiceId: rid,
-          remoteUrl: `${cfg.url}/services/${encodeURIComponent(rid)}`,
+          remoteUrl: `${cfg.publicUrl}/services/${encodeURIComponent(rid)}`,
           remoteCurrency: String(attrs.currency_code || attrs.currency || "INR"),
         },
         createdAt: toSafeIso(attrs.created_at, fallbackIso),
@@ -527,7 +551,7 @@ async function fetchRemotePaymenterUserData(email: string): Promise<{
     }
   }
 
-  return { ok: true, found: true, remoteUrl: cfg.url, services, invoices, tickets };
+  return { ok: true, found: true, remoteUrl: cfg.publicUrl, services, invoices, tickets };
 }
 
 export interface ClientBillingDashboardData {
@@ -1455,7 +1479,7 @@ export async function toggleServiceAutoRenew(
   if (id.startsWith("paym_svc_")) {
     const cfg = getPaymenterRemoteConfig();
     const rid = id.slice("paym_svc_".length);
-    const portalLink = cfg ? `${cfg.url}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
+    const portalLink = cfg ? `${cfg.publicUrl}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
     throw new Error(`This game subscription is managed at ${portalLink}. Open it to update auto-renew.`);
   }
   const clean = normalizeEmail(email);
@@ -1483,7 +1507,7 @@ export async function requestServiceCancellation(
   if (id.startsWith("paym_svc_")) {
     const cfg = getPaymenterRemoteConfig();
     const rid = id.slice("paym_svc_".length);
-    const portalLink = cfg ? `${cfg.url}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
+    const portalLink = cfg ? `${cfg.publicUrl}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
     throw new Error(`This game subscription is managed at ${portalLink}. Open it to request cancellation.`);
   }
   const clean = normalizeEmail(email);
@@ -1636,7 +1660,7 @@ export async function createRenewalInvoiceForService(
   if (serviceId.startsWith("paym_svc_")) {
     const cfg = getPaymenterRemoteConfig();
     const rid = serviceId.slice("paym_svc_".length);
-    const portalLink = cfg ? `${cfg.url}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
+    const portalLink = cfg ? `${cfg.publicUrl}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
     throw new Error(`This game subscription is renewed at ${portalLink}. Open it to pay or renew.`);
   }
   return withStoreLock(async () => {
