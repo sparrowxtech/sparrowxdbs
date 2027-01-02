@@ -4488,6 +4488,48 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" || req.method === "HEAD") {
       const qs = (reqUrl.includes("?") ? reqUrl.slice(reqUrl.indexOf("?")) : "").replace(/[\r\n]/g, "");
       const safeRelPath = `/${pathname.replace(/^\/+/, "").replace(/[\r\n]/g, "")}`;
+      if (pathname === "/game" || pathname.startsWith("/game/")) {
+    const html = <!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="refresh" content="3;url=https://game.sparrowx.net" />
+  <title>Service Moved — SparrowX</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #09090b; color: #e4e4e7; font-family: system-ui, sans-serif; }
+    .card { max-width: 440px; padding: 32px; border: 1px solid #27272a; border-radius: 12px; background: #111113; text-align: center; }
+    h1 { margin: 0 0 10px; font-size: 1.35rem; color: #fff; }
+    p { margin: 0 0 20px; color: #a1a1aa; line-height: 1.5; }
+    a { display: inline-block; padding: 10px 20px; background: #fff; color: #09090b; text-decoration: none; border-radius: 8px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>This portal has been disabled</h1>
+    <p>SparrowX Game Hosting has moved to our new platform. Redirecting in <span id="t">3</span>s...</p>
+    <a href="https://game.sparrowx.net">Go to game.sparrowx.net →</a>
+  </div>
+  <script>
+    let s = 3;
+    const el = document.getElementById("t");
+    const timer = setInterval(() => {
+      s--;
+      if (s <= 0) { clearInterval(timer); window.location.replace("https://game.sparrowx.net"); }
+      else { el.textContent = s; }
+    }, 1000);
+  </script>
+</body>
+</html>;
+
+    res.writeHead(410, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...SECURITY_HEADERS,
+    });
+    res.end(req.method === "HEAD" ? undefined : html);
+    return;
+  }
       if (isGameDashHost) {
         res.writeHead(301, {
           Location: `https://${SPARROWX_DOMAIN}/game/dashboard${qs}`,
