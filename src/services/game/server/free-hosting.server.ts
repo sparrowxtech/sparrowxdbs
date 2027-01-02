@@ -1,7 +1,7 @@
 /**
- * SparrowX Controlled Free Game Hosting Engine (Game Eggs Only)
+ * SparrowX Controlled Free Hosting Engine (Discord Bot & Minecraft Only)
  * - 100% live-configurable via Master Admin UI (`free_hosting_config`, `free_hosting_nodes`, `free_hosting_plans`)
- * - Strict backend egg allowlist + defense-in-depth blocklist (never FiveM, modded MC, Rust, CS2, bots, or generic Linux)
+ * - Strict backend egg allowlist + defense-in-depth blocklist (Discord bots & lightweight Minecraft only; never FiveM, modded MC, Rust, ARK, Palworld, CS2, or bare OS shells)
  * - Atomic PostgreSQL advisory-lock provisioning (prevents double-click 1-per-user & slot-cap race conditions)
  * - 5-day renewal loop, Discord OAuth + guild membership check, and hourly suspend/delete lifecycle sweep
  */
@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import pg from "pg";
 import {
   env,
+  freePanelConfig,
   freePanelUrl,
   hasDedicatedFreePanel,
   integrations,
@@ -22,7 +23,7 @@ import type { MasterSsoClaims } from "@/services/auth/server/master-sso.server";
 const { Pool } = pg;
 
 export const HARD_BLOCKED_FREE_EGG_REGEX =
-  /\b(fivem|txadmin|redm|alt:?v|forge|fabric|neoforge|modpack|curseforge|ftb|rust|ark|palworld|cs2|csgo|counter-strike\s*2|valheim|discord|lavalink|bot|node\.?js|python|generic|bash|ubuntu|debian|alpine)\b/i;
+  /\b(fivem|txadmin|redm|alt:?v|forge|fabric|neoforge|modpack|curseforge|ftb|rust|ark|palworld|cs2|csgo|counter-strike|valheim|garry'?s?\s*mod|insurgency|team\s*fortress|teamspeak|mumble|terraria|open\.?mp|sa-?mp|bash|ubuntu|debian|alpine)\b/i;
 
 /** Hard server-side ceilings for any free-tier server regardless of request body or DB drift. */
 export const HARD_FREE_TIER_RESOURCE_CAPS = {
@@ -295,8 +296,8 @@ export const DEFAULT_FREE_CONFIG: FreeHostingConfig = {
 
 export const DEFAULT_FREE_PLANS: FreeHostingPlan[] = [
   {
-    id: "free-lite",
-    name: "Free Lite",
+    id: "free-discord-bot",
+    name: "Free Discord Bot",
     enabled: true,
     ramMb: 512,
     cpuPercent: 75,
@@ -312,25 +313,8 @@ export const DEFAULT_FREE_PLANS: FreeHostingPlan[] = [
     updatedAt: new Date(0).toISOString(),
   },
   {
-    id: "free-bedrock",
-    name: "Free Bedrock",
-    enabled: true,
-    ramMb: 1024,
-    cpuPercent: 100,
-    diskMb: 4096,
-    databasesLimit: 0,
-    backupsLimit: 0,
-    allocationsLimit: 1,
-    ioWeight: 100,
-    slotCap: 15,
-    allowedEggs: [],
-    startupEnv: { SERVER_NAME: "Powered by SparrowX.net" },
-    sortOrder: 2,
-    updatedAt: new Date(0).toISOString(),
-  },
-  {
     id: "free-papermc",
-    name: "Free PaperMC",
+    name: "Free Minecraft",
     enabled: true,
     ramMb: 2048,
     cpuPercent: 100,
@@ -339,7 +323,7 @@ export const DEFAULT_FREE_PLANS: FreeHostingPlan[] = [
     backupsLimit: 0,
     allocationsLimit: 1,
     ioWeight: 100,
-    slotCap: 15,
+    slotCap: 30,
     allowedEggs: [],
     startupEnv: {
       VIEW_DISTANCE: "6",
@@ -348,7 +332,7 @@ export const DEFAULT_FREE_PLANS: FreeHostingPlan[] = [
       SERVER_MOTD: "Powered by SparrowX.net",
       MOTD: "Powered by SparrowX.net",
     },
-    sortOrder: 3,
+    sortOrder: 2,
     updatedAt: new Date(0).toISOString(),
   },
 ];
@@ -442,12 +426,24 @@ ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS hibernate_reason TEXT;
 ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS free_ptero_user_id INTEGER;
 ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS free_ptero_username TEXT;
 ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS free_ptero_password_enc TEXT;
+INSERT INTO public.free_hosting_nodes (ptero_node_id, ptero_location_id, name, fqdn, public_alias, enabled, max_slots, priority)
+VALUES (1, 1, 'free.node SG', 'free.node.sparrowx.net', NULL, TRUE, 60, 10)
+ON CONFLICT (ptero_node_id) DO NOTHING;
 INSERT INTO public.free_hosting_plans (id, name, enabled, ram_mb, cpu_percent, disk_mb, databases_limit, backups_limit, allocations_limit, io_weight, slot_cap, allowed_egg_ids, startup_env, sort_order)
 VALUES
-  ('free-lite', 'Free Lite', TRUE, 512, 75, 3072, 1, 0, 1, 100, 30, '[]'::jsonb, '{}'::jsonb, 1),
-  ('free-bedrock', 'Free Bedrock', TRUE, 1024, 100, 4096, 0, 0, 1, 100, 15, '[]'::jsonb, '{"SERVER_NAME":"Powered by SparrowX.net"}'::jsonb, 2),
-  ('free-papermc', 'Free PaperMC', TRUE, 2048, 100, 5120, 0, 0, 1, 100, 15, '[]'::jsonb, '{"VIEW_DISTANCE":"6","SIMULATION_DISTANCE":"4","MAX_PLAYERS":"8","SERVER_MOTD":"Powered by SparrowX.net","MOTD":"Powered by SparrowX.net"}'::jsonb, 3)
+  ('free-discord-bot', 'Free Discord Bot', TRUE, 512, 75, 3072, 1, 0, 1, 100, 30, '[]'::jsonb, '{}'::jsonb, 1),
+  ('free-papermc', 'Free Minecraft', TRUE, 2048, 100, 5120, 0, 0, 1, 100, 30, '[{"nestId":1,"eggId":4,"label":"Paper"}]'::jsonb, '{"VIEW_DISTANCE":"6","SIMULATION_DISTANCE":"4","MAX_PLAYERS":"8","SERVER_MOTD":"Powered by SparrowX.net","MOTD":"Powered by SparrowX.net"}'::jsonb, 2)
 ON CONFLICT (id) DO NOTHING;
+UPDATE public.free_hosting_plans SET enabled = FALSE WHERE id IN ('free-lite', 'free-bedrock');
+UPDATE public.free_hosting_plans
+SET name = 'Free Minecraft',
+    slot_cap = CASE WHEN slot_cap = 15 THEN 30 ELSE slot_cap END,
+    sort_order = 2,
+    allowed_egg_ids = CASE
+      WHEN allowed_egg_ids = '[]'::jsonb THEN '[{"nestId":1,"eggId":4,"label":"Paper"}]'::jsonb
+      ELSE allowed_egg_ids
+    END
+WHERE id = 'free-papermc' AND name = 'Free PaperMC';
 `;
 
 export async function ensureFreeHostingSchema(): Promise<pg.Pool | null> {
@@ -462,30 +458,34 @@ export async function ensureFreeHostingSchema(): Promise<pg.Pool | null> {
 
 function parseNestEggEnv(varName: string, label: string): AllowedFreeEgg | null {
   const raw = env(varName);
-  const m = raw?.match(/^(\d+):(\d+)$/);
-  if (!m) return null;
-  return { nestId: Number(m[1]), eggId: Number(m[2]), label };
+  if (!raw) return null;
+  const pair = raw.match(/^(\d+):(\d+)$/);
+  if (pair) return { nestId: Number(pair[1]), eggId: Number(pair[2]), label };
+  // Pelican Panel v1 eggs do not use nest IDs — allow plain numeric egg IDs (normalized to nestId=1)
+  const single = raw.match(/^(\d+)$/);
+  if (single) return { nestId: 1, eggId: Number(single[1]), label };
+  return null;
 }
 
 function getEnvFallbackEggsForPlan(planId: string): AllowedFreeEgg[] {
-  if (planId === "free-lite") {
+  if (planId === "free-discord-bot") {
     return [
-      parseNestEggEnv("PTERO_FREE_EGG_OPENMP", "open.mp / SA-MP"),
-      parseNestEggEnv("PTERO_FREE_EGG_TERRARIA", "Terraria"),
-      parseNestEggEnv("PTERO_FREE_EGG_CS16", "Counter-Strike 1.6"),
-    ].filter((x): x is AllowedFreeEgg => Boolean(x));
-  }
-  if (planId === "free-bedrock") {
-    return [
-      parseNestEggEnv("PTERO_FREE_EGG_POCKETMINE", "PocketMine-MP"),
-      parseNestEggEnv("PTERO_FREE_EGG_BEDROCK", "Minecraft Bedrock"),
+      parseNestEggEnv("PTERO_FREE_EGG_DISCORD_NODE", "Node.js Discord Bot"),
+      parseNestEggEnv("PTERO_FREE_EGG_DISCORD_PYTHON", "Python Discord Bot"),
+      parseNestEggEnv("PTERO_FREE_EGG_DISCORD_BOT", "Discord Bot"),
     ].filter((x): x is AllowedFreeEgg => Boolean(x));
   }
   if (planId === "free-papermc") {
-    return [
-      parseNestEggEnv("PTERO_FREE_EGG_PAPERMC", "PaperMC"),
+    const configured = [
+      parseNestEggEnv("PTERO_FREE_EGG_PAPERMC", "Paper"),
+      parseNestEggEnv("PTERO_FREE_EGG_VANILLA", "Vanilla Minecraft"),
       parseNestEggEnv("PTERO_FREE_EGG_PURPUR", "Purpur"),
     ].filter((x): x is AllowedFreeEgg => Boolean(x));
+    if (configured.length > 0) return configured;
+    if (freePanelConfig().configured) {
+      return [{ nestId: 1, eggId: 4, label: "Paper" }];
+    }
+    return [];
   }
   return [];
 }
@@ -1014,8 +1014,8 @@ function mapFreeServerRow(r: Record<string, unknown>): FreeServerRecord {
     discordOauthId: r.discord_oauth_id ? String(r.discord_oauth_id) : null,
     discordUsername: r.discord_oauth_username ? String(r.discord_oauth_username) : null,
     pteroServerId: r.ptero_server_id == null ? null : Number(r.ptero_server_id),
-    freePlanId: String(r.free_plan_id || "free-lite"),
-    planName: String(r.plan_name || "Free Game Server"),
+    freePlanId: String(r.free_plan_id || "free-discord-bot"),
+    planName: String(r.plan_name || "Free Server"),
     pteroNodeId: r.ptero_node_id == null ? null : Number(r.ptero_node_id),
     pteroEggId: r.ptero_egg_id == null ? null : Number(r.ptero_egg_id),
     status: String(r.status) as FreeServerRecord["status"],
@@ -1251,7 +1251,9 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
     upgradeBannerText: config.upgradeBannerText,
     motdBranding: config.motdBranding,
     nodeCount: enabledNodes.length,
-    plans: plans.map((p) => {
+    plans: plans
+      .filter((p) => p.enabled)
+      .map((p) => {
       const used = usedByPlan[p.id] ?? 0;
       const remaining = Math.max(0, p.slotCap - used);
       return {
@@ -1853,11 +1855,12 @@ export async function provisionFreeServerForUser(params: {
         };
       }
 
-      // 5. Reserve slot row before calling Pterodactyl API
+      // 5. Reserve slot row before calling Panel API
       reservedSubId = crypto.randomUUID();
       const serviceType =
-        validatedPlan.id === "free-lite" && /open\.?mp|sa-?mp/i.test(validatedEgg.label)
-          ? "samp"
+        validatedPlan.id === "free-discord-bot" ||
+        /discord|bot|node\.?js|python|lavalink/i.test(validatedEgg.label)
+          ? "discord"
           : "minecraft";
 
       await txClient.query(

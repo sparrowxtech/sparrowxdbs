@@ -20,6 +20,8 @@ import { ServerDeployWizard } from "@/services/game/components/ServerDeployWizar
 import {
   PteroError,
   formatPteroError,
+  getEggDetails,
+  listLiveEggsCached,
   resetPteroDiscoveryCacheForTests,
   resolveDefaultEggForServiceLive,
   resolveDeployLocationIds,
@@ -215,5 +217,76 @@ describe("Pterodactyl live egg/location auto-discovery & ServerDeployWizard inli
       expect(alert).toHaveTextContent(/Unable to launch server/i);
       expect(alert).toHaveTextContent(/No free allocations on Wings node/i);
     });
+  });
+
+  it("falls back to Pelican Panel v1 /api/application/eggs when /api/application/nests returns 404", async () => {
+    const freeTarget = {
+      baseUrl: "https://free.game.sparrowx.net",
+      appKey: "ptla_pelican_test_key",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/application/nests")) {
+        return new Response(JSON.stringify({ errors: [{ code: "NotFoundHttpException" }] }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/api/application/eggs/4?include=variables")) {
+        return new Response(
+          JSON.stringify({
+            attributes: {
+              id: 4,
+              name: "Paper",
+              docker_image: "ghcr.io/pterodactyl/yolks:java_25",
+              startup: "java -jar {{SERVER_JARFILE}}",
+              relationships: {
+                variables: {
+                  data: [
+                    {
+                      attributes: {
+                        name: "Server Jar File",
+                        description: "Jar file",
+                        env_variable: "SERVER_JARFILE",
+                        default_value: "server.jar",
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/application/eggs?")) {
+        return new Response(
+          JSON.stringify({
+            data: [{ attributes: { id: 4, name: "Paper", docker_image: "ghcr.io/pterodactyl/yolks:java_25" } }],
+            meta: { pagination: { current_page: 1, total_pages: 1 } },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    const eggs = await listLiveEggsCached(freeTarget);
+    expect(eggs).toEqual([
+      {
+        nest: 1,
+        egg: 4,
+        nestName: "Panel Eggs",
+        eggName: "Paper",
+        dockerImage: "ghcr.io/pterodactyl/yolks:java_25",
+      },
+    ]);
+
+    const details = await getEggDetails(1, 4, freeTarget);
+    expect(details.eggId).toBe(4);
+    expect(details.nestId).toBe(1);
+    expect(details.name).toBe("Paper");
+    expect(details.variables[0]?.envVariable).toBe("SERVER_JARFILE");
   });
 });

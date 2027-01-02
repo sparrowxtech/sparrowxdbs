@@ -36,51 +36,42 @@ import {
 
 function makePlans(): FreeHostingPlan[] {
   return DEFAULT_FREE_PLANS.map((p) => {
-    if (p.id === "free-lite") {
+    if (p.id === "free-discord-bot") {
       return {
         ...p,
         allowedEggs: [
-          { nestId: 1, eggId: 10, label: "open.mp / SA-MP" },
-          { nestId: 1, eggId: 11, label: "Terraria Vanilla" },
-          { nestId: 1, eggId: 12, label: "Counter-Strike 1.6" },
-        ],
-      };
-    }
-    if (p.id === "free-bedrock") {
-      return {
-        ...p,
-        allowedEggs: [
-          { nestId: 2, eggId: 20, label: "PocketMine-MP" },
-          { nestId: 2, eggId: 21, label: "Minecraft Bedrock" },
+          { nestId: 1, eggId: 10, label: "Node.js Discord Bot" },
+          { nestId: 1, eggId: 11, label: "Python Discord Bot" },
         ],
       };
     }
     return {
       ...p,
       allowedEggs: [
-        { nestId: 2, eggId: 30, label: "PaperMC" },
-        { nestId: 2, eggId: 31, label: "Purpur" },
+        { nestId: 1, eggId: 4, label: "Paper" },
+        { nestId: 1, eggId: 2, label: "Vanilla Minecraft" },
       ],
     };
   });
 }
 
-describe("Free Game Hosting Tier — Allowlist & Caps", () => {
-  it("allows only explicitly approved game eggs on matching free plans", () => {
+describe("Free Hosting Tier (Discord Bot & Minecraft Only) — Allowlist & Caps", () => {
+  it("allows only explicitly approved Discord Bot and Minecraft eggs on matching free plans", () => {
     const plans = makePlans();
-    expect(assertAllowedFreePlanAndEgg(plans, "free-lite", 10).egg.label).toBe("open.mp / SA-MP");
-    expect(assertAllowedFreePlanAndEgg(plans, "free-bedrock", 20).egg.label).toBe("PocketMine-MP");
-    expect(assertAllowedFreePlanAndEgg(plans, "free-papermc", 30).egg.label).toBe("PaperMC");
+    expect(assertAllowedFreePlanAndEgg(plans, "free-discord-bot", 10).egg.label).toBe("Node.js Discord Bot");
+    expect(assertAllowedFreePlanAndEgg(plans, "free-discord-bot", 11).egg.label).toBe("Python Discord Bot");
+    expect(assertAllowedFreePlanAndEgg(plans, "free-papermc", 4).egg.label).toBe("Paper");
+    expect(assertAllowedFreePlanAndEgg(plans, "free-papermc", 2).egg.label).toBe("Vanilla Minecraft");
 
     // Cross-plan egg must fail
-    expect(() => assertAllowedFreePlanAndEgg(plans, "free-lite", 30)).toThrow(/blocked/i);
+    expect(() => assertAllowedFreePlanAndEgg(plans, "free-discord-bot", 4)).toThrow(/blocked/i);
     // Unknown egg ID must fail
     expect(() => assertAllowedFreePlanAndEgg(plans, "free-papermc", 999)).toThrow(/blocked/i);
     // Unknown plan must fail
-    expect(() => assertAllowedFreePlanAndEgg(plans, "paid-ultra", 30)).toThrow(/not available/i);
+    expect(() => assertAllowedFreePlanAndEgg(plans, "paid-ultra", 4)).toThrow(/not available/i);
   });
 
-  it("hard-blocks heavy/restricted eggs even if accidentally labeled in config", () => {
+  it("hard-blocks heavy/unsupported game eggs and bare OS shells while allowing Discord Bot and Minecraft eggs", () => {
     for (const blocked of [
       "FiveM txAdmin",
       "Forge Minecraft",
@@ -90,14 +81,18 @@ describe("Free Game Hosting Tier — Allowlist & Caps", () => {
       "Palworld",
       "CS2 Dedicated",
       "Valheim",
-      "Discord.js Bot",
-      "Python Generic",
+      "Terraria TShock",
+      "open.mp / SA-MP",
+      "Ubuntu Bash",
     ]) {
       expect(isHardBlockedFreeEggName(blocked)).toBe(true);
     }
-    expect(isHardBlockedFreeEggName("open.mp / SA-MP")).toBe(false);
+    expect(isHardBlockedFreeEggName("Node.js Discord Bot")).toBe(false);
+    expect(isHardBlockedFreeEggName("Python Discord Bot")).toBe(false);
+    expect(isHardBlockedFreeEggName("Discord.js Bot")).toBe(false);
+    expect(isHardBlockedFreeEggName("Paper")).toBe(false);
     expect(isHardBlockedFreeEggName("PaperMC")).toBe(false);
-    expect(isHardBlockedFreeEggName("Terraria TShock")).toBe(false);
+    expect(isHardBlockedFreeEggName("Vanilla Minecraft")).toBe(false);
   });
 
   it("enforces Batch #1 global (60) and per-plan slot caps", () => {
@@ -521,18 +516,18 @@ describe("Pterodactyl Real-Time Security Auditor — Abuse Detection", () => {
     });
     expect(bannedHits.some((h) => h.ruleCode === "GHOST_RUNNER")).toBe(true);
 
-    const cleanGame = evaluateServerStaticAbuse({
+    const cleanDiscordBot = evaluateServerStaticAbuse({
       isFreePoolServer: true,
       isOrphanFreeServer: false,
       ownerIsBanned: false,
       allowedEggIds: allowed,
       eggId: 10,
-      eggName: "open.mp / SA-MP",
-      startup: "./omp-server",
-      rootFileNames: ["omp-server", "config.json", "gamemodes", "plugins"],
+      eggName: "Node.js Discord Bot",
+      startup: "node index.js",
+      rootFileNames: ["index.js", "package.json", "node_modules"],
       policy: DEFAULT_SECURITY_POLICY,
     });
-    expect(cleanGame).toHaveLength(0);
+    expect(cleanDiscordBot).toHaveLength(0);
   });
 
   it("detects expanded crypto-miners, DDoS scripts, reverse shells/tunnels, and port scanners across servers", () => {

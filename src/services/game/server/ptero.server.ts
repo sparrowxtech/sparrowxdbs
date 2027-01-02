@@ -437,6 +437,14 @@ const SERVICE_EGG_PATTERNS: Record<ServiceId, RegExp[]> = {
   discord: [/node\.?js|discord\.?js/i, /python|discord\.?py/i, /discord|lavalink|\bbot\b/i, /generic/i],
 };
 
+type PteroEggAttr = {
+  id: number;
+  nest?: number | null;
+  name: string;
+  description?: string | null;
+  docker_image?: string | null;
+};
+
 export async function listLiveEggsCached(target?: PteroTarget): Promise<LivePteroEggSummary[]> {
   const cacheKey = (target?.baseUrl ?? panelUrl()).replace(/\/+$/, "");
   const cachedLiveEggs = cachedLiveEggsByPanel.get(cacheKey);
@@ -444,25 +452,59 @@ export async function listLiveEggsCached(target?: PteroTarget): Promise<LivePter
     return cachedLiveEggs.items;
   }
   const items: LivePteroEggSummary[] = [];
+  let usePelicanEggsEndpoint = false;
   let page = 1;
   while (page <= 10) {
-    const res = await app<{
-      data: PteroNestWithEggs[];
-      meta?: { pagination?: { current_page?: number; total_pages?: number } };
-    }>(`/nests?include=eggs&per_page=100&page=${page}`, {}, target);
-    for (const n of res.data ?? []) {
-      const nestId = n.attributes.id;
-      const nestName = n.attributes.name || "";
-      for (const e of n.attributes.relationships?.eggs?.data ?? []) {
-        items.push({
-          nest: e.attributes.nest ?? nestId,
-          egg: e.attributes.id,
-          nestName,
-          eggName: e.attributes.name || "",
-          ...(e.attributes.description ? { description: e.attributes.description } : {}),
-          ...(e.attributes.docker_image ? { dockerImage: e.attributes.docker_image } : {}),
-        });
+    if (!usePelicanEggsEndpoint) {
+      try {
+        const res = await app<{
+          data: PteroNestWithEggs[];
+          meta?: { pagination?: { current_page?: number; total_pages?: number } };
+        }>(`/nests?include=eggs&per_page=100&page=${page}`, {}, target);
+        for (const n of res.data ?? []) {
+          const nestId = n.attributes.id;
+          const nestName = n.attributes.name || "";
+          for (const e of n.attributes.relationships?.eggs?.data ?? []) {
+            items.push({
+              nest: e.attributes.nest ?? nestId,
+              egg: e.attributes.id,
+              nestName,
+              eggName: e.attributes.name || "",
+              ...(e.attributes.description ? { description: e.attributes.description } : {}),
+              ...(e.attributes.docker_image ? { dockerImage: e.attributes.docker_image } : {}),
+            });
+          }
+        }
+        const cur = res.meta?.pagination?.current_page ?? page;
+        const total = res.meta?.pagination?.total_pages ?? 1;
+        if (cur >= total) break;
+        page += 1;
+        continue;
+      } catch (err) {
+        // Pelican Panel v1 removed /api/application/nests in favor of top-level /api/application/eggs
+        if (page === 1 && err instanceof PteroError && err.status === 404) {
+          usePelicanEggsEndpoint = true;
+        } else {
+          throw err;
+        }
       }
+    }
+
+    const res = await app<{
+      data: Array<{ attributes: PteroEggAttr }>;
+      meta?: { pagination?: { current_page?: number; total_pages?: number } };
+    }>(`/eggs?per_page=100&page=${page}`, {}, target);
+    for (const e of res.data ?? []) {
+      const a = e.attributes;
+      if (!a || !Number.isInteger(a.id)) continue;
+      items.push({
+        nest: typeof a.nest === "number" && a.nest > 0 ? a.nest : 1,
+        egg: a.id,
+        nestName: "Panel Eggs",
+        eggName: a.name || "",
+        ...(a.description ? { description: a.description } : {}),
+        ...(a.docker_image ? { dockerImage: a.docker_image } : {}),
+      });
     }
     const cur = res.meta?.pagination?.current_page ?? page;
     const total = res.meta?.pagination?.total_pages ?? 1;
@@ -548,7 +590,7 @@ type EggVarAttr = {
 type EggResp = {
   attributes: {
     id: number;
-    nest: number;
+    nest?: number | null;
     name: string;
     description?: string | null;
     docker_image: string;
@@ -559,9 +601,19 @@ type EggResp = {
 };
 
 export async function getEggDetails(nestId: number, eggId: number, target?: PteroTarget): Promise<EggDetailsView> {
-  const validNestId = assertValidPteroIntId(nestId, "nestId");
+  const validNestId = assertValidPteroIntId(nestId || 1, "nestId");
   const validEggId = assertValidPteroIntId(eggId, "eggId");
-  const res = await app<EggResp>(`/nests/${validNestId}/eggs/${validEggId}?include=variables`, {}, target);
+  let res: EggResp;
+  try {
+    res = await app<EggResp>(`/nests/${validNestId}/eggs/${validEggId}?include=variables`, {}, target);
+  } catch (err) {
+    // Pelican Panel v1 serves egg details at /api/application/eggs/{id}?include=variables
+    if (err instanceof PteroError && err.status === 404) {
+      res = await app<EggResp>(`/eggs/${validEggId}?include=variables`, {}, target);
+    } else {
+      throw err;
+    }
+  }
   const a = res.attributes;
   const rawImages = a.docker_images && typeof a.docker_images === "object" ? a.docker_images : {};
   const dockerImages: Record<string, string> =

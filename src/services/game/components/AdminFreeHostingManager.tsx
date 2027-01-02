@@ -672,11 +672,11 @@ export function AdminFreeHostingManager() {
 
               <div className="space-y-2">
                 <p className="text-[11px] font-semibold text-zinc-300">
-                  Allowed Game Eggs ({plan.allowedEggs.length} selected)
+                  Allowed Discord Bot &amp; Minecraft Eggs ({plan.allowedEggs.length} selected)
                 </p>
                 {liveEggs.length === 0 ? (
                   <p className="text-[11px] text-zinc-500">
-                    Connect `PTERO_APPLICATION_API_KEY` to pick eggs directly from your Panel (blocked eggs like FiveM, Forge, Fabric, Rust, CS2, bots are always rejected server-side).
+                    Connect `PTERO_FREE_APPLICATION_API_KEY` to pick Discord Bot (Node.js / Python) &amp; Minecraft eggs directly from your Panel (unsupported/heavy game eggs like FiveM, Forge, Fabric, Rust, ARK, CS2 are rejected server-side).
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">

@@ -25,38 +25,38 @@ export const NEO_POSE_META: Record<
   hero: {
     src: "/mascot/neo-hero.webp",
     label: "Neo — SparrowX Mini Helper Robot",
-    glow: "rgba(139, 92, 246, 0.34)",
-    dropGlow: "rgba(167, 139, 250, 0.30)",
+    glow: "rgba(84, 114, 193, 0.34)",
+    dropGlow: "rgba(132, 162, 232, 0.32)",
   },
   greeting: {
     src: "/mascot/neo-hero.webp",
     label: "Neo waving hello with a glowing network patch cable",
-    glow: "rgba(167, 139, 250, 0.34)",
-    dropGlow: "rgba(184, 200, 255, 0.28)",
+    glow: "rgba(132, 162, 232, 0.32)",
+    dropGlow: "rgba(196, 214, 252, 0.28)",
   },
   coding: {
     src: "/mascot/neo-coding.webp",
     label: "Neo coding and configuring your stack on a holographic terminal",
-    glow: "rgba(139, 92, 246, 0.34)",
-    dropGlow: "rgba(129, 140, 248, 0.32)",
+    glow: "rgba(84, 114, 193, 0.34)",
+    dropGlow: "rgba(132, 162, 232, 0.32)",
   },
   building: {
     src: "/mascot/neo-deploy.webp",
     label: "Neo provisioning and connecting cloud infrastructure",
-    glow: "rgba(139, 92, 246, 0.34)",
-    dropGlow: "rgba(167, 139, 250, 0.30)",
+    glow: "rgba(84, 114, 193, 0.34)",
+    dropGlow: "rgba(132, 162, 232, 0.30)",
   },
   deploy: {
     src: "/mascot/neo-deploy.webp",
     label: "Neo launching your app and server deployment",
-    glow: "rgba(139, 92, 246, 0.36)",
-    dropGlow: "rgba(196, 181, 253, 0.34)",
+    glow: "rgba(84, 114, 193, 0.36)",
+    dropGlow: "rgba(196, 214, 252, 0.34)",
   },
   shield: {
     src: "/mascot/neo-shield.webp",
     label: "Neo protecting your nodes with an active cyber shield",
-    glow: "rgba(124, 58, 237, 0.36)",
-    dropGlow: "rgba(167, 139, 250, 0.34)",
+    glow: "rgba(48, 69, 128, 0.38)",
+    dropGlow: "rgba(132, 162, 232, 0.34)",
   },
   error: {
     src: "/mascot/neo-analyzing.webp",
@@ -67,26 +67,26 @@ export const NEO_POSE_META: Record<
   running: {
     src: "/mascot/neo-analyzing.webp",
     label: "Neo monitoring network routing and live node telemetry",
-    glow: "rgba(129, 140, 248, 0.32)",
-    dropGlow: "rgba(167, 139, 250, 0.28)",
+    glow: "rgba(84, 114, 193, 0.32)",
+    dropGlow: "rgba(132, 162, 232, 0.28)",
   },
   victory: {
     src: "/mascot/neo-shield.webp",
     label: "Neo confirming all systems protected and healthy",
     glow: "rgba(16, 185, 129, 0.30)",
-    dropGlow: "rgba(167, 139, 250, 0.30)",
+    dropGlow: "rgba(132, 162, 232, 0.30)",
   },
   analyzing: {
     src: "/mascot/neo-analyzing.webp",
     label: "Neo analyzing live server and cluster diagnostics",
-    glow: "rgba(139, 92, 246, 0.32)",
-    dropGlow: "rgba(184, 200, 255, 0.30)",
+    glow: "rgba(84, 114, 193, 0.32)",
+    dropGlow: "rgba(196, 214, 252, 0.30)",
   },
   icon: {
     src: "/mascot/neo-icon.webp",
     label: "Neo — SparrowX LED Dot-Matrix Emblem",
-    glow: "rgba(184, 200, 255, 0.30)",
-    dropGlow: "rgba(139, 92, 246, 0.30)",
+    glow: "rgba(132, 162, 232, 0.32)",
+    dropGlow: "rgba(196, 214, 252, 0.30)",
   },
 };
 
@@ -281,7 +281,7 @@ export function NeoEmoji({
       className="w-full h-full object-contain pointer-events-none"
       style={{
         filter:
-          "drop-shadow(0 0 1.5px rgba(196,181,253,0.6)) drop-shadow(0 8px 16px rgba(0,0,0,0.65))",
+          "drop-shadow(0 0 1.5px rgba(196,214,252,0.6)) drop-shadow(0 8px 16px rgba(0,0,0,0.65))",
       }}
     />
   );
@@ -359,7 +359,7 @@ export function NeoSticker({
       className="w-full h-full object-contain pointer-events-none"
       style={{
         filter:
-          "drop-shadow(0 0 2px rgba(196,181,253,0.72)) drop-shadow(0 12px 22px rgba(0,0,0,0.72))",
+          "drop-shadow(0 0 2px rgba(196,214,252,0.72)) drop-shadow(0 12px 22px rgba(0,0,0,0.72))",
       }}
     />
   );

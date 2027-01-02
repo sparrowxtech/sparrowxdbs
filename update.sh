@@ -135,8 +135,13 @@ if [ "${SPARROWX_DEPLOY_LOCK_HELD:-0}" != "1" ] && command -v flock >/dev/null 2
       echo "  [INFO]     Another SparrowX deploy/update is already running — skipping overlapping auto-update."
       exit 0
     fi
-    echo "  [INFO]     Another SparrowX update/auto-updater is active — waiting for it to finish cleanly..."
-    flock 9
+    _lock_holder="$(fuser "${DEPLOY_LOCK_FILE}" 2>/dev/null || lsof -t "${DEPLOY_LOCK_FILE}" 2>/dev/null || true)"
+    echo "  [INFO]     Another SparrowX update/auto-updater is active (PID: ${_lock_holder:-unknown}) — waiting up to 90s..."
+    if ! flock -w 90 9; then
+      echo "  [WARN]     Lock still held after 90s on ${DEPLOY_LOCK_FILE} (PID: ${_lock_holder:-unknown})."
+      echo "  [HINT]     Clear stuck updater: systemctl stop sparrowx-auto-update 2>/dev/null; pkill -f 'update\.sh|fix\.sh' || true"
+      exit 1
+    fi
   fi
   export SPARROWX_DEPLOY_LOCK_HELD=1
 fi

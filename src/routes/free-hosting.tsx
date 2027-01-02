@@ -51,24 +51,24 @@ export const Route = createFileRoute("/free-hosting")({
   },
   head: () => ({
     meta: [
-      { title: "Free Game Hosting India (Batch #1) — SparrowX Game Hosting" },
+      { title: "Free Discord Bot & Minecraft Hosting (Batch #1) — SparrowX" },
       {
         name: "description",
         content:
-          "Claim a free game server (open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC) in India with instant Game Control Panel access, DDoS protection, and zero credit card required.",
+          "Claim a free Discord bot (Node.js / Python) or Minecraft (Paper / Vanilla) server with instant Control Panel access, DDoS protection, and zero credit card required.",
       },
       {
         name: "keywords",
         content:
-          "free game hosting india, free minecraft server india, free samp server hosting, free open.mp server, free terraria server, free cs 1.6 server, sparrowx free hosting",
+          "free discord bot hosting, free minecraft server hosting, free papermc server, free nodejs discord bot host, free python bot hosting, sparrowx free hosting",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
-      { property: "og:site_name", content: "SparrowX Game Hosting" },
-      { property: "og:title", content: "Free Game Hosting India (Batch #1) — SparrowX" },
+      { property: "og:site_name", content: "SparrowX Free Hosting" },
+      { property: "og:title", content: "Free Discord Bot & Minecraft Hosting (Batch #1) — SparrowX" },
       {
         property: "og:description",
         content:
-          "Claim a free open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, or PaperMC server in India on SparrowX Game Hosting.",
+          "Claim a free Discord bot or Minecraft server on SparrowX with instant Control Panel access and DDoS protection.",
       },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
@@ -77,16 +77,16 @@ export const Route = createFileRoute("/free-hosting")({
       { property: "og:image:type", content: "image/png" },
       { property: "og:image:width", content: "512" },
       { property: "og:image:height", content: "512" },
-      { property: "og:image:alt", content: "SparrowX Free Game Hosting India (Batch #1)" },
+      { property: "og:image:alt", content: "SparrowX Free Discord Bot & Minecraft Hosting (Batch #1)" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Free Game Hosting India (Batch #1) — SparrowX" },
+      { name: "twitter:title", content: "Free Discord Bot & Minecraft Hosting (Batch #1) — SparrowX" },
       {
         name: "twitter:description",
         content:
-          "Deploy a free low-ping game server in India with instant Game Control Panel access.",
+          "Deploy a free Discord bot or Minecraft server with instant Control Panel access and DDoS protection.",
       },
       { name: "twitter:image", content: "https://sparrowx.net/sparrowx-logo.png" },
-      { name: "twitter:image:alt", content: "SparrowX Free Game Hosting India (Batch #1)" },
+      { name: "twitter:image:alt", content: "SparrowX Free Discord Bot & Minecraft Hosting (Batch #1)" },
     ],
     links: [
       { rel: "canonical", href: "https://free.sparrowx.net/" },
@@ -104,11 +104,11 @@ export const Route = createFileRoute("/free-hosting")({
           "@graph": [
             {
               "@type": "Service",
-              name: "SparrowX Free Game Hosting (Batch #1)",
-              serviceType: "Free Game Server Hosting",
-              url: "https://sparrowx.net/free-hosting",
+              name: "SparrowX Free Discord Bot & Minecraft Hosting (Batch #1)",
+              serviceType: "Free Discord Bot and Minecraft Server Hosting",
+              url: "https://free.sparrowx.net/",
               description:
-                "Free India game server slots for open.mp, SA-MP, Terraria, CS 1.6, Minecraft Bedrock, and PaperMC with Game Control Panel access.",
+                "Free Discord bot (Node.js / Python) and Minecraft (Paper / Vanilla) server slots with instant Control Panel access.",
               provider: {
                 "@type": "Organization",
                 name: "SparrowX Technologies",
@@ -701,34 +701,24 @@ function FreeHostingPage() {
           </Link>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <DashboardThemeToggle compact />
-            <Link
-              to="/game"
-              search={{}}
-              className="inline-flex min-h-[38px] items-center rounded-lg border border-white/[0.08] bg-[#050505] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/25 hover:text-white"
-            >
-              Paid Plans
-            </Link>
             {u ? (
-              <>
-                <span className="hidden rounded-lg border border-white/[0.08] bg-[#050505] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 md:inline-block max-w-[180px] truncate">
-                  {u.email}
-                </span>
-                <Link
-                  to="/game/dashboard"
-                  search={{}}
-                  className="inline-flex min-h-[38px] items-center rounded-lg border border-white/[0.12] bg-[#0A0A0A] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white hover:border-white/25"
-                >
-                  Client Area
-                </Link>
-              </>
+              <span className="hidden rounded-lg border border-white/[0.08] bg-[#050505] px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 md:inline-block max-w-[180px] truncate">
+                {u.email}
+              </span>
             ) : (
               <a
-                href={`/login?next=${encodeURIComponent("/free-hosting")}`}
+                href={buildMasterHref(`/login?next=${encodeURIComponent(typeof window !== "undefined" && window.location.hostname.startsWith("free.") ? "https://free.sparrowx.net/" : "/free-hosting")}`)}
                 className="inline-flex min-h-[38px] items-center rounded-lg bg-white px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200"
               >
                 Sign In
               </a>
             )}
+            <a
+              href="https://game.sparrowx.net"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-500/20 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-amber-200 shadow-[0_0_20px_rgba(245,158,11,0.45)] transition-all hover:border-amber-300 hover:text-white hover:shadow-[0_0_28px_rgba(245,158,11,0.75)] whitespace-nowrap"
+            >
+              <span>Wanna be Pro ??</span>
+            </a>
           </div>
         </div>
       </header>
@@ -803,13 +793,13 @@ function FreeHostingPage() {
             <div className="space-y-3 max-w-2xl">
               <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
                 <Gamepad2 className="size-3.5 text-sky-400" aria-hidden="true" />
-                <span>{status?.batchLabel ?? "Batch #1"} · India Game Servers</span>
+                <span>{status?.batchLabel ?? "Batch #1"} · Discord Bot &amp; Minecraft Only</span>
               </p>
               <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Free Game Server Hosting
+                Free Discord Bot &amp; Minecraft Hosting
               </h1>
               <p className="text-sm leading-relaxed text-zinc-400">
-                Free DDoS-shielded India servers. One per player · {status?.loginInactivityHours ?? 12}h dashboard login check-in ·{" "}
+                Free DDoS-shielded Discord bot (Node.js / Python) &amp; Minecraft hosting. One per user · {status?.loginInactivityHours ?? 12}h dashboard login check-in ·{" "}
                 {status?.inactivityDeleteDays ?? 3}d inactive delete · {status?.idleSleepMinutes ?? 20}m empty hibernate.
               </p>
             </div>
@@ -1239,12 +1229,12 @@ function FreeHostingPage() {
           )}
         </section>
 
-        {/* 3 Free Game Plan Cards */}
+        {/* 2 Focused Free Plans — Discord Bot & Minecraft Only */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-xl font-bold text-white">Approved Game-Only Free Plans</h2>
+            <h2 className="font-display text-xl font-bold text-white">Approved Free Plans — Discord Bot &amp; Minecraft Only</h2>
             <span className="font-mono text-[11px] text-zinc-500">
-              Modded MC, FiveM, Rust, ARK, Palworld &amp; CS2 blocked on Free Tier
+              Discord Bots &amp; Minecraft (Paper / Vanilla) only · Modpacks &amp; other games blocked
             </span>
           </div>
           <p className="text-xs text-zinc-400 leading-relaxed">
@@ -1256,10 +1246,10 @@ function FreeHostingPage() {
               role="status"
               aria-live="polite"
               aria-label="Loading live free slots…"
-              className="grid gap-5 md:grid-cols-3"
+              className="grid gap-5 md:grid-cols-2"
             >
               <span className="sr-only">Loading live free slots…</span>
-              {[0, 1, 2].map((n) => (
+              {[0, 1].map((n) => (
                 <div
                   key={n}
                   className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-5 min-h-[340px]"
@@ -1285,7 +1275,7 @@ function FreeHostingPage() {
               ))}
             </div>
           ) : (
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2">
               {(status?.plans ?? []).map((plan) => {
                 const selectedEggId = selectedEggs[plan.id];
                 const hasEggs = plan.allowedEggs.length > 0;
@@ -1342,12 +1332,16 @@ function FreeHostingPage() {
 
                       <div className="space-y-2">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                          Allowed Game Eggs
+                          Allowed Runtimes / Eggs
                         </p>
                         {!hasEggs ? (
                           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 flex items-center gap-2">
                             <XCircle className="size-3.5 shrink-0" />
-                            <span>Admin is linking eggs for this plan. Check back soon.</span>
+                            <span>
+                              {plan.id === "free-discord-bot"
+                                ? "Discord Bot eggs (Node.js / Python) are being linked in the panel. Check back soon."
+                                : "Admin is linking eggs for this plan. Check back soon."}
+                            </span>
                           </div>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
@@ -1388,7 +1382,11 @@ function FreeHostingPage() {
                             onChange={(e) =>
                               setServerNames((prev) => ({ ...prev, [plan.id]: e.target.value }))
                             }
-                            placeholder={`My ${plan.name} Server`}
+                            placeholder={
+                              plan.id === "free-discord-bot"
+                                ? "My Discord Bot"
+                                : "My Minecraft Server"
+                            }
                             maxLength={48}
                             className="border-white/[0.08] bg-[#0A0A0A] text-xs text-white"
                           />
@@ -1456,13 +1454,13 @@ function FreeHostingPage() {
               How Free Hosting Works
             </p>
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Low-Ping Community Game Servers in India &amp; Fair-Use Policy
+              Community Discord Bot &amp; Minecraft Hosting &amp; Fair-Use Policy
             </h2>
             <p className="text-sm text-zinc-300 leading-relaxed">
-              SparrowX Free Game Hosting (Batch #1) provides real, container-isolated game server slots
-              for indie communities, testing environments, and friends playing together in India without
-              requiring a credit card. Free slots are sustained by community upgrades and clearly labeled
-              Google AdSense placements on public pages — as detailed in our{" "}
+              SparrowX Free Hosting (Batch #1) provides container-isolated Discord bot and Minecraft
+              server slots for developers, communities, and friends without requiring a credit card.
+              Free slots are sustained by community upgrades and clearly labeled Google AdSense
+              placements on public pages — as detailed in our{" "}
               <a href={buildMasterHref("/privacy")} className="text-white underline underline-offset-4">
                 Privacy Policy
               </a>
@@ -1472,11 +1470,11 @@ function FreeHostingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
             <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 space-y-2">
-              <h3 className="font-semibold text-white">Supported Games &amp; Engines</h3>
+              <h3 className="font-semibold text-white">Discord Bots &amp; Minecraft Only</h3>
               <p className="text-zinc-400 leading-relaxed">
-                Launch PaperMC, Minecraft Bedrock, open.mp, SA-MP, Terraria, and CS 1.6 containers with
-                live web console access, SFTP file management, startup variable controls, and automated
-                crash diagnostics.
+                Host Node.js or Python Discord bots and Paper or Vanilla Minecraft servers with live web
+                console access, SFTP file management, startup variable controls, and automated crash
+                diagnostics.
               </p>
             </div>
 
@@ -1510,12 +1508,6 @@ function FreeHostingPage() {
               className="text-zinc-200 hover:text-white underline underline-offset-4"
             >
               PaperMC 20 TPS Optimization Guide
-            </a>
-            <a
-              href={buildMasterHref("/guides/fivem-server-txadmin-performance-tuning")}
-              className="text-zinc-200 hover:text-white underline underline-offset-4"
-            >
-              FiveM Performance Tuning
             </a>
             <a
               href={buildMasterHref("/guides/discord-bot-24-7-nodejs-pm2-docker-guide")}
