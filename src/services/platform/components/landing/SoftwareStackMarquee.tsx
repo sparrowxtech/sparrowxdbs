@@ -13,94 +13,94 @@ export interface SoftwareLogoEntry {
 
 export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
   {
-    id: "sparrowx-filtration",
-    name: "SparrowX Filtration System",
-    role: "Always-On DDoS Defense",
-    brandColor: "#10B981",
-    glowRgba: "rgba(16, 185, 129, 0.32)",
+    id: "proxmox",
+    name: "Proxmox VE",
+    role: "KVM Hypervisor",
+    brandColor: "#E57000",
+    glowRgba: "rgba(229, 112, 0, 0.34)",
     kind: "img",
-    src: "/logos/sparrowx-netsec-3d.png",
+    src: "/logos/tech/proxmox.svg",
   },
   {
-    id: "sparrowx-isolation",
-    name: "SparrowX Isolation Engine",
-    role: "Zero-Oversell Compute",
-    brandColor: "#A855F7",
-    glowRgba: "rgba(168, 85, 247, 0.32)",
+    id: "ebpf-xdp",
+    name: "eBPF / XDP",
+    role: "Kernel DDoS Filtering",
+    brandColor: "#FFE100",
+    glowRgba: "rgba(255, 225, 0, 0.30)",
     kind: "img",
-    src: "/logos/sparrowx-silver.png",
+    src: "/logos/tech/ebpf.svg",
   },
   {
-    id: "sparrowx-mesh",
-    name: "SparrowX Private Mesh",
-    role: "Hidden Origin Routing",
-    brandColor: "#38BDF8",
-    glowRgba: "rgba(56, 189, 248, 0.32)",
+    id: "wireguard",
+    name: "WireGuard",
+    role: "Encrypted Private Mesh",
+    brandColor: "#DC2626",
+    glowRgba: "rgba(220, 38, 38, 0.34)",
     kind: "img",
-    src: "/logos/sparrowx-network.png",
+    src: "/logos/tech/wireguard.svg",
   },
   {
-    id: "sparrowx-shield",
-    name: "SparrowX Edge Shield",
-    role: "Smart Traffic Filtering",
-    brandColor: "#22C55E",
-    glowRgba: "rgba(34, 197, 94, 0.30)",
+    id: "nginx",
+    name: "NGINX",
+    role: "Reverse Proxy & Edge TLS",
+    brandColor: "#019639",
+    glowRgba: "rgba(1, 150, 57, 0.34)",
     kind: "img",
-    src: "/logos/sparrowx-shield.png",
+    src: "/logos/tech/nginx.svg",
   },
   {
-    id: "sparrowx-db",
-    name: "SparrowX Cloud DB",
-    role: "Managed Isolated Databases",
-    brandColor: "#5B87FF",
-    glowRgba: "rgba(91, 135, 255, 0.34)",
+    id: "postgresql",
+    name: "PostgreSQL 16",
+    role: "Managed Cloud Databases",
+    brandColor: "#336791",
+    glowRgba: "rgba(51, 103, 145, 0.36)",
     kind: "img",
-    src: "/logos/sparrowx-db.png",
+    src: "/logos/tech/postgresql.svg",
   },
   {
-    id: "sparrowx-builder",
-    name: "SparrowX Auto-Builder",
-    role: "Zero-Config Git Deploy",
-    brandColor: "#60A5FA",
-    glowRgba: "rgba(96, 165, 250, 0.32)",
+    id: "docker",
+    name: "Docker",
+    role: "Isolated App Containers",
+    brandColor: "#2396ED",
+    glowRgba: "rgba(35, 150, 237, 0.34)",
     kind: "img",
-    src: "/logos/sparrowx-network.png",
+    src: "/logos/tech/docker.svg",
   },
   {
-    id: "sparrowx-drop",
-    name: "SparrowX Drop Vault",
-    role: "Encrypted File Storage",
-    brandColor: "#F43F5E",
-    glowRgba: "rgba(244, 63, 94, 0.30)",
-    kind: "img",
-    src: "/logos/sparrowx-drop.png",
-  },
-  {
-    id: "sparrowx-sso",
-    name: "SparrowX Unified Access",
-    role: "One Login & Wallet",
+    id: "linux-kvm",
+    name: "Linux KVM",
+    role: "Zero-Oversell Virtualization",
     brandColor: "#F59E0B",
     glowRgba: "rgba(245, 158, 11, 0.30)",
     kind: "img",
-    src: "/logos/sparrowx-keys.png",
+    src: "/logos/tech/linux.svg",
   },
   {
-    id: "sparrowx-game",
-    name: "SparrowX Game Nodes",
-    role: "DDoS-Protected Hosting",
+    id: "cloud-init",
+    name: "cloud-init",
+    role: "Automated VM Provisioning",
+    brandColor: "#E95420",
+    glowRgba: "rgba(233, 84, 32, 0.34)",
+    kind: "img",
+    src: "/logos/tech/cloud-init.svg",
+  },
+  {
+    id: "pterodactyl",
+    name: "Pterodactyl",
+    role: "Game Server Control",
     brandColor: "#38BDF8",
-    glowRgba: "rgba(56, 189, 248, 0.30)",
+    glowRgba: "rgba(56, 189, 248, 0.32)",
     kind: "img",
-    src: "/logos/sparrowx-main.png",
+    src: "/logos/tech/pterodactyl.svg",
   },
   {
-    id: "sparrowx-compute",
-    name: "SparrowX Dedicated Core",
-    role: "Mumbai India Hardware",
-    brandColor: "#E57000",
-    glowRgba: "rgba(229, 112, 0, 0.32)",
+    id: "amd-epyc",
+    name: "AMD EPYC",
+    role: "Dedicated Bare-Metal CPUs",
+    brandColor: "#ED1C24",
+    glowRgba: "rgba(237, 28, 36, 0.34)",
     kind: "img",
-    src: "/logos/sparrowx-silver.png",
+    src: "/logos/tech/amd.svg",
   },
 ];
 
@@ -122,7 +122,7 @@ function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
 export function SoftwareStackMarquee() {
   const tiltRafRef = useRef<number>(0);
   const visibleStack = IAAS_ONLY_REVIEW_MODE
-    ? RUNNING_SOFTWARE_STACK.filter((item) => item.id !== "sparrowx-game")
+    ? RUNNING_SOFTWARE_STACK.filter((item) => item.id !== "pterodactyl")
     : RUNNING_SOFTWARE_STACK;
   const trackItems = [...visibleStack, ...visibleStack];
 
@@ -155,7 +155,7 @@ export function SoftwareStackMarquee() {
 
   return (
     <section
-      aria-label="Core SparrowX Systems"
+      aria-label="Open-Source Infrastructure Stack"
       className="relative overflow-hidden border-y border-white/[0.08] bg-[#050505]"
     >
       {/* Subtle monochrome hairline across top seam */}
@@ -172,7 +172,7 @@ export function SoftwareStackMarquee() {
             aria-hidden="true"
           />
           <span className="text-zinc-400 uppercase tracking-[0.18em]">
-            Powered by SparrowX Core Systems &amp; Dedicated Hardware
+            Powered by Open-Source Infrastructure &amp; Dedicated Hardware
           </span>
         </div>
 
