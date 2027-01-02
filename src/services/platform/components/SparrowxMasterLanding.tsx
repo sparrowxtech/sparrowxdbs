@@ -293,7 +293,7 @@ const NODE_PARTITION_SLICES = [
     range: [0, 15] as const,
     slotsLabel: "16 blocks · 33%",
     status: "No Oversell",
-    tone: "rose" as const,
+    tone: "sky" as const,
   },
   {
     id: "vds-pinned",
@@ -301,7 +301,7 @@ const NODE_PARTITION_SLICES = [
     range: [16, 27] as const,
     slotsLabel: "12 blocks · 25%",
     status: "1:1 Dedicated",
-    tone: "brightRose" as const,
+    tone: "violet" as const,
   },
   {
     id: "game-nodes",
@@ -309,7 +309,7 @@ const NODE_PARTITION_SLICES = [
     range: [28, 39] as const,
     slotsLabel: "12 blocks · 25%",
     status: "Hard Capped",
-    tone: "softRose" as const,
+    tone: "amber" as const,
   },
   {
     id: "host-reserve",
@@ -1966,7 +1966,19 @@ export function SparrowxMasterLanding({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-zinc-200">
                           sparrowx/dedicated-core <span className="text-zinc-400">·</span>{" "}
-                          <span className={activeSlice?.tone === "emerald" ? "text-emerald-300" : "text-rose-300"}>
+                          <span
+                            className={
+                              activeSlice?.tone === "emerald"
+                                ? "text-emerald-300"
+                                : activeSlice?.tone === "sky"
+                                  ? "text-sky-300"
+                                  : activeSlice?.tone === "violet"
+                                    ? "text-violet-300"
+                                    : activeSlice?.tone === "amber"
+                                      ? "text-amber-300"
+                                      : "text-rose-300"
+                            }
+                          >
                             {activeSlice ? activeSlice.name : "mumbai-bom"}
                           </span>
                         </span>
@@ -1990,19 +2002,26 @@ export function SparrowxMasterLanding({
 
                           const baseClass =
                             slice.tone === "emerald"
-                              ? "bg-emerald-400/40 border border-emerald-400/30"
-                              : slice.tone === "brightRose"
-                                ? "bg-rose-300/90 spx-matrix-cell-wave"
-                                : slice.tone === "softRose"
-                                  ? "bg-rose-500/45 spx-matrix-cell-wave"
-                                  : "bg-rose-400/85 spx-matrix-cell-wave";
+                              ? "bg-emerald-400/55 border border-emerald-400/40"
+                              : slice.tone === "sky"
+                                ? "bg-sky-400/80 spx-matrix-cell-wave"
+                                : slice.tone === "violet"
+                                  ? "bg-violet-400/80 spx-matrix-cell-wave"
+                                  : "bg-amber-400/80 spx-matrix-cell-wave";
+
+                          const selectedClass =
+                            slice.tone === "emerald"
+                              ? "bg-emerald-400 scale-y-125 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+                              : slice.tone === "sky"
+                                ? "bg-sky-400 scale-y-125 shadow-[0_0_8px_rgba(56,189,248,0.75)]"
+                                : slice.tone === "violet"
+                                  ? "bg-violet-400 scale-y-125 shadow-[0_0_8px_rgba(167,139,250,0.75)]"
+                                  : "bg-amber-400 scale-y-125 shadow-[0_0_8px_rgba(251,191,36,0.75)]";
 
                           const stateClass = isHovered
-                            ? "bg-amber-300 scale-y-150 shadow-[0_0_10px_rgba(252,211,77,0.9)]"
+                            ? "bg-white scale-y-150 shadow-[0_0_10px_rgba(255,255,255,0.9)]"
                             : isSliceSelected
-                              ? slice.tone === "emerald"
-                                ? "bg-emerald-400 scale-y-125 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
-                                : "bg-rose-400 scale-y-125 shadow-[0_0_8px_rgba(251,113,133,0.75)]"
+                              ? selectedClass
                               : isDimmed
                                 ? `${baseClass} opacity-25`
                                 : `${baseClass} hover:opacity-100`;
@@ -2015,6 +2034,38 @@ export function SparrowxMasterLanding({
                               style={slice.tone !== "emerald" ? { animationDelay: `${(idx % 12) * 0.24}s` } : undefined}
                               className={`h-2.5 rounded-[2px] transition-all duration-150 cursor-pointer ${stateClass}`}
                             />
+                          );
+                        })}
+                      </div>
+
+                      {/* Color Legend */}
+                      <div
+                        className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-white/[0.06] text-[10px] text-zinc-400"
+                        onMouseLeave={() => setHoveredCellIdx(null)}
+                      >
+                        {NODE_PARTITION_SLICES.map((slice) => {
+                          const dotColor =
+                            slice.tone === "sky"
+                              ? "bg-sky-400"
+                              : slice.tone === "violet"
+                                ? "bg-violet-400"
+                                : slice.tone === "amber"
+                                  ? "bg-amber-400"
+                                  : "bg-emerald-400";
+                          const isSelected = activeSlice?.id === slice.id;
+                          return (
+                            <button
+                              key={slice.id}
+                              type="button"
+                              onMouseEnter={() => setHoveredCellIdx(slice.range[0])}
+                              onClick={() => setHoveredCellIdx(slice.range[0])}
+                              className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                                isSelected ? "text-white font-semibold" : "hover:text-zinc-200"
+                              }`}
+                            >
+                              <span aria-hidden="true" className={`size-2 rounded-[2px] ${dotColor}`} />
+                              <span>{slice.name}</span>
+                            </button>
                           );
                         })}
                       </div>
