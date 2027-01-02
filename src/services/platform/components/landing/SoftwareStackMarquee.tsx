@@ -1,6 +1,4 @@
 import React, { useCallback, useRef } from "react";
-import { Cpu } from "lucide-react";
-import { SiDebian, SiRedis, SiUbuntu } from "react-icons/si";
 import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
 export interface SoftwareLogoEntry {
@@ -9,139 +7,104 @@ export interface SoftwareLogoEntry {
   role: string;
   brandColor: string;
   glowRgba: string;
-  kind: "img" | "ubuntu" | "debian" | "compute" | "redis";
-  src?: string;
+  kind: "img";
+  src: string;
 }
 
 export const RUNNING_SOFTWARE_STACK: SoftwareLogoEntry[] = [
   {
-    id: "sparrowx-compute",
-    name: "SparrowX Compute",
-    role: "KVM Virtualization",
-    brandColor: "#E57000",
-    glowRgba: "rgba(229, 112, 0, 0.32)",
+    id: "sparrowx-filtration",
+    name: "SparrowX Filtration System",
+    role: "Always-On DDoS Defense",
+    brandColor: "#10B981",
+    glowRgba: "rgba(16, 185, 129, 0.32)",
+    kind: "img",
+    src: "/logos/sparrowx-netsec-3d.png",
+  },
+  {
+    id: "sparrowx-isolation",
+    name: "SparrowX Isolation Engine",
+    role: "Zero-Oversell Compute",
+    brandColor: "#A855F7",
+    glowRgba: "rgba(168, 85, 247, 0.32)",
     kind: "img",
     src: "/logos/sparrowx-silver.png",
   },
   {
-    id: "linux",
-    name: "Linux",
-    role: "Hardened Kernel",
-    brandColor: "#FCC624",
-    glowRgba: "rgba(252, 198, 36, 0.28)",
+    id: "sparrowx-mesh",
+    name: "SparrowX Private Mesh",
+    role: "Hidden Origin Routing",
+    brandColor: "#38BDF8",
+    glowRgba: "rgba(56, 189, 248, 0.32)",
     kind: "img",
-    src: "/logos/tech/linux.svg",
+    src: "/logos/sparrowx-network.png",
   },
   {
-    id: "ubuntu",
-    name: "Ubuntu LTS",
-    role: "Cloud Server OS",
-    brandColor: "#E95420",
-    glowRgba: "rgba(233, 84, 32, 0.30)",
-    kind: "ubuntu",
-  },
-  {
-    id: "debian",
-    name: "Debian",
-    role: "Core Infrastructure",
-    brandColor: "#D70A53",
-    glowRgba: "rgba(215, 10, 83, 0.30)",
-    kind: "debian",
-  },
-  {
-    id: "docker",
-    name: "Docker",
-    role: "OCI Containers",
-    brandColor: "#2496ED",
-    glowRgba: "rgba(36, 150, 237, 0.32)",
+    id: "sparrowx-shield",
+    name: "SparrowX Edge Shield",
+    role: "Smart Traffic Filtering",
+    brandColor: "#22C55E",
+    glowRgba: "rgba(34, 197, 94, 0.30)",
     kind: "img",
-    src: "/logos/tech/docker.svg",
+    src: "/logos/sparrowx-shield.png",
   },
   {
-    id: "postgresql",
-    name: "PostgreSQL",
-    role: "Relational + Vector",
-    brandColor: "#336791",
-    glowRgba: "rgba(51, 103, 145, 0.34)",
+    id: "sparrowx-db",
+    name: "SparrowX Cloud DB",
+    role: "Managed Isolated Databases",
+    brandColor: "#5B87FF",
+    glowRgba: "rgba(91, 135, 255, 0.34)",
     kind: "img",
-    src: "/logos/tech/postgresql.svg",
+    src: "/logos/sparrowx-db.png",
   },
   {
-    id: "nginx",
-    name: "Nginx",
-    role: "Edge Reverse Proxy",
-    brandColor: "#009639",
-    glowRgba: "rgba(0, 150, 57, 0.30)",
+    id: "sparrowx-builder",
+    name: "SparrowX Auto-Builder",
+    role: "Zero-Config Git Deploy",
+    brandColor: "#60A5FA",
+    glowRgba: "rgba(96, 165, 250, 0.32)",
     kind: "img",
-    src: "/logos/tech/nginx.svg",
+    src: "/logos/sparrowx-network.png",
   },
   {
-    id: "wireguard",
-    name: "WireGuard",
-    role: "Encrypted Mesh",
-    brandColor: "#EF4444",
-    glowRgba: "rgba(239, 68, 68, 0.30)",
+    id: "sparrowx-drop",
+    name: "SparrowX Drop Vault",
+    role: "Encrypted File Storage",
+    brandColor: "#F43F5E",
+    glowRgba: "rgba(244, 63, 94, 0.30)",
     kind: "img",
-    src: "/logos/tech/wireguard.svg",
+    src: "/logos/sparrowx-drop.png",
   },
   {
-    id: "ebpf",
-    name: "eBPF / XDP",
-    role: "Kernel DDoS Filter",
+    id: "sparrowx-sso",
+    name: "SparrowX Unified Access",
+    role: "One Login & Wallet",
     brandColor: "#F59E0B",
     glowRgba: "rgba(245, 158, 11, 0.30)",
     kind: "img",
-    src: "/logos/tech/ebpf.svg",
+    src: "/logos/sparrowx-keys.png",
   },
   {
     id: "sparrowx-game",
-    name: "SparrowX Game Panel",
-    role: "Game Engine",
+    name: "SparrowX Game Nodes",
+    role: "DDoS-Protected Hosting",
     brandColor: "#38BDF8",
     glowRgba: "rgba(56, 189, 248, 0.30)",
     kind: "img",
     src: "/logos/sparrowx-main.png",
   },
   {
-    id: "compute",
-    name: "Enterprise Compute",
-    role: "Enterprise ECC",
-    brandColor: "#0071C5",
-    glowRgba: "rgba(0, 113, 197, 0.34)",
-    kind: "compute",
-  },
-  {
-    id: "redis",
-    name: "Redis",
-    role: "In-Memory Cache",
-    brandColor: "#FF4438",
-    glowRgba: "rgba(255, 68, 56, 0.30)",
-    kind: "redis",
-  },
-  {
-    id: "cloud-init",
-    name: "Cloud-Init",
-    role: "OS Provisioning",
-    brandColor: "#E95420",
-    glowRgba: "rgba(233, 84, 32, 0.28)",
+    id: "sparrowx-compute",
+    name: "SparrowX Dedicated Core",
+    role: "Mumbai India Hardware",
+    brandColor: "#E57000",
+    glowRgba: "rgba(229, 112, 0, 0.32)",
     kind: "img",
-    src: "/logos/tech/cloud-init.svg",
+    src: "/logos/sparrowx-silver.png",
   },
 ];
 
 function SoftwareOfficialLogo({ item }: { item: SoftwareLogoEntry }) {
-  if (item.kind === "ubuntu") {
-    return <SiUbuntu className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
-  }
-  if (item.kind === "debian") {
-    return <SiDebian className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
-  }
-  if (item.kind === "compute") {
-    return <Cpu className="size-9 sm:size-10 shrink-0" style={{ color: "#38BDF8" }} aria-hidden="true" />;
-  }
-  if (item.kind === "redis") {
-    return <SiRedis className="size-9 sm:size-10 shrink-0" style={{ color: item.brandColor }} aria-hidden="true" />;
-  }
   return (
     <img
       src={item.src}
@@ -192,7 +155,7 @@ export function SoftwareStackMarquee() {
 
   return (
     <section
-      aria-label="Core Software and Silicon Powering SparrowX"
+      aria-label="Core SparrowX Systems"
       className="relative overflow-hidden border-y border-white/[0.08] bg-[#050505]"
     >
       {/* Subtle monochrome hairline across top seam */}
@@ -209,7 +172,7 @@ export function SoftwareStackMarquee() {
             aria-hidden="true"
           />
           <span className="text-zinc-400 uppercase tracking-[0.18em]">
-            Powered by Open-Source Software &amp; Enterprise Silicon
+            Powered by SparrowX Core Systems &amp; Dedicated Hardware
           </span>
         </div>
 

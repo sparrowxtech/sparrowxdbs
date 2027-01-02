@@ -10,19 +10,19 @@ export const Route = createFileRoute("/security")({
       {
         name: "description",
         content:
-          "SparrowX Data Security Guarantee: Zero-Knowledge encryption, zero 3rd-party data selling, hypervisor-level KVM isolation, and automated self-healing disaster recovery.",
+          "SparrowX Data Security Guarantee: Zero-Knowledge encryption, zero 3rd-party data selling, SparrowX Isolation Engine, and always-on SparrowX Filtration System DDoS protection.",
       },
       {
         name: "keywords",
         content:
-          "sparrowx security, zero-knowledge encryption, data sovereignty, kvm isolation, aes-256-gcm, security disclosure, rfc 9116 security.txt",
+          "sparrowx security, sparrowx filtration system, ddos protection, zero-knowledge encryption, data sovereignty, sparrowx isolation engine",
       },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
       { property: "og:site_name", content: "SparrowX" },
       { property: "og:title", content: "Data Security Guarantee — SparrowX Technologies" },
       {
         property: "og:description",
-        content: "Your data is completely sovereign, encrypted, and isolated. Learn about our zero-knowledge and hardware protection standards.",
+        content: "Your data is completely sovereign, encrypted, and isolated with built-in SparrowX DDoS Filtration.",
       },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/security")({
       { name: "twitter:title", content: "Data Security Guarantee — SparrowX Technologies" },
       {
         name: "twitter:description",
-        content: "Zero-knowledge encryption, KVM isolation, and transparent security disclosures at SparrowX.",
+        content: "Zero-knowledge encryption, SparrowX Isolation Engine, and always-on SparrowX Filtration System DDoS protection.",
       },
       { name: "twitter:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { name: "twitter:image:alt", content: "SparrowX Technologies Data Security Guarantee" },
@@ -61,7 +61,7 @@ export const Route = createFileRoute("/security")({
               url: "https://sparrowx.net/security",
               inLanguage: "en",
               description:
-                "Zero-Knowledge encryption, zero 3rd-party data selling, hypervisor-level KVM isolation, and automated self-healing disaster recovery at SparrowX Technologies.",
+                "Zero-Knowledge encryption, zero 3rd-party data selling, SparrowX Isolation Engine, and always-on SparrowX Filtration System DDoS protection at SparrowX Technologies.",
             },
             {
               "@type": "BreadcrumbList",

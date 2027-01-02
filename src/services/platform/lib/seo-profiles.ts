@@ -48,17 +48,17 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "What cloud and security products are included in SparrowX?",
           answer:
-            "SparrowX unites developer cloud and security platforms under one account: Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard (L3/L4/L7 DDoS protection & WireGuard tunnels), API Gateway, and Drop File Vault.",
+            "SparrowX unites cloud infrastructure and protection under one account: SparrowX Cloud DB (isolated managed databases), Deploy PaaS, SparrowX Filtration System (always-on DDoS protection & Private Mesh), API Gateway, and Drop File Vault.",
         },
         {
           question: "Where are SparrowX platform nodes hosted and what currency is pricing in?",
           answer:
-            "Primary database and edge nodes operate in Mumbai, India (IN · BOM), backed by low-latency domestic routing. All plans are transparently priced in INR (₹) with zero surprise bandwidth overage fees.",
+            "Primary compute and database nodes operate in Mumbai, India (IN · BOM), backed by low-latency domestic routing. All plans are transparently priced in INR (₹) with zero overselling and zero surprise overage fees.",
         },
         {
-          question: "Does SparrowX include automated diagnostics and DDoS protection?",
+          question: "Does SparrowX include built-in DDoS protection?",
           answer:
-            "Yes. NetSec Guard provides always-on L3/L4/L7 DDoS mitigation, kernel eBPF/XDP scrubbing, and WireGuard origin cloaking across your deployed servers and APIs.",
+            "Yes. Every server and app is protected by the SparrowX Filtration System, which drops DDoS floods at the network edge and hides your real server IP behind the SparrowX Private Mesh.",
         },
         {
           question: "How can I contact SparrowX engineering support?",
@@ -68,24 +68,24 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "How does SparrowX protect user privacy and data security?",
           answer:
-            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
+            "Every customer runs in an isolated environment powered by the SparrowX Isolation Engine, SparrowX Drop encrypts files inside your browser before upload, and security disclosures are handled via security@sparrowx.net.",
         },
       ]
     : [
         {
           question: "What cloud and security services are included in SparrowX?",
           answer:
-            "SparrowX unites developer cloud and security platforms under one account: Cloud Infra (Enterprise ECC KVM VPS and Dedicated VDS in Mumbai, India), Cloud DB (managed PostgreSQL 16 with live Realtime SSE and pgvector), Deploy PaaS, NetSec Guard, Game Hosting (321+ eggs with unified billing & 1-click Game Panel SSO), API Gateway, and Drop File Vault.",
+            "SparrowX unites cloud and protection platforms under one account: Cloud Infra (dedicated zero-oversell VPS & VDS in Mumbai, India), Cloud DB (isolated managed databases), Deploy PaaS, SparrowX Filtration System (always-on DDoS protection), Game Hosting (game.sparrowx.net), API Gateway, and Drop File Vault.",
         },
         {
           question: "Where are SparrowX servers hosted and what currency is pricing in?",
           answer:
-            "Primary compute and database nodes operate in Mumbai, India (IN · BOM), backed by direct domestic routing. All plans are transparently priced in INR (₹) with zero surprise bandwidth overage fees.",
+            "Primary compute and database nodes operate in Mumbai, India (IN · BOM), backed by direct domestic routing. Every plan comes with guaranteed resources, zero overselling, and transparent INR (₹) pricing with no surprise bandwidth bills.",
         },
         {
-          question: "Does SparrowX include automated error diagnostics and DDoS protection?",
+          question: "How does the SparrowX DDoS protection system work?",
           answer:
-            "Yes. SparrowX Game Hosting includes a Master Auto-Fix engine covering all 321+ eggs (auto-fixing EULA, missing JARs, Java versions, port binds, dependencies, and crash recovery) plus unified Paymenter client billing and tickets. SparrowX Cloud Infra includes deep VPS/VDS diagnostics and one-click auto-repair, and NetSec Guard provides always-on L3/L4/L7 DDoS mitigation with WireGuard origin cloaking.",
+            "All incoming traffic passes through the SparrowX Filtration System before reaching your server. Attack floods and bad requests are dropped automatically at the edge, while clean traffic is sent over the encrypted SparrowX Private Mesh so your real server IP stays hidden.",
         },
         {
           question: "How can I contact SparrowX engineering support?",
@@ -95,7 +95,7 @@ export const MASTER_FAQ_ITEMS = (
         {
           question: "How does SparrowX protect user privacy and data security?",
           answer:
-            "Every Cloud DB tenant receives an isolated PostgreSQL database and least-privilege role, SparrowX Drop encrypts files locally in your browser with AES-256-GCM before upload, and security disclosures are handled via security@sparrowx.net and /.well-known/security.txt.",
+            "Every customer account is sealed inside the SparrowX Isolation Engine with dedicated limits, SparrowX Drop encrypts files locally in your browser before upload, and security reports are handled via security@sparrowx.net.",
         },
       ]
 ) as readonly { readonly question: string; readonly answer: string }[];
@@ -111,22 +111,22 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     siteName: "SparrowX",
     canonicalUrl: "https://sparrowx.net/",
     title: IAAS_ONLY_REVIEW_MODE
-      ? "SparrowX — Managed Databases, Deploy PaaS & NetSec DDoS Defense"
-      : "SparrowX — India Cloud VPS, Managed Databases & Game Hosting",
+      ? "SparrowX — Managed Cloud DB, Deploy PaaS & DDoS Filtration"
+      : "SparrowX — India Cloud Servers, Managed Databases & DDoS Filtration",
     description: IAAS_ONLY_REVIEW_MODE
-      ? "SparrowX Technologies: Managed PostgreSQL 16 databases, Deploy PaaS, NetSec Guard DDoS defense & WireGuard tunnels, API Gateway, and encrypted file drop."
-      : "SparrowX Technologies: Mumbai, India KVM VPS, managed PostgreSQL 16, NetSec DDoS defense, game hosting, Deploy PaaS, and encrypted file drop.",
+      ? "SparrowX Technologies: Managed Cloud DB, Deploy PaaS, SparrowX Filtration System DDoS protection, API Gateway, and encrypted file drop."
+      : "SparrowX Technologies: Zero-oversell Mumbai, India VPS & VDS, managed Cloud DB, SparrowX Filtration System DDoS defense, game hosting, Deploy PaaS, and encrypted file drop.",
     keywords:
-      "sparrowx, sparrowx.net, sparrowx technologies, sparrowx cloud, sparrowx iaas, sparrowx client area, sparrowx login, sparrowx ecosystem",
+      "sparrowx, sparrowx.net, sparrowx technologies, sparrowx cloud, sparrowx filtration system, sparrowx client area, sparrowx login, sparrowx ecosystem",
     ogTitle: IAAS_ONLY_REVIEW_MODE
-      ? "SparrowX — Managed Databases, Deploy PaaS & NetSec Guard"
-      : "SparrowX — Cloud Infra, Managed Databases, Game Hosting & NetSec",
+      ? "SparrowX — Managed Cloud DB, Deploy PaaS & DDoS Filtration"
+      : "SparrowX — Cloud Infra, Managed Databases, Game Hosting & DDoS Filtration",
     ogDescription: IAAS_ONLY_REVIEW_MODE
-      ? "Developer cloud platform for managed PostgreSQL databases, Deploy PaaS, REST APIs, NetSec Guard DDoS protection, and encrypted file transfer."
-      : "One account for Mumbai, India VPS/VDS, managed PostgreSQL 16, Deploy PaaS, Game Hosting, NetSec Guard, REST APIs, and encrypted file drop.",
+      ? "Developer cloud platform for managed databases, Deploy PaaS, REST APIs, SparrowX DDoS Filtration, and encrypted file transfer."
+      : "One account for zero-oversell Mumbai, India VPS/VDS, managed Cloud DB, Deploy PaaS, Game Hosting, SparrowX DDoS Filtration, APIs, and encrypted file drop.",
     ogImage: "https://sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Technologies Official Platform Logo",
-    twitterTitle: "SparrowX — Official Cloud & Security Ecosystem",
+    twitterTitle: "SparrowX — Official Cloud & DDoS Protection Ecosystem",
     twitterDescription:
       "Official hub for SparrowX Technologies products and the unified SparrowX Client Area.",
     iconHref: "/sparrowx-logo.png",
@@ -150,8 +150,8 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           },
           image: "https://sparrowx.net/sparrowx-logo.png",
           description: IAAS_ONLY_REVIEW_MODE
-            ? "SparrowX Technologies provides developer cloud and security products across dedicated subdomains: SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net)."
-            : "SparrowX Technologies provides cloud and security products across dedicated subdomains: SparrowX NetSec Guard (netsec.sparrowx.net), SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (sparrowx.net/game), SparrowX API Gateway (api.sparrowx.net), SparrowX Drop (file.sparrowx.net).",
+            ? "SparrowX Technologies provides developer cloud and DDoS protection products across dedicated subdomains: SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Filtration System, SparrowX API Gateway (api.sparrowx.net), and SparrowX Drop (file.sparrowx.net)."
+            : "SparrowX Technologies provides zero-oversell cloud and DDoS protection products across dedicated subdomains: SparrowX Cloud Infra (infra.sparrowx.net), SparrowX Cloud DB (db.sparrowx.net), SparrowX Deploy (deploy.sparrowx.net), SparrowX Game Hosting (game.sparrowx.net), SparrowX API Gateway (api.sparrowx.net), and SparrowX Drop (file.sparrowx.net).",
           email: "support@sparrowx.net",
           telephone: "+91-90250-56678",
           foundingDate: "2025",
@@ -185,7 +185,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                       itemOffered: {
                         "@type": "Service",
                         name: "SparrowX Game Hosting",
-                        url: "https://sparrowx.net/game",
+                        url: "https://game.sparrowx.net/",
                         serviceType: "Game Server Hosting",
                       },
                     },
@@ -199,7 +199,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                         "@type": "Service",
                         name: "SparrowX Cloud Infra",
                         url: "https://infra.sparrowx.net/",
-                        serviceType: "Bare Metal & KVM VPS Hosting",
+                        serviceType: "Dedicated Cloud VPS & VDS Hosting",
                       },
                     },
                   ]
@@ -226,8 +226,8 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
                 "@type": "Offer",
                 itemOffered: {
                   "@type": "SoftwareApplication",
-                  name: "SparrowX NetSec Guard",
-                  url: "https://netsec.sparrowx.net/",
+                  name: "SparrowX Filtration System",
+                  url: "https://sparrowx.net/security",
                   applicationCategory: "SecurityApplication",
                 },
               },
@@ -384,19 +384,19 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     key: "infra",
     siteName: "SparrowX Cloud Infra",
     canonicalUrl: "https://infra.sparrowx.net/",
-    title: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
+    title: "SparrowX Cloud Infra — Mumbai, India Zero-Oversell VPS & Dedicated VDS",
     description:
-      "Deploy Enterprise ECC KVM VPS & Dedicated VDS in Mumbai, India (IN · BOM) with dedicated IPv4 allocation and zero surprise overage fees.",
+      "Deploy dedicated zero-oversell Cloud VPS & 1:1 pinned VDS in Mumbai, India (IN · BOM) with dedicated IPv4 allocation, SparrowX Filtration DDoS protection, and zero surprise overage fees.",
     keywords:
-      "india vps, mumbai vps, budget game server vps, enterprise ecc game hosting, sparrowx compute vps, dedicated vds mumbai, dedicated vds india, kvm vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
+      "india vps, mumbai vps, dedicated vds mumbai, dedicated vds india, zero oversell vps india, soft cap bandwidth vps, ddos protected vps, sparrowx infra, infra.sparrowx.net",
     ogTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     ogDescription:
-      "Enterprise ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage fees.",
+      "Dedicated zero-oversell VPS & VDS in Mumbai, India (IN · BOM) with transparent INR pricing and built-in SparrowX DDoS Filtration.",
     ogImage: "https://infra.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     twitterTitle: "SparrowX Cloud Infra — Mumbai, India VPS & Dedicated VDS",
     twitterDescription:
-      "Enterprise ECC VPS & Dedicated VDS in Mumbai, India (IN · BOM) with transparent INR pricing and zero surprise overage bills.",
+      "Dedicated zero-oversell VPS & VDS in Mumbai, India (IN · BOM) with transparent INR pricing and built-in SparrowX DDoS Filtration.",
     iconHref: "/sparrowx-logo.png",
     themeColor: "#0EA5E9",
     robots: IAAS_ONLY_REVIEW_MODE
@@ -413,7 +413,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://infra.sparrowx.net/",
           image: "https://sparrowx.net/sparrowx-logo.png",
           description:
-            "Enterprise ECC KVM VPS and 1:1 pinned-core VDS in our Mumbai, India (IN · BOM) infrastructure node with automatic dedicated IPv4 allocation.",
+            "Dedicated zero-oversell Cloud VPS and 1:1 pinned VDS in our Mumbai, India (IN · BOM) datacenter with automatic dedicated IPv4 and always-on SparrowX Filtration System.",
           areaServed: ["India"],
           provider: {
             "@type": "Organization",
@@ -444,7 +444,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
               name: "What is the difference between SparrowX VPS and VDS plans?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "SparrowX VPS plans provide burst-friendly fair-share vCPUs on KVM hardware virtualization, while VDS plans allocate 1:1 pinned physical cores with zero CPU steal, unshared RAM, a priority 1 Gbps port, and 1 Dedicated IPv4 included.",
+                text: "SparrowX VPS plans provide isolated compute powered by the SparrowX Isolation Engine with zero overselling, while VDS plans allocate 1:1 dedicated physical cores with unshared RAM, priority networking, and 1 Dedicated IPv4 included.",
               },
             },
             {
@@ -457,10 +457,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
             },
             {
               "@type": "Question",
-              name: "What workloads run best on SparrowX Enterprise ECC Compute servers?",
+              name: "What workloads run best on SparrowX Dedicated Compute servers?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "SparrowX Enterprise ECC Compute servers deliver dependable multi-core stability and maximum memory per dollar for game server hosting, production databases, Docker/Kubernetes stacks, web apps, and 24/7 enterprise backends.",
+                text: "SparrowX Dedicated Compute servers deliver dependable multi-core stability and guaranteed memory for game servers, production databases, web apps, and 24/7 backends.",
               },
             },
           ],
@@ -477,26 +477,25 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
   },
 
   /**
-   * DATABASE OWNER — Exclusively owns PostgreSQL hosting, cloud database,
-   * pgvector AI vector database, and serverless Postgres searches.
+   * DATABASE OWNER — Managed isolated SparrowX Cloud DB.
    */
   db: {
     key: "db",
     siteName: "SparrowX Cloud DB",
     canonicalUrl: "https://db.sparrowx.net/",
-    title: "SparrowX Cloud DB — Managed PostgreSQL 16 & pgvector AI Database Hosting",
+    title: "SparrowX Cloud DB — Managed Isolated Cloud Databases",
     description:
-      "Deploy managed PostgreSQL 16+ cloud databases with native pgvector AI vector search, visual SQL studio, instant REST API, PgBouncer connection pooling, and zero egress fees at db.sparrowx.net.",
+      "Deploy managed isolated cloud databases with built-in connection pooling, visual SQL studio, instant REST APIs, automated snapshots, and zero egress fees at db.sparrowx.net.",
     keywords:
-      "managed postgresql, cloud database, postgresql hosting, pgvector database, ai vector database, serverless postgres, postgres rest api, pgbouncer pooling, zero egress database, sparrowx db, db.sparrowx.net",
-    ogTitle: "SparrowX Cloud DB — Managed PostgreSQL 16 & pgvector AI Studio",
+      "managed cloud database, isolated database hosting, sql studio, database rest api, zero egress database, sparrowx db, db.sparrowx.net",
+    ogTitle: "SparrowX Cloud DB — Managed Isolated Cloud Database Studio",
     ogDescription:
-      "High-performance managed PostgreSQL with visual table editor, pgvector AI search, instant PostgREST API, and zero bandwidth egress fees.",
+      "High-performance managed cloud databases with visual table editor, instant database APIs, and zero bandwidth egress fees.",
     ogImage: "https://db.sparrowx.net/sparrowx-logo.png",
-    ogImageAlt: "SparrowX Cloud DB — Managed PostgreSQL 16 and pgvector",
-    twitterTitle: "SparrowX Cloud DB — Managed PostgreSQL & pgvector",
+    ogImageAlt: "SparrowX Cloud DB — Managed Isolated Cloud Databases",
+    twitterTitle: "SparrowX Cloud DB — Managed Isolated Cloud Databases",
     twitterDescription:
-      "Fast managed PostgreSQL 16+ with pgvector AI search, instant REST API, and zero egress fees at db.sparrowx.net.",
+      "Fast managed cloud databases with visual studio, instant REST APIs, and zero egress fees at db.sparrowx.net.",
     iconHref: "/sparrowx-logo.png",
     themeColor: "#A3E635",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -512,7 +511,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://db.sparrowx.net/",
           image: "https://sparrowx.net/sparrowx-logo.png",
           description:
-            "Managed PostgreSQL 16+ database studio with native pgvector AI embeddings, PgBouncer pooling, instant REST API, and automated backups.",
+            "Managed isolated cloud database studio with built-in connection pooling, instant REST APIs, and automated backups.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
@@ -530,10 +529,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           mainEntity: [
             {
               "@type": "Question",
-              name: "What database engine powers SparrowX Cloud DB?",
+              name: "How is SparrowX Cloud DB isolated and backed up?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "SparrowX Cloud DB runs dedicated PostgreSQL 16+ on NVMe Gen4 storage with PgBouncer connection pooling and native pgvector for LLM embeddings.",
+                text: "Every SparrowX Cloud DB instance runs on dedicated NVMe storage inside the SparrowX Isolation Engine with built-in connection pooling and automated encrypted snapshots.",
               },
             },
             {
@@ -567,17 +566,17 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://file.sparrowx.net/",
     title: "SparrowX Drop — Free Encrypted File Transfer (No Login) & 10 GB Vault",
     description:
-      "Send files up to 2.5 GB free with zero sign-up and client-side AES-GCM-256 encryption, or store files in a 10 GB free zero-knowledge encrypted cloud vault at file.sparrowx.net.",
+      "Send files up to 2.5 GB free with zero sign-up and browser-side encryption, or store files in a 10 GB free zero-knowledge encrypted cloud vault at file.sparrowx.net.",
     keywords:
-      "encrypted file transfer, free file sharing no login, send large files free, zero knowledge file sharing, aes-256 file transfer, ephemeral file share, encrypted cloud vault, secure file drop, sparrowx drop, file.sparrowx.net",
+      "encrypted file transfer, free file sharing no login, send large files free, zero knowledge file sharing, ephemeral file share, encrypted cloud vault, secure file drop, sparrowx drop, file.sparrowx.net",
     ogTitle: "SparrowX Drop — Zero-Knowledge Encrypted File Transfer & Free 10 GB Vault",
     ogDescription:
-      "Browser-side AES-256 encrypted file sharing with zero login required, auto-expiring links, and a 10 GB free encrypted vault at file.sparrowx.net.",
+      "Browser-side encrypted file sharing with zero login required, auto-expiring links, and a 10 GB free encrypted vault at file.sparrowx.net.",
     ogImage: "https://file.sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Drop — Zero-Knowledge Encrypted File Transfer",
     twitterTitle: "SparrowX Drop — Free Encrypted File Transfer & 10 GB Vault",
     twitterDescription:
-      "Zero-login AES-256 encrypted file sharing up to 2.5 GB and a 10 GB free private vault at file.sparrowx.net.",
+      "Zero-login encrypted file sharing up to 2.5 GB and a 10 GB free private vault at file.sparrowx.net.",
     iconHref: "/sparrowx-logo.png",
     themeColor: "#A855F7",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -614,7 +613,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
               name: "How does SparrowX Drop zero-knowledge encryption work?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "All files are encrypted directly inside your browser using W3C Web Crypto AES-GCM-256 before upload. SparrowX servers never see your decryption key.",
+                text: "All files are encrypted directly inside your browser before upload. SparrowX servers never see your decryption key.",
               },
             },
             {
@@ -639,25 +638,25 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
   },
 
   /**
-   * API GATEWAY OWNER — Instant hosted PostgreSQL REST API & developer SDKs.
+   * API GATEWAY OWNER — Instant hosted SparrowX Database REST API & developer SDKs.
    */
   gateway: {
     key: "gateway",
     siteName: "SparrowX API Gateway",
     canonicalUrl: "https://api.sparrowx.net/",
-    title: "SparrowX API Gateway — Instant Hosted PostgreSQL REST API & SDKs",
+    title: "SparrowX API Gateway — Instant Managed Database REST API & SDKs",
     description:
-      "Query sovereign PostgreSQL databases over HTTPS with sub-millisecond PostgREST latency, scoped spx_db API keys, Row-Level Security, and TypeScript, Python & cURL SDKs at api.sparrowx.net.",
+      "Query your SparrowX Cloud DB over HTTPS with low-latency REST endpoints, scoped spx_db API keys, strict access rules, and ready-to-use SDKs at api.sparrowx.net.",
     keywords:
-      "postgresql rest api, postgrest hosting, hosted api gateway, database rest api, row level security api, instant crud api postgres, sparrowx api gateway, api.sparrowx.net, developer api keys, typescript sql sdk",
-    ogTitle: "SparrowX API Gateway — Instant Hosted PostgreSQL REST API & SDKs",
+      "hosted api gateway, database rest api, scoped api keys, sparrowx api gateway, api.sparrowx.net, developer api keys",
+    ogTitle: "SparrowX API Gateway — Instant Managed Database REST API & SDKs",
     ogDescription:
-      "Sub-millisecond REST API over your sovereign PostgreSQL tables with scoped keys, automatic OpenAPI docs, and instant SDK snippets.",
+      "Low-latency REST API over your SparrowX Cloud DB tables with scoped keys and instant SDK snippets.",
     ogImage: "https://api.sparrowx.net/sparrowx-logo.png",
-    ogImageAlt: "SparrowX API Gateway — Hosted PostgreSQL REST API & SDKs",
-    twitterTitle: "SparrowX API Gateway — Instant PostgreSQL REST API",
+    ogImageAlt: "SparrowX API Gateway — Hosted Database REST API & SDKs",
+    twitterTitle: "SparrowX API Gateway — Instant Database REST API",
     twitterDescription:
-      "Query sovereign PostgreSQL tables over HTTPS with scoped API keys and instant TypeScript, Python & cURL SDKs.",
+      "Query your SparrowX Cloud DB over HTTPS with scoped API keys and ready-to-use client SDKs.",
     iconHref: "/sparrowx-logo.png",
     themeColor: "#38BDF8",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -669,20 +668,20 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           "@id": "https://api.sparrowx.net/#software",
           name: "SparrowX API Gateway",
           applicationCategory: "DeveloperApplication",
-          operatingSystem: "Web, Linux, REST, HTTPS",
+          operatingSystem: "Web, REST, HTTPS",
           url: "https://api.sparrowx.net/",
           image: "https://sparrowx.net/sparrowx-logo.png",
           description:
-            "Instant RESTful PostgreSQL API gateway with scoped spx_db keys, row-level security, OpenAPI specs, and ready-to-run cURL, TypeScript, and Python SDKs.",
+            "Instant RESTful SparrowX Cloud DB API gateway with scoped spx_db keys, row-level access control, and ready-to-run client SDKs.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
             url: "https://sparrowx.net/",
           },
           featureList: [
-            "Automatic RESTful CRUD Endpoints over PostgreSQL 16 Schemas",
+            "Automatic RESTful CRUD Endpoints over SparrowX Cloud DB",
             "Scoped spx_db API Keys with Fine-Grained Role Permissions",
-            "Row-Level Security (RLS) Policy Enforcement",
+            "Strict Row-Level Access Enforcement",
             "Auto-Generated TypeScript, Python, and cURL Client Snippets",
           ],
           offers: {
@@ -697,10 +696,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           mainEntity: [
             {
               "@type": "Question",
-              name: "How does SparrowX API Gateway expose my PostgreSQL tables?",
+              name: "How does SparrowX API Gateway expose my database tables?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "SparrowX API Gateway introspects your PostgreSQL 16 schema and exposes low-latency PostgREST HTTPS endpoints secured by scoped spx_db API keys and PostgreSQL Row-Level Security.",
+                text: "SparrowX API Gateway exposes low-latency HTTPS endpoints over your SparrowX Cloud DB tables, protected by scoped spx_db API keys and the SparrowX Filtration System.",
               },
             },
             {
@@ -725,25 +724,25 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
   },
 
   /**
-   * NETSEC GUARD OWNER — Autonomous Linux & Game Server DDoS defense, WireGuard tunnels & eBPF/XDP radar.
+   * SPARROWX FILTRATION SYSTEM — Always-on DDoS protection & SparrowX Private Mesh.
    */
   netsec: {
     key: "netsec",
-    siteName: "SparrowX NetSec Guard",
+    siteName: "SparrowX Filtration System",
     canonicalUrl: "https://netsec.sparrowx.net/",
-    title: "SparrowX NetSec — India L3/L4/L7 DDoS Protection, XDP & WireGuard",
+    title: "SparrowX Filtration System — India Always-On DDoS Protection",
     description:
-      "Stop DDoS attacks before they reach your server with SparrowX NetSec (netsec.sparrowx.net): Mumbai, India scrubbing PoP, kernel eBPF/XDP filtering, smart firewall, and WireGuard origin cloaking.",
+      "Stop DDoS attacks before they reach your server with the SparrowX Filtration System: Mumbai, India edge filtration, automatic flood dropping, and hidden server IPs over SparrowX Private Mesh.",
     keywords:
-      "linux ddos protection, game server ddos protection, india ddos mitigation, mumbai ddos protection, india ddos protection, xdp firewall, ebpf ddos mitigation, wireguard tunnel protection, syn flood mitigation, udp flood protection, sparrowx netsec, netsec.sparrowx.net",
-    ogTitle: "SparrowX NetSec — Stop DDoS Attacks Before They Reach Your Server",
+      "sparrowx filtration system, india ddos protection, mumbai ddos protection, game server ddos protection, automatic ddos mitigation, hidden origin ip, sparrowx ddos protection",
+    ogTitle: "SparrowX Filtration System — Stop DDoS Attacks Before They Reach Your Server",
     ogDescription:
-      "India L3/L4/L7 DDoS mitigation in Mumbai with kernel eBPF/XDP scrubbing, WireGuard tunnels, and live threat radar.",
+      "Always-on DDoS protection in Mumbai with automatic flood filtration, SparrowX Private Mesh IP hiding, and live threat telemetry.",
     ogImage: "https://netsec.sparrowx.net/sparrowx-logo.png",
-    ogImageAlt: "SparrowX NetSec — Autonomous Linux & Game Server DDoS Protection",
-    twitterTitle: "SparrowX NetSec — India L3/L4/L7 DDoS Protection & XDP Shield",
+    ogImageAlt: "SparrowX Filtration System — Always-On DDoS Protection",
+    twitterTitle: "SparrowX Filtration System — Always-On India DDoS Protection",
     twitterDescription:
-      "Filter SYN, UDP, and HTTP floods at our Mumbai, India scrubbing PoP with eBPF/XDP scrubbing and WireGuard origin cloaking.",
+      "Drop DDoS floods automatically at our Mumbai, India edge while keeping your real server IP hidden behind SparrowX Private Mesh.",
     iconHref: "/sparrowx-logo.png",
     themeColor: "#FF223A",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -753,23 +752,23 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
         {
           "@type": "SoftwareApplication",
           "@id": "https://netsec.sparrowx.net/#software",
-          name: "SparrowX NetSec Guard",
+          name: "SparrowX Filtration System",
           applicationCategory: "SecurityApplication",
-          operatingSystem: "Linux, Ubuntu, Debian",
+          operatingSystem: "Cloud, Web",
           url: "https://netsec.sparrowx.net/",
           image: "https://sparrowx.net/sparrowx-logo.png",
           description:
-            "India L3/L4/L7 DDoS protection platform powered by our Mumbai, India scrubbing PoP, eBPF/XDP filtering, smart firewall orchestration, WireGuard origin cloaking, and live threat radar.",
+            "Always-on India DDoS protection powered by the SparrowX Filtration System and SparrowX Private Mesh with live attack visibility.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
             url: "https://sparrowx.net/",
           },
           featureList: [
-            "Real-Time SYN, UDP, ICMP, and HTTP Flood Mitigation (<1s)",
-            "Mumbai, India Low-Latency Scrubbing PoP (IN · BOM)",
-            "Encrypted WireGuard Origin IP Cloaking",
-            "Managed Smart Firewall, Rate Limits & Live Attack Telemetry Dashboard",
+            "Real-Time Volumetric & Application Flood Mitigation (<1s)",
+            "Mumbai, India Low-Latency Filtration Edge (IN · BOM)",
+            "Origin IP Protection via SparrowX Private Mesh",
+            "Automated Smart Rules, Rate Limits & Live Attack Telemetry",
           ],
           offers: {
             "@type": "AggregateOffer",
@@ -783,18 +782,18 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           mainEntity: [
             {
               "@type": "Question",
-              name: "How does SparrowX NetSec protect game and Linux servers from DDoS attacks?",
+              name: "How does the SparrowX Filtration System protect servers from DDoS attacks?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "SparrowX NetSec routes inbound traffic through our Mumbai, India edge PoP, strips SYN/UDP/ICMP/HTTP floods at kernel eBPF/XDP speed, and forwards only clean traffic over an encrypted WireGuard tunnel so attackers never see your real IP.",
+                text: "The SparrowX Filtration System inspects inbound traffic at our Mumbai, India edge, automatically drops flood attacks, and forwards only clean traffic through the encrypted SparrowX Private Mesh so attackers never see your real server IP.",
               },
             },
             {
               "@type": "Question",
-              name: "How fast can I connect my server to SparrowX NetSec?",
+              name: "How fast can I enable SparrowX DDoS protection?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Onboarding takes under 2 minutes from the NetSec dashboard with automated firewall rules, WireGuard setup, and live attack monitoring.",
+                text: "Protection is built in automatically for SparrowX servers and takes under 2 minutes to activate for external endpoints with live attack monitoring.",
               },
             },
           ],
@@ -803,7 +802,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           "@type": "BreadcrumbList",
           itemListElement: [
             { "@type": "ListItem", position: 1, name: "SparrowX", item: "https://sparrowx.net/" },
-            { "@type": "ListItem", position: 2, name: "SparrowX NetSec", item: "https://netsec.sparrowx.net/" },
+            { "@type": "ListItem", position: 2, name: "SparrowX Filtration System", item: "https://netsec.sparrowx.net/" },
           ],
         },
       ],

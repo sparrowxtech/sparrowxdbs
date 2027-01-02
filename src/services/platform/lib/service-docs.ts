@@ -30,7 +30,7 @@ export const SERVICE_DOCS: Record<ServiceDocId, ServiceDocSpec> = {
   db: {
     id: "db",
     name: "SparrowX Cloud DB",
-    tagline: "Managed Sovereign PostgreSQL 16, PgBouncer Pooler, PostgREST Data API & pgvector",
+    tagline: "Managed Isolated Cloud DB, SparrowX Connection Pool & Instant Data API",
     domain: "db.sparrowx.net",
     launchPath: "/db",
     logo: "/logos/sparrowx-db.png",
@@ -41,7 +41,7 @@ export const SERVICE_DOCS: Record<ServiceDocId, ServiceDocSpec> = {
         id: "quickstart",
         title: "1. Quickstart & Connection Strings",
         summary:
-          "Every SparrowX Cloud DB account provisions an isolated PostgreSQL 16 database with PgBouncer transaction pooling on port 6543 and direct TLS connections on port 5432.",
+          "Every SparrowX Cloud DB account provisions an isolated cloud database with SparrowX Connection Pooling on port 6543 and direct TLS connections on port 5432.",
         bullets: [
           "Sign in with Google at https://db.sparrowx.net to open your Studio Console.",
           "Your dedicated database credentials and TLS URI are available under Overview -> Connect.",
@@ -50,18 +50,18 @@ export const SERVICE_DOCS: Record<ServiceDocId, ServiceDocSpec> = {
         code: {
           label: ".env",
           language: "bash",
-          snippet: `# Direct PostgreSQL 16 connection (migrations & Prisma)
+          snippet: `# Direct encrypted connection (migrations & ORMs)
 DATABASE_URL="postgresql://<db_user>:<db_password>@db.sparrowx.net:5432/<db_name>?sslmode=require"
 
-# PgBouncer Pooled connection (high-concurrency apps)
-POOLER_URL="postgresql://<db_user>:<db_password>@db.sparrowx.net:6543/<db_name>?sslmode=require&pgbouncer=true"`,
+# SparrowX Pooled connection (high-concurrency apps)
+POOLER_URL="postgresql://<db_user>:<db_password>@db.sparrowx.net:6543/<db_name>?sslmode=require"`,
         },
       },
       {
         id: "sdk-prisma",
         title: "2. Connect from Node.js, Next.js or Prisma",
         summary:
-          "SparrowX Cloud DB speaks 100% standard PostgreSQL wire protocol — no proprietary driver lock-in.",
+          "SparrowX Cloud DB works with standard SQL drivers and ORMs — zero vendor lock-in.",
         code: {
           label: "src/db.ts",
           language: "typescript",
@@ -79,7 +79,7 @@ console.log(rows[0]);`,
       },
       {
         id: "rest-api",
-        title: "3. Instant PostgREST Data API",
+        title: "3. Instant SparrowX Data API",
         summary:
           "Query any table in your public schema over HTTPS using your personal SparrowX API key generated in Studio Settings.",
         code: {
@@ -92,9 +92,9 @@ console.log(rows[0]);`,
       },
       {
         id: "pgvector",
-        title: "4. AI Vector Search (pgvector)",
+        title: "4. Built-In Vector & Semantic Search",
         summary:
-          "Enable native vector similarity search directly inside your PostgreSQL tables for RAG and semantic search.",
+          "Run fast vector similarity search directly inside your SparrowX Cloud DB tables.",
         code: {
           label: "SQL Editor",
           language: "sql",
@@ -111,7 +111,7 @@ CREATE INDEX ON documents USING hnsw (embedding vector_cosine_ops);`,
       },
       {
         id: "backups-cli",
-        title: "5. Automated Backups & PostgreSQL CLI",
+        title: "5. Automated Backups & SQL CLI",
         summary:
           "Manage tables, trigger logical backups, and inspect live row counts directly using standard PostgreSQL tools and SparrowX Cloud DB Studio.",
         code: {
@@ -139,11 +139,11 @@ pg_restore --dbname="$DATABASE_URL" sparrowx-backup.dump`,
     sections: [
       {
         id: "deploy",
-        title: "1. Deploying Bare Metal, Dedicated & KVM VPS",
+        title: "1. Deploying Dedicated & Cloud VPS Servers",
         summary:
-          "Choose from Bare Metal, Dedicated Servers, or Cloud KVM NVMe VPS plans at https://infra.sparrowx.net, configure your hostname, OS image, and region, then complete checkout with SparrowX Pay.",
+          "Choose from Dedicated Servers or zero-oversell Cloud VPS plans at https://infra.sparrowx.net, configure your hostname, OS image, and region, then complete checkout with SparrowX Pay.",
         bullets: [
-          "Supported OS images: Ubuntu 24.04 LTS, Debian 12, Rocky Linux 9, AlmaLinux 9, and Cloud-Init ready templates.",
+          "Supported OS images with instant SparrowX Auto-Provision templates.",
           "After checkout completes, your server appears immediately inside the SparrowX Cloud Panel (/infra/dashboard).",
           "Zero mock servers: the dashboard remains empty until you provision your first real server.",
         ],
@@ -152,10 +152,10 @@ pg_restore --dbname="$DATABASE_URL" sparrowx-backup.dump`,
         id: "cloud-panel-controls",
         title: "2. Real-Time Cloud Panel & Telemetry",
         summary:
-          "Manage VM power state (start, stop, reboot), trigger 1-click Cloud-Init OS reinstalls, create point-in-time snapshots, and monitor live CPU, RAM, and NVMe telemetry directly from /infra/dashboard.",
+          "Manage server power state (start, stop, reboot), trigger 1-click automated OS reinstalls, create point-in-time snapshots, and monitor live CPU, RAM, and NVMe telemetry directly from /infra/dashboard.",
         bullets: [
           "Instant browser VNC/SSH console access without installing extra client software.",
-          "Automated dedicated IPv4 assignment with built-in L3/L4/L7 DDoS protection.",
+          "Automated dedicated IPv4 assignment with always-on SparrowX Filtration System DDoS protection.",
           "One-click diagnostics and automated recovery for boot, network, and firewall checks.",
         ],
       },
@@ -163,9 +163,9 @@ pg_restore --dbname="$DATABASE_URL" sparrowx-backup.dump`,
         id: "ssh-network",
         title: "3. Browser SSH, SSH Keys & Reverse DNS",
         summary:
-          "Manage root access, inject ED25519 SSH public keys, rotate passwords, and configure IPv4/IPv6 rDNS records directly from /infra/dashboard.",
+          "Manage root access, inject SSH public keys, rotate passwords, and configure IPv4/IPv6 rDNS records directly from /infra/dashboard.",
         code: {
-          label: "Generate ED25519 Key",
+          label: "Generate SSH Key",
           language: "bash",
           snippet: `ssh-keygen -t ed25519 -C "ops@yourdomain.com"
 cat ~/.ssh/id_ed25519.pub   # Paste into Cloud Panel -> SSH & Web Terminal`,
@@ -187,39 +187,39 @@ cat ~/.ssh/id_ed25519.pub   # Paste into Cloud Panel -> SSH & Web Terminal`,
   game: {
     id: "game",
     name: "SparrowX Game Hosting",
-    tagline: "FiveM, SA-MP, Minecraft & Bot Hosting with Google Sign-In & 1-Click Game Panel SSO",
+    tagline: "Dedicated Low-Ping India Game Hosting on https://game.sparrowx.net",
     domain: "game.sparrowx.net",
-    launchPath: "/game",
+    launchPath: "https://game.sparrowx.net",
     logo: "/logos/sparrowx-main.png",
     accentClass: "text-amber-400",
     badgeClass: "bg-amber-500/15 border-amber-400/35 text-amber-300",
     sections: [
       {
         id: "google-sso",
-        title: "1. Google & GitHub Sign-In + Client Area",
+        title: "1. Unified Game Hosting Portal",
         summary:
-          "All Game Hosting accounts authenticate via Google or GitHub Sign-In (/api/auth/google/login, /api/auth/github/login), linked automatically to your SparrowX Master SSO session and Game Panel account.",
+          "SparrowX Game Hosting now runs on its dedicated platform at https://game.sparrowx.net with streamlined account access and instant deployment.",
         bullets: [
-          "Click 'Continue with Google' or 'Continue with GitHub' on https://sparrowx.net/game to open your live Client Area (/game/dashboard).",
-          "New accounts start cleanly at 0 SparrowCoins and 0 servers — no simulated demo data.",
-          "1 SparrowCoin = ₹1 INR; top up via SparrowX Pay (UPI/cards) or redeem an active promo code.",
+          "Visit https://game.sparrowx.net to deploy and manage your game servers.",
+          "Dedicated high-frequency NVMe nodes in Mumbai with zero overselling.",
+          "1 SparrowCoin = ₹1 INR with transparent, predictable billing.",
         ],
       },
       {
         id: "ptero-sso",
-        title: "2. One-Click Game Panel Auto-Login",
+        title: "2. Built-In Game Control Panel",
         summary:
-          "Click 'Panel Auto-Login' in your Client Area to sign straight into game.panel.sparrowx.net via signed short-lived SSO tokens without typing a separate password.",
+          "Manage your live console, SFTP file manager, scheduled backups, and startup settings directly from the SparrowX Game Platform.",
         bullets: [
-          "Full live console, SFTP file manager, scheduled backups, and startup variable editor.",
-          "Built-in Master Auto-Fix diagnostics for crash loops, EULA prompts, Java versions, and port conflicts.",
+          "Full live console, SFTP file manager, scheduled backups, and startup editor.",
+          "Automated crash recovery and diagnostics built in.",
         ],
       },
       {
         id: "netsec-ddos",
-        title: "3. NetSec L3/L4 DDoS Protection (Anycast & Stateful Filtering)",
+        title: "3. SparrowX Filtration System (Always-On DDoS Protection)",
         summary:
-          "Every hosted node runs behind SparrowX NetSec L3/L4 filtering with stateful TCP/UDP mitigation, XDP/eBPF packet scrubbing, and zero-jitter edge routing.",
+          "Every hosted game node runs behind the SparrowX Filtration System to automatically drop flood attacks and keep latency steady.",
       },
     ],
   },
@@ -252,7 +252,7 @@ cat ~/.ssh/id_ed25519.pub   # Paste into Cloud Panel -> SSH & Web Terminal`,
   api: {
     id: "api",
     name: "SparrowX API Gateway",
-    tagline: "Authenticated Private REST API, PostgREST Filtering & Unified Google SSO",
+    tagline: "Authenticated Private REST API, Scoped Keys & Unified SSO",
     domain: "api.sparrowx.net",
     launchPath: "/gateway",
     logo: "/logos/sparrowx-network.png",
