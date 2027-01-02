@@ -449,18 +449,18 @@ export function IsolationSchematicArt() {
 
   const nodes = [
     {
-      name: "pg-bom-01",
-      role: "PostgreSQL 16",
+      name: "db-mumbai-01",
+      role: "SparrowX Cloud DB",
       isNoisy: false,
       state: !isBurst
-        ? "nominal · 0% steal"
+        ? "steady · 0% slowdown"
         : isSparrowX
-          ? "isolated · 0% steal"
-          : "starved · +34% steal",
+          ? "protected · 0% slowdown"
+          : "slowed · +34% steal",
       tone: isOversoldBurst ? "rose" : "emerald",
       // Percentage of the track width (where ceilingPct = 74% is 100% quota)
       barPct: isOversoldBurst ? 19 : 18,
-      quotaLabel: isOversoldBurst ? "24% req · delayed" : "24% of 200%",
+      quotaLabel: isOversoldBurst ? "24% load · delayed" : "24% of limit",
       p99: isOversoldBurst ? "142ms" : "1.8ms",
       iops: isOversoldBurst ? "6.2k" : "18.4k",
       steal: isOversoldBurst ? "34.2%" : "0.0%",
@@ -472,30 +472,30 @@ export function IsolationSchematicArt() {
       waveStroke: isOversoldBurst ? "#FB7185" : "#34D399",
       waveFill: isOversoldBurst ? "rgba(244,63,94,0.14)" : "rgba(52,211,153,0.10)",
       cgroup: {
-        cpuMax: isSparrowX ? "200000 100000" : "max (shared)",
-        memoryMax: isSparrowX ? "16 GiB (hard)" : "max (balloon)",
-        ioMax: isSparrowX ? "rbps=420M wbps=280M" : "max (unfair)",
-        fourthLabel: isSparrowX ? "nr_throttled" : "cpu.steal",
-        fourthValue: isSparrowX ? "0" : "34.2%",
+        cpuMax: isSparrowX ? "2 vCPU (Locked)" : "Shared (Oversold)",
+        memoryMax: isSparrowX ? "16 GB Dedicated" : "Shared (Unprotected)",
+        ioMax: isSparrowX ? "Isolated NVMe" : "Shared Disk Queue",
+        fourthLabel: isSparrowX ? "Neighbour Impact" : "CPU Slowdown",
+        fourthValue: isSparrowX ? "0% Impact" : "34.2% Lost",
       },
       oversoldLeak: isOversoldBurst ? { start: 19, width: 22 } : null,
     },
     {
       name: "compute-node-04",
-      role: "High-Freq KVM",
+      role: "SparrowX Compute",
       isNoisy: true,
       state: !isBurst
-        ? "nominal"
+        ? "steady"
         : isSparrowX
-          ? "clamped at quota"
-          : "unbounded burst",
+          ? "capped at own limit"
+          : "spilling into others",
       tone: !isBurst ? "emerald" : isSparrowX ? "fuchsia" : "rose",
       barPct: !isBurst ? 28 : isSparrowX ? ceilingPct : 96,
       quotaLabel: !isBurst
-        ? "148% of 400%"
+        ? "37% of limit"
         : isSparrowX
-          ? "400% of 400% (cap)"
-          : "612% · spilling",
+          ? "100% of limit (capped)"
+          : "153% · hogging host",
       p99: !isBurst ? "2.4ms" : isSparrowX ? "11.4ms" : "48.6ms",
       iops: !isBurst ? "22.1k" : isSparrowX ? "64.0k cap" : "118.4k",
       steal: "0.0%",
@@ -518,28 +518,28 @@ export function IsolationSchematicArt() {
           ? "rgba(217,70,239,0.16)"
           : "rgba(244,63,94,0.20)",
       cgroup: {
-        cpuMax: isSparrowX ? "400000 100000" : "max (shared)",
-        memoryMax: isSparrowX ? "32 GiB (hard)" : "max (balloon)",
-        ioMax: isSparrowX ? "riops=64k wiops=64k" : "max (unfair)",
-        fourthLabel: isSparrowX ? "nr_throttled" : "cpu.steal",
-        fourthValue: !isBurst ? "0" : isSparrowX ? "1,482" : "0.0% (hog)",
+        cpuMax: isSparrowX ? "4 vCPU (Locked)" : "Shared (Oversold)",
+        memoryMax: isSparrowX ? "32 GB Dedicated" : "Shared (Unprotected)",
+        ioMax: isSparrowX ? "Isolated NVMe Cap" : "Shared Disk Queue",
+        fourthLabel: isSparrowX ? "Spike Contained" : "Host Status",
+        fourthValue: !isBurst ? "Normal" : isSparrowX ? "Capped Safely" : "Hogging Others",
       },
       // Hatched demand region shown past the 74% ceiling when clamped
       throttledZone: isBurst && isSparrowX ? { start: ceilingPct, width: 22 } : null,
       oversoldLeak: null,
     },
     {
-      name: "deploy-maa-02",
-      role: "Docker OCI",
+      name: "app-node-02",
+      role: "SparrowX Deploy",
       isNoisy: false,
       state: !isBurst
-        ? "nominal · 0% steal"
+        ? "steady · 0% slowdown"
         : isSparrowX
-          ? "isolated · 0% steal"
-          : "degraded · +30% steal",
+          ? "protected · 0% slowdown"
+          : "lagging · +30% steal",
       tone: isOversoldBurst ? "amber" : "emerald",
       barPct: isOversoldBurst ? 14 : 13,
-      quotaLabel: isOversoldBurst ? "18% req · stalled" : "18% of 100%",
+      quotaLabel: isOversoldBurst ? "18% load · stalled" : "18% of limit",
       p99: isOversoldBurst ? "198ms" : "4.1ms",
       iops: isOversoldBurst ? "3.9k" : "11.2k",
       steal: isOversoldBurst ? "29.8%" : "0.0%",
@@ -550,11 +550,11 @@ export function IsolationSchematicArt() {
       waveStroke: isOversoldBurst ? "#FBBF24" : "#38BDF8",
       waveFill: isOversoldBurst ? "rgba(245,158,11,0.14)" : "rgba(56,189,248,0.10)",
       cgroup: {
-        cpuMax: isSparrowX ? "100000 100000" : "max (shared)",
-        memoryMax: isSparrowX ? "8 GiB (hard)" : "max (balloon)",
-        ioMax: isSparrowX ? "rbps=260M wbps=180M" : "max (unfair)",
-        fourthLabel: isSparrowX ? "nr_throttled" : "cpu.steal",
-        fourthValue: isSparrowX ? "0" : "29.8%",
+        cpuMax: isSparrowX ? "1 vCPU (Locked)" : "Shared (Oversold)",
+        memoryMax: isSparrowX ? "8 GB Dedicated" : "Shared (Unprotected)",
+        ioMax: isSparrowX ? "Isolated NVMe" : "Shared Disk Queue",
+        fourthLabel: isSparrowX ? "Neighbour Impact" : "CPU Slowdown",
+        fourthValue: isSparrowX ? "0% Impact" : "29.8% Lost",
       },
       oversoldLeak: isOversoldBurst ? { start: 14, width: 18 } : null,
     },
@@ -581,7 +581,7 @@ export function IsolationSchematicArt() {
                 : "text-zinc-400 hover:text-zinc-200 border border-transparent"
             }`}
           >
-            SparrowX cgroups v2
+            SparrowX Isolation
           </button>
           <button
             type="button"
@@ -593,7 +593,7 @@ export function IsolationSchematicArt() {
                 : "text-zinc-400 hover:text-zinc-200 border border-transparent"
             }`}
           >
-            Oversold VPS
+            Oversold Host
           </button>
         </div>
 
@@ -608,7 +608,7 @@ export function IsolationSchematicArt() {
               : "border-emerald-400/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
           }`}
         >
-          {burstSimulated ? "Release Stress Test" : "Simulate Tenant Burst"}
+          {burstSimulated ? "Stop Load Spike" : "Test Neighbour Spike"}
         </button>
       </div>
 
@@ -860,33 +860,33 @@ export function IsolationSchematicArt() {
         </div>
       </div>
 
-      {/* Bottom Live cgroup v2 Kernel Inspector Strip */}
+      {/* Bottom SparrowX Isolation Engine Inspector Strip */}
       <div className="border-t border-white/[0.08] bg-[#06070B] font-mono">
         <div className="px-4 py-2 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
           <span className="text-zinc-400 break-all">
             {isSparrowX
-              ? `/sys/fs/cgroup/sparrowx/${activeNode.name}/`
-              : "/proc/schedstat · shared-host-pool (unisolated)"}
+              ? `SparrowX Isolation Engine · ${activeNode.name}`
+              : "Shared Oversold Host · No Resource Isolation"}
           </span>
           <span
             className={`text-[10px] font-semibold ${
               isSparrowX ? "text-violet-300" : "text-rose-300"
             }`}
           >
-            {isSparrowX ? "ENFORCED BY KERNEL" : "CONTENTION DETECTED"}
+            {isSparrowX ? "PROTECTED BY SPARROWX" : "NEIGHBOUR IMPACT DETECTED"}
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-white/[0.06] text-[10.5px] tabular-nums">
           <div className="px-3.5 py-2.5">
-            <div className="text-[9.5px] text-zinc-500 mb-0.5">cpu.max</div>
+            <div className="text-[9.5px] text-zinc-500 mb-0.5">CPU Limit</div>
             <div className="text-zinc-200 font-medium">{activeNode.cgroup.cpuMax}</div>
           </div>
           <div className="px-3.5 py-2.5">
-            <div className="text-[9.5px] text-zinc-500 mb-0.5">memory.max</div>
+            <div className="text-[9.5px] text-zinc-500 mb-0.5">RAM Allocation</div>
             <div className="text-zinc-200 font-medium">{activeNode.cgroup.memoryMax}</div>
           </div>
           <div className="px-3.5 py-2.5">
-            <div className="text-[9.5px] text-zinc-500 mb-0.5">io.max</div>
+            <div className="text-[9.5px] text-zinc-500 mb-0.5">Storage I/O</div>
             <div className="text-zinc-200 font-medium">{activeNode.cgroup.ioMax}</div>
           </div>
           <div className="px-3.5 py-2.5">
@@ -895,7 +895,8 @@ export function IsolationSchematicArt() {
               className={`font-semibold ${
                 isOversoldBurst
                   ? "text-rose-300"
-                  : activeNode.cgroup.fourthValue === "0"
+                  : activeNode.cgroup.fourthValue === "0% Impact" ||
+                      activeNode.cgroup.fourthValue === "Normal"
                     ? "text-emerald-300"
                     : "text-fuchsia-300"
               }`}

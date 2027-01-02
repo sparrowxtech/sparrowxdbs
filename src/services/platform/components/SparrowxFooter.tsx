@@ -56,9 +56,9 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     brandTitle: "SPARROWX INFRA",
     domain: "infra.sparrowx.net",
     logoSrc: "/sparrowx-logo.png",
-    logoAlt: "SparrowX Cloud Infra — Sovereign KVM VPS and Dedicated VDS",
+    logoAlt: "SparrowX Cloud Infra — Dedicated Cloud VPS and VDS",
     description:
-      "Hardware-virtualized VPS and Dedicated VDS in Mumbai, India (in-mum / BOM) with NVMe storage, dedicated IPv4 allocation, and soft-cap bandwidth.",
+      "Dedicated zero-oversell Cloud VPS and 1:1 pinned VDS in Mumbai, India (in-mum / BOM) with NVMe storage, dedicated IPv4, and SparrowX Filtration protection.",
     sectionTitle: "Cloud Infra",
     docsPath: "/docs",
     links: [
@@ -73,15 +73,15 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     brandTitle: "SPARROWX CLOUD DB",
     domain: "db.sparrowx.net",
     logoSrc: "/logos/sparrowx-db.png",
-    logoAlt: "SparrowX Cloud DB — Managed PostgreSQL and Realtime",
+    logoAlt: "SparrowX Cloud DB — Managed Isolated Databases",
     description:
-      "Isolated managed PostgreSQL 16 clusters with native LISTEN/NOTIFY Realtime SSE, pgvector embeddings, visual table editor, SQL studio, and automated snapshots.",
+      "Isolated managed cloud databases with live updates, visual table editor, SQL workbench, automated backups, and zero egress shocks.",
     sectionTitle: "Cloud Database",
     docsPath: "/docs",
     links: [
       { label: "Database Studio", href: "/" },
       { label: "SQL & Schema Workbench", href: "/#db-sandbox" },
-      { label: "Managed PostgreSQL Pricing", href: "/#pricing" },
+      { label: "Cloud DB Pricing", href: "/#pricing" },
       { label: "Cloud DB Documentation", href: "/docs" },
     ],
   },
@@ -89,9 +89,9 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     brandTitle: "SPARROWX API GATEWAY",
     domain: "api.sparrowx.net",
     logoSrc: "/sparrowx-logo.png",
-    logoAlt: "SparrowX API Gateway — PostgREST & Edge Routing",
+    logoAlt: "SparrowX API Gateway — Instant Database APIs & Edge Routing",
     description:
-      "Low-latency sovereign API gateway with instant PostgREST endpoints, JWT verification, per-route rate limiting, and real-time request telemetry.",
+      "Low-latency SparrowX API Gateway with instant database endpoints, scoped API keys, built-in DDoS filtration, and live request telemetry.",
     sectionTitle: "API Gateway",
     docsPath: "/docs",
     links: [
@@ -121,7 +121,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     logoSrc: "/sparrowx-logo.png",
     logoAlt: "SparrowX Deploy PaaS — Git-to-Edge Deployments",
     description:
-      "Zero-config Git-to-Edge PaaS for Node.js, React, TanStack, and Docker workloads with instant previews, custom SSL domains, and live build logs.",
+      "Zero-config Git deployments powered by SparrowX Auto-Builder with automatic SSL, instant previews, and live build logs.",
     sectionTitle: "Deploy PaaS",
     docsPath: "/docs",
     links: [
@@ -133,16 +133,15 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
   },
   game: {
     brandTitle: "SPARROWX GAME",
-    domain: "sparrowx.net/game",
+    domain: "game.sparrowx.net",
     logoSrc: "/logos/sparrowx-main.png",
     logoAlt: "SparrowX Game Hosting — Low-Latency India Game Servers",
     description:
-      "High-frequency game server hosting with 321+ eggs, instant Game Control Panel SSO provisioning, NVMe Gen4 storage, and unified billing.",
+      "Dedicated low-ping game server hosting on NVMe storage protected by the always-on SparrowX Filtration System.",
     sectionTitle: "Game Hosting",
     docsPath: "/docs",
     links: [
-      { label: "Game Server Catalog", href: "/game#catalog" },
-      { label: "Game Client Area", href: "/game/dashboard" },
+      { label: "Game Hosting Portal", href: "https://game.sparrowx.net", external: true },
       { label: "Free Hosting (Batch #1)", href: "/free-hosting" },
       { label: "Game Hosting Docs", href: "/docs" },
     ],
@@ -172,8 +171,8 @@ const PRODUCT_LINKS: ProductLinkItem[] = [
   },
   {
     label: "Game Hosting",
-    sublabel: "sparrowx.net/game",
-    href: "https://sparrowx.net/game",
+    sublabel: "game.sparrowx.net",
+    href: "https://game.sparrowx.net",
     serviceKey: "game",
   },
   {

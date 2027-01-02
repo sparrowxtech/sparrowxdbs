@@ -563,7 +563,7 @@ export function SparrowxLegalCenter({
                     <div>
                       <h4 className="text-sm font-bold text-white">Post-Deployment Operational Changes</h4>
                       <p className="text-xs text-zinc-400 mt-1">
-                        Once the node receives its IP, boots Cloud-Init, or is accessible via SSH/Dashboard, no refund can be granted for buyer&apos;s remorse, lack of technical knowledge, network latency variations, or change of project scope.
+                        Once the node receives its IP, completes automated SparrowX setup, or is accessible via SSH/Dashboard, no refund can be granted for buyer&apos;s remorse, lack of technical knowledge, network latency variations, or change of project scope.
                       </p>
                     </div>
                   </div>
@@ -622,7 +622,7 @@ export function SparrowxLegalCenter({
                 </div>
                 <h3 className="text-base font-bold text-white">Zero-Knowledge Client Encryption</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  For tools like <strong>Drop File Vault</strong> and <strong>Password &amp; Keys Engine</strong>, encryption keys are computed in your browser using modern WebCrypto APIs (AES-256-GCM / XChaCha20-Poly1305). Plaintext data never touches our disk or servers.
+                  For tools like <strong>SparrowX Drop File Vault</strong>, files are encrypted directly inside your browser before upload. Plaintext files and keys never touch our disks or servers.
                 </p>
               </div>
 
@@ -631,9 +631,9 @@ export function SparrowxLegalCenter({
                 <div className="size-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
                   <Database className="size-5" />
                 </div>
-                <h3 className="text-base font-bold text-white">Encrypted PostgreSQL at Rest &amp; Transit</h3>
+                <h3 className="text-base font-bold text-white">Encrypted SparrowX Cloud DB</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Every <strong>SparrowX Sovereign DB</strong> cluster runs on encrypted NVMe volumes. Network traffic between client applications and the database is forced over TLS 1.3 with strict SNI and scram-sha-256 authentication.
+                  Every <strong>SparrowX Cloud DB</strong> instance runs on encrypted NVMe storage with enforced private encrypted connections and isolated per-account access controls.
                 </p>
               </div>
 
@@ -642,9 +642,9 @@ export function SparrowxLegalCenter({
                 <div className="size-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
                   <Server className="size-5" />
                 </div>
-                <h3 className="text-base font-bold text-white">Hypervisor-Level Tenant Isolation</h3>
+                <h3 className="text-base font-bold text-white">SparrowX Isolation Engine</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Our Cloud VPS and VDS servers run on hardened SparrowX Cloud KVM hypervisors with Linux namespaces, cgroups v2, and CPU microcode security patches active. Cross-tenant memory leaks and side-channel snooping are blocked at the hardware silicon level.
+                  Every Cloud VPS, VDS, and app node runs inside the <strong>SparrowX Isolation Engine</strong> with dedicated CPU, RAM, and storage limits—zero overselling and zero cross-tenant access.
                 </p>
               </div>
 
@@ -653,9 +653,9 @@ export function SparrowxLegalCenter({
                 <div className="size-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
                   <Shield className="size-5" />
                 </div>
-                <h3 className="text-base font-bold text-white">Always-On eBPF/XDP DDoS Protection</h3>
+                <h3 className="text-base font-bold text-white">Always-On SparrowX Filtration System</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Every incoming packet is verified at the network interface card driver stage before it reaches user space. Malicious volumetric floods, SYN scans, and UDP amplification are filtered without latency degradation.
+                  Every incoming packet passes through the <strong>SparrowX Filtration System</strong> before reaching your server. DDoS floods and abusive traffic are dropped automatically without slowing down real users.
                 </p>
               </div>
 
@@ -683,7 +683,7 @@ export function SparrowxLegalCenter({
                 </div>
                 <h3 className="text-base font-bold text-white">Disaster Recovery &amp; Automated Backups</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  The <strong>SparrowX Backup System</strong> automatically packages your configurations, databases, and SSL certificates into self-healing restore bundles. You can redeploy your entire environment onto a fresh node with a single curl command.
+                  The <strong>SparrowX Backup System</strong> automatically packages your configurations, databases, and SSL certificates into self-healing restore bundles so you can recover quickly whenever needed.
                 </p>
               </div>
             </div>
@@ -706,7 +706,7 @@ export function SparrowxLegalCenter({
                   ? [{ id: "infra", label: "Cloud VPS & VDS", icon: Server }]
                   : []),
                 { id: "db", label: "Sovereign Database", icon: Database },
-                { id: "shield", label: "Shield SOC & WAF", icon: Shield },
+                { id: "shield", label: "Filtration & DDoS", icon: Shield },
                 { id: "drop", label: "Drop Vault", icon: FolderLock },
                 { id: "keys", label: "Password & Keys", icon: KeyRound },
                 { id: "gateway", label: "API Gateway", icon: Globe2 },
@@ -743,13 +743,13 @@ export function SparrowxLegalCenter({
                     Cloud VPS &amp; Dedicated VDS Appendix
                   </h3>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                    <strong>Deployment Terms:</strong> Nodes are provisioned with root access, automated SparrowX Cloud Linux bridge networking, and Cloud-Init network configuration. Customers are the sole root administrators of their operating system.
+                    <strong>Deployment Terms:</strong> Nodes are provisioned with full root access and automated SparrowX networking setup. Customers are the sole root administrators of their server.
                   </p>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                    <strong>Refund Clause:</strong> Once the hypervisor reserves your dedicated compute threads, commits NVMe Gen5 storage, and assigns your static public IP, the server is deployed and <strong>strictly non-refundable</strong>.
+                    <strong>Refund Clause:</strong> Once the SparrowX Isolation Engine reserves your dedicated compute resources, commits NVMe storage, and assigns your static public IP, the server is deployed and <strong>strictly non-refundable</strong>.
                   </p>
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                    <strong>Data Security:</strong> Storage volumes are partitioned with strict hypervisor block-level isolation. Physical drives are cryptographically sanitized upon server termination.
+                    <strong>Data Security:</strong> Storage volumes are strictly isolated per customer and cryptographically wiped upon server termination.
                   </p>
                 </div>
               )}

@@ -86,8 +86,8 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Cloud Infra",
     domain: "infra.sparrowx.net",
     prodUrl: "https://infra.sparrowx.net",
-    desc: "Bare metal, dedicated nodes, and NVMe KVM VPS in India.",
-    badge: "BARE METAL",
+    desc: "Dedicated compute nodes and zero-oversell cloud servers in India.",
+    badge: "DEDICATED",
     category: "infrastructure",
     logo: "/logos/sparrowx-silver.png",
   },
@@ -97,7 +97,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Deploy PaaS",
     domain: "deploy.sparrowx.net",
     prodUrl: "https://deploy.sparrowx.net",
-    desc: "Git-to-Edge deploys with instant SSL.",
+    desc: "Push from Git with SparrowX Auto-Builder and instant SSL.",
     badge: "GIT PAAS",
     category: "infrastructure",
     logo: "/logos/sparrowx-network.png",
@@ -108,8 +108,8 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Cloud DB",
     domain: "db.sparrowx.net",
     prodUrl: "https://db.sparrowx.net",
-    desc: "Managed PostgreSQL 16 + pgvector with zero egress shocks.",
-    badge: "POSTGRES 16",
+    desc: "Managed isolated cloud databases with automated backups and zero egress shocks.",
+    badge: "CLOUD DB",
     category: "infrastructure",
     logo: "/logos/sparrowx-db.png",
   },
@@ -118,8 +118,8 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     name: "SparrowX Game Hosting",
     shortName: "Game Hosting",
     domain: "game.sparrowx.net",
-    prodUrl: "https://sparrowx.net/game",
-    desc: "High-clock India nodes for FiveM, Minecraft, SA-MP, and bots.",
+    prodUrl: "https://game.sparrowx.net",
+    desc: "Low-ping India game nodes protected by the SparrowX Filtration System.",
     badge: "LOW PING",
     category: "infrastructure",
     logo: "/logos/sparrowx-main.png",
@@ -130,7 +130,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "API Gateway",
     domain: "api.sparrowx.net",
     prodUrl: "https://api.sparrowx.net",
-    desc: "Instant PostgREST endpoints with scoped API keys.",
+    desc: "Instant database API endpoints with scoped SparrowX keys.",
     badge: "REST + SDKS",
     category: "ai-utilities",
     logo: "/logos/sparrowx-network.png",
@@ -141,7 +141,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
     shortName: "Drop Vault",
     domain: "file.sparrowx.net",
     prodUrl: "https://file.sparrowx.net",
-    desc: "Private expiring file drops and a 10 GB saved vault.",
+    desc: "Private expiring file drops and an encrypted 10 GB saved vault.",
     badge: "FREE",
     category: "ai-utilities",
     logo: "/logos/sparrowx-drop.png",
@@ -150,7 +150,7 @@ const SPARROWX_PLATFORMS: PlatformEntry[] = [
 
 const CHAPTERS: Array<{ id: string; label: string; tone: DotAccentTone; dotClass: string }> = [
   { id: "chapter-isolation", label: "Isolation", tone: "violet", dotClass: "bg-white" },
-  { id: "chapter-security", label: "Security", tone: "emerald", dotClass: "bg-white" },
+  { id: "chapter-security", label: "DDoS Filtration", tone: "emerald", dotClass: "bg-white" },
   { id: "chapter-deploy", label: "Deploy & APIs", tone: "blue", dotClass: "bg-white" },
   { id: "chapter-workloads", label: "Every workload", tone: "amber", dotClass: "bg-white" },
   { id: "story", label: "About", tone: "rose", dotClass: "bg-white" },
@@ -167,45 +167,46 @@ const CODE_SNIPPETS = [
       { ln: 4, code: `export default defineDeployment({`, tone: "text-zinc-100" },
       { ln: 5, code: `  project: 'checkout-edge-in',`, tone: "text-emerald-300" },
       { ln: 6, code: `  region: 'bom-in',`, tone: "text-emerald-300" },
-      { ln: 7, code: `  runtime: 'railpack-zero-config',`, tone: "text-amber-200" },
+      { ln: 7, code: `  builder: 'sparrowx-auto',`, tone: "text-amber-200" },
       { ln: 8, code: `  compute: { vcpu: 2, ramGb: 4, nvmeGb: 40 },`, tone: "text-zinc-300" },
-      { ln: 9, code: `  shield: { xdpDdos: true, wafMode: 'strict' },`, tone: "text-violet-300" },
-      { ln: 10, code: `  database: attachDatabase('pg16-mumbai-primary'),`, tone: "text-sky-300" },
+      { ln: 9, code: `  filtration: { ddosProtection: true, mode: 'strict' },`, tone: "text-violet-300" },
+      { ln: 10, code: `  database: attachDatabase('sparrowx-db-mumbai'),`, tone: "text-sky-300" },
       { ln: 11, code: `});`, tone: "text-zinc-100" },
     ],
   },
   {
     id: "postgres",
-    filename: "pgvector.sql",
+    filename: "database.sql",
     lines: [
-      { ln: 1, code: `CREATE EXTENSION IF NOT EXISTS vector;`, tone: "text-sky-300" },
+      { ln: 1, code: `-- SparrowX Cloud DB · Isolated Tenant Schema`, tone: "text-zinc-500" },
       { ln: 2, code: ``, tone: "text-zinc-500" },
-      { ln: 3, code: `CREATE TABLE agent_embeddings (`, tone: "text-zinc-100" },
+      { ln: 3, code: `CREATE TABLE customer_orders (`, tone: "text-zinc-100" },
       { ln: 4, code: `  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),`, tone: "text-zinc-300" },
       { ln: 5, code: `  tenant_id   text NOT NULL,`, tone: "text-emerald-300" },
-      { ln: 6, code: `  chunk       text NOT NULL,`, tone: "text-zinc-300" },
-      { ln: 7, code: `  embedding   vector(1536) NOT NULL,`, tone: "text-violet-300" },
+      { ln: 6, code: `  status      text NOT NULL DEFAULT 'paid',`, tone: "text-zinc-300" },
+      { ln: 7, code: `  amount_inr  integer NOT NULL,`, tone: "text-violet-300" },
       { ln: 8, code: `  created_at  timestamptz DEFAULT now()`, tone: "text-zinc-400" },
       { ln: 9, code: `);`, tone: "text-zinc-100" },
       { ln: 10, code: ``, tone: "text-zinc-500" },
-      { ln: 11, code: `CREATE INDEX ON agent_embeddings USING hnsw (embedding vector_cosine_ops);`, tone: "text-amber-200" },
+      { ln: 11, code: `CREATE INDEX idx_orders_tenant ON customer_orders (tenant_id, created_at DESC);`, tone: "text-amber-200" },
     ],
   },
   {
     id: "shield",
-    filename: "shield.policy.json",
+    filename: "filtration.policy.json",
     lines: [
       { ln: 1, code: `{`, tone: "text-zinc-300" },
-      { ln: 2, code: `  "zone": "api.yourdomain.in",`, tone: "text-emerald-300" },
-      { ln: 3, code: `  "edgePop": ["BOM", "MAA", "BLR"],`, tone: "text-sky-300" },
-      { ln: 4, code: `  "originCloaking": "wireguard-mesh",`, tone: "text-violet-300" },
-      { ln: 5, code: `  "rateLimit": { "rpm": 1200, "burst": 180 },`, tone: "text-amber-200" },
-      { ln: 6, code: `  "aiGuardrails": {`, tone: "text-zinc-200" },
-      { ln: 7, code: `    "blockPromptInjection": true,`, tone: "text-emerald-300" },
-      { ln: 8, code: `    "redactIndianPii": ["PAN", "AADHAAR", "UPI"]`, tone: "text-emerald-300" },
-      { ln: 9, code: `  },`, tone: "text-zinc-200" },
-      { ln: 10, code: `  "autoSsl": "letsencrypt-tls13"`, tone: "text-sky-300" },
-      { ln: 11, code: `}`, tone: "text-zinc-300" },
+      { ln: 2, code: `  "zone": "app.yourdomain.in",`, tone: "text-emerald-300" },
+      { ln: 3, code: `  "edgeRegion": ["BOM", "MAA", "BLR"],`, tone: "text-sky-300" },
+      { ln: 4, code: `  "originProtection": "sparrowx-private-mesh",`, tone: "text-violet-300" },
+      { ln: 5, code: `  "ddosFiltration": { "mode": "always-on", "autoMitigate": true },`, tone: "text-emerald-300" },
+      { ln: 6, code: `  "rateLimit": { "requestsPerMin": 1200, "burst": 180 },`, tone: "text-amber-200" },
+      { ln: 7, code: `  "trafficRules": {`, tone: "text-zinc-200" },
+      { ln: 8, code: `    "dropFloodsAtEdge": true,`, tone: "text-emerald-300" },
+      { ln: 9, code: `    "hideOriginIp": true`, tone: "text-emerald-300" },
+      { ln: 10, code: `  },`, tone: "text-zinc-200" },
+      { ln: 11, code: `  "autoSsl": "sparrowx-auto-ssl"`, tone: "text-sky-300" },
+      { ln: 12, code: `}`, tone: "text-zinc-300" },
     ],
   },
 ] as const;
@@ -214,42 +215,42 @@ const WORKLOAD_CONSOLES = [
   {
     id: "paas",
     label: "Deploy PaaS",
-    instance: "storefront-bom · Railpack",
+    instance: "storefront-bom · SparrowX Builder",
     metrics: "cpu 12%   mem 412 MB   ssl active",
     logs: [
       "[09:42:01] Cloning github.com/acme-in/storefront@4f8a21c",
-      "[09:42:04] Railpack detected TanStack Start + Node 22",
-      "[09:42:14] Built immutable OCI layer in 9.8s (cache hit)",
+      "[09:42:04] SparrowX Auto-Builder detected web app runtime",
+      "[09:42:14] Built isolated app bundle in 9.8s (cache hit)",
       "[09:42:16] Healthcheck /api/health -> 200 OK (6ms)",
-      "[09:42:17] Edge SSL live -> https://storefront.deploy.sparrowx.net",
-      "[09:42:18] Edge Shield attached (0% egress overhead)",
+      "[09:42:17] Auto-SSL live -> https://storefront.deploy.sparrowx.net",
+      "[09:42:18] SparrowX Filtration System active (0% overhead)",
     ],
   },
   {
     id: "db",
-    label: "PostgreSQL 16",
-    instance: "pg-mumbai-01 · pgvector 0.8",
+    label: "Cloud DB",
+    instance: "db-mumbai-01 · SparrowX Cloud DB",
     metrics: "cpu 9%    mem 1.4 GB   iops 18.2k",
     logs: [
-      "[09:41:12] pgBouncer transaction pool ready (max 400 conns)",
-      "[09:41:14] WAL streaming standby synced -> 0.3ms lag",
-      "[09:41:28] HNSW cosine query (1.2M vectors) -> 4.1ms",
+      "[09:41:12] SparrowX Connection Pool ready (max 400 conns)",
+      "[09:41:14] Live standby replica synced -> 0.3ms lag",
+      "[09:41:28] Indexed production query -> 1.8ms",
       "[09:41:45] Encrypted NVMe snapshot uploaded to vault",
-      "[09:42:02] Secure database connection verified",
+      "[09:42:02] Private encrypted database tunnel verified",
       "[09:42:15] Zero slow queries in last 60m window",
     ],
   },
   {
     id: "game",
     label: "Game Server",
-    instance: "mumbai-rp-01 · Paper / FiveM",
+    instance: "mumbai-rp-01 · SparrowX Game",
     metrics: "cpu 18%   mem 3.2 GB   players 64 / 128",
     logs: [
-      "[09:40:01] Starting high-frequency dedicated container",
-      "[09:40:03] Loading map & voice resources (NVMe Gen4)",
-      "[09:40:06] Done (2.84s)! Tickrate locked at 20.0 TPS",
-      "[09:40:14] Player connected via Mumbai edge (9ms RTT)",
-      "[09:40:31] XDP scrubbed 42.8k UDP flood pps seamlessly",
+      "[09:40:01] Starting dedicated high-frequency game node",
+      "[09:40:03] Loading server world & assets (NVMe Gen4)",
+      "[09:40:06] Server ready (2.84s)! Tickrate steady at 20.0 TPS",
+      "[09:40:14] Player connected via Mumbai edge (9ms ping)",
+      "[09:40:31] SparrowX Filtration blocked 42.8k flood packets/sec",
       "[09:41:00] Zero packet loss · auto-backup checkpoint saved",
     ],
   },
@@ -257,38 +258,38 @@ const WORKLOAD_CONSOLES = [
 
 const SECURITY_HOPS = [
   {
-    hop: "Edge WAF & XDP",
-    endpoint: "edge-waf.sparrowx.internal",
+    hop: "SparrowX Filtration System",
+    endpoint: "filtration.sparrowx.internal",
     latency: "0.4 ms",
-    checks: ["eBPF/XDP L3/L4 clean", "OWASP CRS verified", "bot score 0.02"],
-    detail: "Kernel-level XDP drops malformed SYN/UDP floods before packets reach user-space sockets.",
+    checks: ["DDoS floods dropped", "Bad requests blocked", "Clean traffic verified"],
+    detail: "Filters out DDoS attacks and malicious traffic at our network edge before it ever reaches your server.",
   },
   {
-    hop: "WireGuard Mesh",
-    endpoint: "wg0://edge-core:51820",
+    hop: "SparrowX Private Mesh",
+    endpoint: "mesh://sparrowx-core",
     latency: "1.1 ms",
-    checks: ["Curve25519 key", "HMAC-SHA256 SSO", "origin cloaked"],
-    detail: "Mutual WireGuard Curve25519 tunnel keeps origin server IPs completely hidden from public scanners.",
+    checks: ["Encrypted tunnel", "Verified session", "Real IP hidden"],
+    detail: "Forwards only clean traffic over an encrypted private tunnel so your real server IP stays completely hidden.",
   },
   {
-    hop: "Isolated Runtime",
-    endpoint: "tenant-prod-01",
+    hop: "SparrowX Isolation Engine",
+    endpoint: "sparrowx-node-01",
     latency: "2.3 ms",
-    checks: ["unprivileged uid", "read-only rootfs", "no-new-privileges"],
-    detail: "Strict Linux cgroups v2 and read-only container roots keep every customer workspace sealed.",
+    checks: ["Dedicated limits", "Locked system files", "Zero cross-access"],
+    detail: "Every customer runs in a sealed environment—other accounts can never access your data or slow down your server.",
   },
 ] as const;
 
 const WORKLOAD_LINKS: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], { targetId: string; url: string; cta: string }> = {
   paas: { targetId: "deploy", url: "https://deploy.sparrowx.net", cta: "Open Deploy PaaS" },
   db: { targetId: "db", url: "https://db.sparrowx.net", cta: "Open Cloud DB" },
-  game: { targetId: "game", url: "https://sparrowx.net/game", cta: "Open Game Hosting" },
+  game: { targetId: "game", url: "https://game.sparrowx.net", cta: "Open Game Hosting" },
 };
 
 const NODE_PARTITION_SLICES = [
   {
     id: "kvm-vps",
-    name: "KVM VPS Pool",
+    name: "Cloud VPS Pool",
     range: [0, 15] as const,
     slotsLabel: "16 blocks · 33%",
     status: "No Oversell",
@@ -296,23 +297,23 @@ const NODE_PARTITION_SLICES = [
   },
   {
     id: "vds-pinned",
-    name: "VDS 1:1 Pinned",
+    name: "Dedicated VDS",
     range: [16, 27] as const,
     slotsLabel: "12 blocks · 25%",
-    status: "Dedicated",
+    status: "1:1 Dedicated",
     tone: "brightRose" as const,
   },
   {
     id: "game-nodes",
-    name: "Game Containers",
+    name: "App & Game Nodes",
     range: [28, 39] as const,
     slotsLabel: "12 blocks · 25%",
-    status: "Capped",
+    status: "Hard Capped",
     tone: "softRose" as const,
   },
   {
     id: "host-reserve",
-    name: "Host Headroom",
+    name: "System Reserve",
     range: [40, 47] as const,
     slotsLabel: "8 blocks · 17%",
     status: "Never Sold",
@@ -484,8 +485,8 @@ export function SparrowxMasterLanding({
     const ts = new Date().toTimeString().slice(0, 8);
     const eventByTab: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], string> = {
       paas: `[${ts}] Zero-downtime edge swap complete · 200 OK (5ms)`,
-      db: `[${ts}] Snapshot verified · pgvector index hit 99.8%`,
-      game: `[${ts}] Tick health 20.0 TPS · Mumbai (in-mum) relay clean`,
+      db: `[${ts}] Automated snapshot verified · 99.8% cache hit`,
+      game: `[${ts}] Node healthy (20.0 TPS) · SparrowX Filtration clean`,
     };
     setExtraWorkloadLog((prev) => ({ ...prev, [workloadId]: eventByTab[workloadId] }));
   };
@@ -1202,7 +1203,7 @@ export function SparrowxMasterLanding({
                 </span>
               ) : (
                 <span className="font-mono text-[11px] text-zinc-400">
-                  {connectingDb ? "Connecting PostgreSQL instance..." : "PostgreSQL Workspace Ready"}
+                  {connectingDb ? "Connecting Cloud DB instance..." : "SparrowX Cloud DB Ready"}
                 </span>
               )}
             </div>
@@ -1219,7 +1220,7 @@ export function SparrowxMasterLanding({
                   ) : (
                     <Copy className="size-3.5" aria-hidden="true" />
                   )}
-                  <span>{copiedUri ? "URI Copied" : "Copy Postgres URI"}</span>
+                  <span>{copiedUri ? "URI Copied" : "Copy DB URI"}</span>
                 </button>
               )}
               <a
@@ -1428,8 +1429,8 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Dedicated cores, hard RAM caps, and isolated NVMe I/O under cgroups v2."
-                      : "Dedicated cores, hard RAM caps, and isolated NVMe I/O under cgroups v2—for every cluster, VPS, and game node."}
+                      ? "Dedicated CPU, guaranteed RAM, and isolated NVMe storage powered by the SparrowX Isolation Engine."
+                      : "Dedicated CPU, guaranteed RAM, and isolated NVMe storage powered by the SparrowX Isolation Engine—so another user's spike never slows you down."}
                   </p>
                   <div className="pt-2">
                     <a
@@ -1471,9 +1472,9 @@ export function SparrowxMasterLanding({
                     <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">
-                          shield
+                          filtration
                         </span>
-                        <span className="text-zinc-200 truncate">POST /api/v1/deploy</span>
+                        <span className="text-zinc-200 truncate">SparrowX DDoS Check</span>
                       </div>
                       <button
                         type="button"
@@ -1485,7 +1486,7 @@ export function SparrowxMasterLanding({
                           className={`size-2.5 ${replayingTrace ? "animate-spin" : ""}`}
                           aria-hidden="true"
                         />
-                        <span>{replayingTrace ? "Tracing..." : "Replay Trace"}</span>
+                        <span>{replayingTrace ? "Checking..." : "Replay Check"}</span>
                       </button>
                     </div>
 
@@ -1557,18 +1558,18 @@ export function SparrowxMasterLanding({
                     {/* Signed Token Claim Footer */}
                     <div className="px-4 sm:px-5 py-3.5 border-t border-white/[0.08] bg-black text-[10px] text-zinc-400 space-y-1.5 sm:space-y-1 tabular-nums">
                       <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-0.5 sm:gap-2">
-                        <span className="text-zinc-500">tenant_id</span>
-                        <span className="text-zinc-300 break-all">&quot;TNT-BOM-4920&quot;</span>
+                        <span className="text-zinc-500">protection</span>
+                        <span className="text-zinc-300 break-all">SparrowX Filtration System (Always-On)</span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-0.5 sm:gap-2">
-                        <span className="text-zinc-500">scopes</span>
+                        <span className="text-zinc-500">origin_ip</span>
                         <span className="text-zinc-300 truncate">
-                          [&quot;db.query&quot;, &quot;deploy.push&quot;, &quot;shield.inspect&quot;]
+                          Hidden behind SparrowX Private Mesh
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-0.5 sm:gap-2">
-                        <span className="text-zinc-500">transport</span>
-                        <span className="text-emerald-300 break-words">Encrypted · Private routing</span>
+                        <span className="text-zinc-500">status</span>
+                        <span className="text-emerald-300 break-words">Clean traffic forwarded · Attacks dropped</span>
                       </div>
                     </div>
                   </div>
@@ -1576,11 +1577,11 @@ export function SparrowxMasterLanding({
 
                 <div className="spx-scroll-reveal order-1 xl:order-2 xl:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-5">
                   <h2 className="font-display text-3xl sm:text-[40px] font-bold tracking-[-0.03em] leading-[1.08]">
-                    <span className="block text-white">Locked down</span>
+                    <span className="block text-white">Protected</span>
                     <span className="block text-zinc-500">at every hop.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Single sign-on, private networking, and automatic DDoS protection built in.
+                    Always-on SparrowX Filtration System, hidden server IPs, and automatic DDoS protection built into every server.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -1607,11 +1608,11 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">without lock-in.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Push Next.js, Node, FastAPI, or Dockerfile repos to{" "}
+                    Push your Git repository to{" "}
                     <code className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-zinc-200 text-[12px] font-mono">
                       deploy.sparrowx.net
                     </code>{" "}
-                    with automatic SSL and Postgres binding.
+                    with SparrowX Auto-Builder, automatic SSL, and instant Cloud DB binding.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -1768,10 +1769,10 @@ export function SparrowxMasterLanding({
                             </span>
                           </div>
                           <div className="grid grid-cols-[1.2fr_1.5fr_0.7fr] gap-2 py-0.5 text-zinc-200">
-                            <span>pg16-in-mum</span>
+                            <span>db-in-mum</span>
                             <span className="text-zinc-400 truncate">db.sparrowx.net:5432</span>
                             <span className={`text-right ${deploySimStep >= 3 ? "text-emerald-400" : "text-sky-300"}`}>
-                              {deploySimStep >= 3 ? "pooled" : "binding"}
+                              {deploySimStep >= 3 ? "connected" : "binding"}
                             </span>
                           </div>
                         </div>
@@ -1904,8 +1905,8 @@ export function SparrowxMasterLanding({
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
                     {IAAS_ONLY_REVIEW_MODE
-                      ? "Web apps, pgvector databases, and edge security—one SSO and one wallet."
-                      : "Web apps, pgvector databases, game servers, and encrypted drops—one SSO and one wallet."}
+                      ? "Web apps, managed databases, and SparrowX DDoS Filtration—one login and one wallet."
+                      : "Web apps, managed databases, game servers, and encrypted drops—one login and one wallet."}
                   </p>
                   <div className="pt-2">
                     <a
@@ -1932,8 +1933,8 @@ export function SparrowxMasterLanding({
                     <span className="block text-zinc-500">priced honestly.</span>
                   </h2>
                   <p className="text-[13px] sm:text-sm text-zinc-400 leading-relaxed">
-                    Dedicated Mumbai, India hardware—strictly partitioned into isolated KVM, VDS,
-                    and game slices with zero overselling and flat INR &amp; USD pricing.
+                    Dedicated Mumbai, India hardware—strictly partitioned with guaranteed
+                    resources, zero overselling, and honest INR &amp; USD pricing.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2.5">
                     <a
@@ -2046,7 +2047,7 @@ export function SparrowxMasterLanding({
                           <ArrowUpRight className="size-3.5 text-zinc-400 group-hover:text-white transition-colors" aria-hidden="true" />
                         </div>
                         <p className="text-[11px] font-sans text-zinc-400 leading-relaxed">
-                          Dedicated KVM VPS &amp; 1:1 pinned VDS in Mumbai.
+                          Dedicated Cloud VPS &amp; 1:1 pinned VDS in Mumbai with zero overselling.
                         </p>
                       </a>
                     </div>
@@ -2061,21 +2062,21 @@ export function SparrowxMasterLanding({
             5. JUMBO DOT-MATRIX LED SCALE TELEMETRY BAND
            =================================================================== */}
         <section
-          aria-label="Platform Scale Telemetry"
+          aria-label="SparrowX Filtration Telemetry"
           className="spx-master-defer border-b border-white/[0.08] bg-black"
         >
           <div className="spx-scroll-reveal-visual max-w-[1280px] mx-auto border-x border-white/[0.08] px-5 sm:px-10 py-16 sm:py-24 space-y-6">
             <div>
               <span className="text-xs font-mono text-zinc-400">
-                Platform Traffic &amp; Mitigations
+                SparrowX Filtration System &amp; Platform Traffic
               </span>
             </div>
 
             <DotMatrixTelemetryBoard
               value="14,820,490"
-              primaryLabel="Edge & DB Requests"
+              primaryLabel="Clean Traffic Routed"
               primaryCount="9,412,840"
-              secondaryLabel="Threats Scrubbed"
+              secondaryLabel="Attacks Filtered"
               secondaryCount="5,407,650"
             />
           </div>
@@ -2161,8 +2162,8 @@ export function SparrowxMasterLanding({
                     aria-label={`Search ${visiblePlatforms.length} SparrowX platforms`}
                     placeholder={
                       IAAS_ONLY_REVIEW_MODE
-                        ? "Search platforms — postgres, waf, deploy, api..."
-                        : "Search platforms — postgres, waf, deploy, game..."
+                        ? "Search platforms — database, filtration, deploy, api..."
+                        : "Search platforms — database, ddos, deploy, vps, game..."
                     }
                     className="w-full rounded-lg border border-white/[0.12] bg-[#050505] pl-10 pr-9 py-2.5 text-xs sm:text-[13px] text-white placeholder:text-zinc-500 focus:outline-none focus-visible:border-emerald-400/60 focus-visible:ring-2 focus-visible:ring-emerald-400/20 transition-colors"
                   />
