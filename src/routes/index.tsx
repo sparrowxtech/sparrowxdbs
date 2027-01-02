@@ -98,6 +98,9 @@ const SparrowxInfraEngine = lazy(() =>
 const SparrowxDeployDashboard = lazy(() =>
   import("@/services/deploy/components/SparrowxDeployDashboard").then((m) => ({ default: m.SparrowxDeployDashboard })),
 );
+const SparrowxVanguardLanding = lazy(() =>
+  import("@/services/platform/components/SparrowxVanguardLanding").then((m) => ({ default: m.SparrowxVanguardLanding })),
+);
 
 import { DashboardShellSkeleton } from "@/components/ui/skeleton";
 
@@ -322,6 +325,44 @@ function Dashboard() {
   >({ role: "unauthenticated" });
 
   const [showAuthLogin, setShowAuthLogin] = useState<boolean>(false);
+  const [landingDesign, setLandingDesign] = useState<"vanguard" | "classic">("vanguard");
+  const [designSwitcherDismissed, setDesignSwitcherDismissed] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const STORAGE_KEY = "sparrowx_landing_design_v1";
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const q = (params.get("design") || "").trim().toLowerCase();
+      if (q === "classic") {
+        setLandingDesign("classic");
+        window.localStorage.setItem(STORAGE_KEY, "classic");
+        return;
+      }
+      if (q === "new" || q === "vanguard") {
+        setLandingDesign("vanguard");
+        window.localStorage.setItem(STORAGE_KEY, "vanguard");
+        return;
+      }
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved === "classic" || saved === "vanguard") {
+        setLandingDesign(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleLandingDesign = (next: "vanguard" | "classic") => {
+    setLandingDesign(next);
+    try {
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("sparrowx_landing_design_v1", next);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   // Internal SparrowX Access Control policies
   const [staffMfaEnforced, setStaffMfaEnforced] = useState(true);
@@ -2265,38 +2306,97 @@ function Dashboard() {
   if (authSession.role === "unauthenticated") {
     // 6. Root domain (sparrowx.net / www.sparrowx.net) -> Central Master Landing Page of SparrowX Technologies
     if (!showAuthLogin) {
+      const handleMasterDirectNav = (target: string) => {
+        if (typeof window === "undefined") return;
+        const isProd = window.location.hostname.toLowerCase().includes("sparrowx.net");
+        const directRoutes: Record<string, string> = isProd
+          ? {
+              db: "https://db.sparrowx.net",
+              file: "https://file.sparrowx.net",
+              drop: "https://file.sparrowx.net",
+              infra: "https://infra.sparrowx.net",
+              deploy: "https://deploy.sparrowx.net",
+              netsec: "https://netsec.sparrowx.net",
+              game: "https://game.sparrowx.net",
+              free: "https://free.sparrowx.net",
+              pro: "https://pro.sparrowx.net",
+              api: "https://api.sparrowx.net",
+            }
+          : {
+              db: "/db",
+              file: "/drop",
+              drop: "/drop",
+              infra: "/infra",
+              deploy: "/deploy",
+              game: "/game",
+              free: "/free-hosting",
+              api: "/gateway",
+            };
+        const dest = directRoutes[target] || "/";
+        window.location.href = dest;
+      };
+
+      const classicFallback = (
+        <SparrowxMasterLanding
+          onOpenLogin={() => setShowAuthLogin(true)}
+          onUserAuthenticated={handleUserAuthenticated}
+          onDirectNav={handleMasterDirectNav}
+        />
+      );
+
       return (
         <>
-          <SparrowxMasterLanding
-            onOpenLogin={() => setShowAuthLogin(true)}
-            onUserAuthenticated={handleUserAuthenticated}
-            onDirectNav={(target) => {
-              if (typeof window === "undefined") return;
-              const isProd = window.location.hostname.toLowerCase().includes("sparrowx.net");
-              const directRoutes: Record<string, string> = isProd
-                ? {
-                    db: "https://db.sparrowx.net",
-                    file: "https://file.sparrowx.net",
-                    drop: "https://file.sparrowx.net",
-                    infra: "https://infra.sparrowx.net",
-                    deploy: "https://deploy.sparrowx.net",
-                    netsec: "https://netsec.sparrowx.net",
-                    game: "https://game.sparrowx.net",
-                    api: "https://api.sparrowx.net",
-                  }
-                : {
-                    db: "/db",
-                    file: "/drop",
-                    drop: "/drop",
-                    infra: "/infra",
-                    deploy: "/deploy",
-                    game: "/game",
-                    api: "/gateway",
-                  };
-              const dest = directRoutes[target] || "/";
-              window.location.href = dest;
-            }}
-          />
+          {landingDesign === "vanguard" ? (
+            <Suspense fallback={classicFallback}>
+              <SparrowxVanguardLanding
+                onOpenLogin={() => setShowAuthLogin(true)}
+                onUserAuthenticated={handleUserAuthenticated}
+                onDirectNav={handleMasterDirectNav}
+              />
+            </Suspense>
+          ) : (
+            classicFallback
+          )}
+
+          {!designSwitcherDismissed && (
+            <div
+              role="region"
+              aria-label="Landing page design switcher"
+              className="fixed bottom-4 left-4 z-40 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0B0B0E]/92 px-3 py-1.5 text-xs text-zinc-200 shadow-2xl backdrop-blur-xl"
+            >
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-300 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className={`size-2 rounded-full ${
+                    landingDesign === "vanguard" ? "bg-[#FF6A00]" : "bg-sky-400"
+                  }`}
+                />
+                {landingDesign === "vanguard" ? "New Design" : "Classic Design"}
+              </span>
+              <span className="h-3.5 w-px bg-white/15" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() =>
+                  toggleLandingDesign(landingDesign === "vanguard" ? "classic" : "vanguard")
+                }
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className="size-3" aria-hidden="true" />
+                <span>
+                  {landingDesign === "vanguard" ? "Revert to Classic" : "Switch to New"}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Hide design switcher for this session"
+                onClick={() => setDesignSwitcherDismissed(true)}
+                className="grid size-6 place-items-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
           <BackgroundEngineToaster />
         </>
       );
