@@ -1628,6 +1628,7 @@ ensure_game_letsencrypt_ssl() {
   local game_panel_domain="${DOMAIN_GAME:-game.panel.${SPARROWX_DOMAIN}}"
   local game_web_domain="${DOMAIN_GAME_WEB:-game.${SPARROWX_DOMAIN}}"
   local game_dash_domain="${DOMAIN_GAME_DASH:-game.dash.${SPARROWX_DOMAIN}}"
+  local game_free_domain="${DOMAIN_GAME_FREE:-free.${SPARROWX_DOMAIN}}"
   local gamesec_domain="${DOMAIN_GAMESEC:-gamesec.${SPARROWX_DOMAIN}}"
   local netsec_domain="${DOMAIN_NETSEC:-netsec.${SPARROWX_DOMAIN}}"
   local infra_domain="${DOMAIN_INFRA:-infra.${SPARROWX_DOMAIN}}"
@@ -1657,6 +1658,7 @@ ensure_game_letsencrypt_ssl() {
   fi
   issue_le_cert_to_ovh_ssl "${game_web_domain}" "game-web"
   issue_le_cert_to_ovh_ssl "${game_dash_domain}" "game-dash"
+  issue_le_cert_to_ovh_ssl "${game_free_domain}" "game-free"
   issue_le_cert_to_ovh_ssl "${netsec_domain}" "netsec"
   issue_le_cert_to_ovh_ssl "${infra_domain}" "infra"
   issue_le_cert_to_ovh_ssl "${php_domain}" "php"
@@ -1712,6 +1714,7 @@ ensure_core_letsencrypt_ssl() {
     "php.${root_domain}"
     "game.${root_domain}"
     "game.dash.${root_domain}"
+    "free.${root_domain}"
     "game.panel.${root_domain}"
     "panel.${root_domain}"
     "netsec.${root_domain}"
@@ -3474,6 +3477,12 @@ render_sparrowx_nginx_conf() {
     game_dash_ssl_cert="/etc/nginx/ssl/game-dash-fullchain.pem"
     game_dash_ssl_key="/etc/nginx/ssl/game-dash-privkey.pem"
   fi
+  local game_free_ssl_cert="/etc/nginx/ssl/fullchain.pem"
+  local game_free_ssl_key="/etc/nginx/ssl/privkey.pem"
+  if [ -s "${INSTALL_DIR}/ovh/ssl/game-free-fullchain.pem" ] && [ -s "${INSTALL_DIR}/ovh/ssl/game-free-privkey.pem" ]; then
+    game_free_ssl_cert="/etc/nginx/ssl/game-free-fullchain.pem"
+    game_free_ssl_key="/etc/nginx/ssl/game-free-privkey.pem"
+  fi
   local gamesec_domain="${DOMAIN_GAMESEC:-gamesec.${SPARROWX_DOMAIN:-sparrowx.local}}"
   local gamesec_ssl_cert="/etc/nginx/ssl/fullchain.pem"
   local gamesec_ssl_key="/etc/nginx/ssl/privkey.pem"
@@ -4158,8 +4167,8 @@ server {
     listen 80;
     listen 443 ssl;
     server_name ${DOMAIN_GAME_FREE};
-    ssl_certificate ${game_dash_ssl_cert};
-    ssl_certificate_key ${game_dash_ssl_key};
+    ssl_certificate ${game_free_ssl_cert};
+    ssl_certificate_key ${game_free_ssl_key};
     ssl_protocols TLSv1.2 TLSv1.3;
     client_max_body_size 150M;
     server_tokens off;
