@@ -297,10 +297,10 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
     canonicalUrl: "https://sparrowx.net/game",
     title: "SparrowX Game Hosting — FiveM, Minecraft & Bot Servers India (₹49/mo)",
     description:
-      "Host low-ping FiveM, Minecraft, SA-MP & 24/7 Discord bots in India from ₹49/mo with NVMe Gen4, DDoS defense, 1-click Game Panel SSO & free Batch #1 slots.",
+      "Host FiveM, Minecraft, SA-MP & 24/7 Discord bots in India from ₹49/mo with NVMe Gen4, DDoS defense, 1-click Game Panel SSO & free Batch #1 slots.",
     keywords:
       "game hosting, server hosting, hosting india, fivem server hosting, fivem hosting india, minecraft server hosting india, samp server hosting, discord bot hosting 24/7, low ping game hosting, game panel hosting, free game server india, nvme game server hosting, ddos protected game hosting, sparrowx game hosting",
-    ogTitle: "SparrowX Game Hosting — Low-Ping FiveM, Minecraft, SA-MP & Bot Servers (₹49/mo)",
+    ogTitle: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Bot Servers (₹49/mo)",
     ogDescription:
       "NVMe Gen4 game server hosting in India & Asia with 40–70ms ping, DDoS protection, 1-click Game Panel SSO, unified billing & tickets, and free Batch #1 slots.",
     ogImage: "https://sparrowx.net/sparrowx-logo.png",
@@ -322,7 +322,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
           url: "https://sparrowx.net/game",
           image: "https://sparrowx.net/sparrowx-logo.png",
           description:
-            "Low-ping NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with 1-click Game Panel SSO, unified billing & support tickets, L4/L7 DDoS protection, and free Batch #1 server slots.",
+            "NVMe Gen4 game server hosting for FiveM (GTA V RP), Minecraft, SA-MP, and 24/7 Discord bots with 1-click Game Panel SSO, unified billing & support tickets, L4/L7 DDoS protection, and free Batch #1 server slots.",
           provider: {
             "@type": "Organization",
             name: "SparrowX Technologies",
@@ -360,7 +360,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
               name: "Does every game server include Game Panel access and billing management?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Yes. Every server is automatically provisioned on our SparrowX Game Panel at game.panel.sparrowx.net with 1-click SSO login, live console, SFTP/file manager, backups, and MySQL allocations — paired with unified invoices, renewals, and support tickets inside the Game Client Area.",
+                text: "Yes. Every server is automatically provisioned on our SparrowX Game Panel at pro.sparrowx.net with 1-click SSO login, live console, SFTP/file manager, backups, and MySQL allocations — paired with unified invoices, renewals, and support tickets inside the Game Client Area.",
               },
             },
           ],

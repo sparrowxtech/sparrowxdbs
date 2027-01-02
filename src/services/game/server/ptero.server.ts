@@ -108,7 +108,7 @@ async function fetchPteroEndpoint(
     try {
       return new URL(publicBase).host;
     } catch {
-      return "game.panel.sparrowx.net";
+      return "pro.sparrowx.net";
     }
   })();
 
@@ -1252,7 +1252,7 @@ export async function writeServerFile(
     try {
       return new URL(publicBase).host;
     } catch {
-      return "game.panel.sparrowx.net";
+      return "pro.sparrowx.net";
     }
   })();
 

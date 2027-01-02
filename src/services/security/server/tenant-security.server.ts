@@ -276,6 +276,7 @@ export function assertSafeServerFilename(raw: unknown, label = "filename"): stri
 }
 
 const ALLOWED_PANEL_HOSTS = new Set<string>([
+  "pro.sparrowx.net",
   "game.panel.sparrowx.net",
   "panel.sparrowx.net",
   "free.game.sparrowx.net",

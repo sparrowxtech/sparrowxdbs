@@ -83,7 +83,11 @@ const FIRST_PARTY_CORS_HOSTS = new Set([
   "agents.sparrowx.net",
   "netsec.sparrowx.net",
   "game.sparrowx.net",
+  "game.dash.sparrowx.net",
   "game.panel.sparrowx.net",
+  "pro.sparrowx.net",
+  "free.sparrowx.net",
+  "free.game.sparrowx.net",
 ]);
 
 function buildCorsHeaders(request: Request): Record<string, string> {

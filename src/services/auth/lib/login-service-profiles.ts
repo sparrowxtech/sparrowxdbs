@@ -48,7 +48,7 @@ export const LOGIN_SERVICE_PROFILES: Record<LoginServiceProfile["id"], LoginServ
       },
       {
         title: "Instant Panel SSO & SparrowCoins",
-        detail: "Seamless login into game.panel.sparrowx.net with unified INR and Coins billing.",
+        detail: "Seamless login into pro.sparrowx.net with unified INR and Coins billing.",
       },
     ],
   },

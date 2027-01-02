@@ -29,7 +29,7 @@ const searchSchema = z.object({
   auth_error: z.string().optional(),
 });
 
-const DEFAULT_PANEL_URL = "https://game.panel.sparrowx.net";
+const DEFAULT_PANEL_URL = "https://pro.sparrowx.net";
 
 function sanitizeNext(raw?: string): string {
   if (!raw) return "/";

@@ -286,7 +286,7 @@ export function PlatformFeatures() {
             <div className="space-y-5">
               <div>
                 <h3 className="font-display text-lg font-semibold text-white">
-                  High-Clock Silicon Built for Low Ping
+                  High-Clock Silicon Built for Steady TPS
                 </h3>
                 <p className="mt-1 text-sm text-slate-400">
                   Engineered for consistent tick rates under peak player counts and automated DDoS bursts.

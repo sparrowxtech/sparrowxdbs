@@ -651,7 +651,7 @@ export function SparrowxStoryPage() {
 
                   <p className="text-base leading-[1.75] text-zinc-300 text-pretty break-words">
                     Every failure forced us to become sharper. When a setup broke, we didn&apos;t patch over it—we stayed up until we understood{" "}
-                    <em className="text-zinc-100">why</em> it broke and engineered it so it wouldn&apos;t happen again. Slowly, the late-night crashes turned into rock-solid uptime. High latency turned into clean, low-ping paths anchored in{" "}
+                    <em className="text-zinc-100">why</em> it broke and engineered it so it wouldn&apos;t happen again. Slowly, the late-night crashes turned into rock-solid uptime. Packet loss turned into clean, steady routes anchored in{" "}
                     <strong className="text-white font-semibold">Mumbai, India</strong>. Fragile setups turned into hardened, battle-tested infrastructure.
                   </p>
                 </div>

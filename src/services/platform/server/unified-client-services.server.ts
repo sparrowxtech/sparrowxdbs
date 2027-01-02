@@ -346,7 +346,7 @@ export async function getUnifiedClientOverview(
           ? `${matchedSub.planName} · ${matchedSub.serviceType.toUpperCase()}`
           : srv.eggName || "Game Server",
         status: statusLabel,
-        endpoint: srv.address || `game.panel.sparrowx.net/server/${srv.identifier}`,
+        endpoint: srv.address || `${panelUrl().replace(/^https?:\/\//i, "")}/server/${srv.identifier}`,
         specs,
         priceCoins: matchedSub?.priceCoins ?? null,
         expiresAt: matchedSub?.expiresAt ?? null,
@@ -369,7 +369,7 @@ export async function getUnifiedClientOverview(
         name: `${s.planName} (${s.serviceType.toUpperCase()})`,
         planName: s.planName,
         status: "Active",
-        endpoint: "game.panel.sparrowx.net",
+        endpoint: panelUrl().replace(/^https?:\/\//i, ""),
         specs: [`${s.priceCoins} Coins / 30d`],
         priceCoins: s.priceCoins,
         expiresAt: s.expiresAt,

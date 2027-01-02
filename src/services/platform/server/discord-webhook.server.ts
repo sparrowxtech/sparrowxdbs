@@ -311,7 +311,7 @@ export function explainDiscordTelemetryEvent(
     }
   } else if (/pterodactyl|ptero|wings|egg|game deploy failed/i.test(combined)) {
     inferredLocation =
-      payload.location || "src/services/game/server/ptero.server.ts · Game Panel (`game.panel.sparrowx.net`)";
+      payload.location || "src/services/game/server/ptero.server.ts · Pro Game Panel (`pro.sparrowx.net`)";
     errorCode = errorCode || "SPX_PTERO_DEPLOY";
     whyShown =
       payload.whyShown ||
@@ -321,7 +321,7 @@ export function explainDiscordTelemetryEvent(
       "Game server deployment could not finish; any debited SparrowCoins were automatically refunded to the customer's wallet.";
     howToFix =
       payload.howToFix ||
-      "1. Check Wings node heartbeat & free port allocations in `https://game.panel.sparrowx.net/admin/nodes`.\n2. Run `sudo sparrowx-eggs sync` on the host to ensure all 321 eggs & nests are synced.\n3. Verify `PTERO_APPLICATION_API_KEY` (`ptla_...`) has read/write permissions on Users, Nests, Eggs, Locations & Servers.";
+      "1. Check Wings node heartbeat & free port allocations in `https://pro.sparrowx.net/admin/nodes`.\n2. Run `sudo sparrowx-eggs sync` on the host to ensure all 321 eggs & nests are synced.\n3. Verify `PTERO_APPLICATION_API_KEY` (`ptla_...`) has read/write permissions on Users, Nests, Eggs, Locations & Servers.";
   } else if (/postgresql|database cluster|postgrest|pgrst|pg_isready|sql query/i.test(combined)) {
     inferredLocation =
       payload.location ||

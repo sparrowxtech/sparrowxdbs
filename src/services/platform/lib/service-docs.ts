@@ -187,7 +187,7 @@ cat ~/.ssh/id_ed25519.pub   # Paste into Cloud Panel -> SSH & Web Terminal`,
   game: {
     id: "game",
     name: "SparrowX Game Hosting",
-    tagline: "Dedicated Low-Ping India Game Hosting on https://game.sparrowx.net",
+    tagline: "Dedicated India & APAC Game Hosting on https://game.sparrowx.net",
     domain: "game.sparrowx.net",
     launchPath: "https://game.sparrowx.net",
     logo: "/logos/sparrowx-main.png",

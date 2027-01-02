@@ -33,7 +33,7 @@ const SUBDOMAIN_RULES: ReadonlyArray<{
   product: SubdomainProduct;
   route: RootRedirectTarget["to"] | null;
 }> = [
-  { prefixes: ["game.panel.", "panel."], product: "game-panel", route: null },
+  { prefixes: ["pro.", "game.panel.", "panel."], product: "game-panel", route: null },
   { prefixes: ["game.dash.", "game-dash."], product: "game-dash", route: "/game/dashboard" },
   { prefixes: ["free."], product: "free", route: "/free-hosting" },
   { prefixes: ["game.", "game-"], product: "game", route: "/game" },

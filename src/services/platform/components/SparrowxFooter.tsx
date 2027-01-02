@@ -137,7 +137,7 @@ const SERVICE_FOOTER_PROFILES: Record<SparrowxServiceKey, ServiceFooterProfile> 
     logoSrc: "/logos/sparrowx-main.png",
     logoAlt: "SparrowX Game Hosting — Low-Latency India Game Servers",
     description:
-      "Dedicated low-ping game server hosting on NVMe storage protected by the always-on SparrowX Filtration System.",
+      "Dedicated India & APAC game server hosting on NVMe storage protected by the always-on SparrowX Filtration System.",
     sectionTitle: "Game Hosting",
     docsPath: "/docs",
     links: [

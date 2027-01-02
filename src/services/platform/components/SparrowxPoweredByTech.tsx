@@ -102,7 +102,7 @@ export const POWERING_TECHNOLOGIES: TechLogoItem[] = [
     id: "sparrowx-game-panel",
     name: "SparrowX Game Platform",
     category: "Game Engine",
-    role: "Dedicated Low-Ping Game Nodes with Built-in DDoS Filtration",
+    role: "Dedicated India & APAC Game Nodes with Built-in DDoS Filtration",
     badge: "Game Hosting",
     color: "#0C7FD9",
     accentBg: "rgba(12, 127, 217, 0.12)",
