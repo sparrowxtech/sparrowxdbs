@@ -193,9 +193,9 @@ export function ClientIntegrationModal({
           status: "BLOCKED",
           reason: "Adversarial System Jailbreak Detected",
           sanitizedText: "[DROPPED BY SPARROWX AI SHIELD: Prompt injection violation]",
-          latencyMs: 1.4,
+          latencyMs: 42,
         });
-        showToast("Prompt injection intercepted and blocked in 1.4ms!");
+        showToast("Prompt injection intercepted and blocked (42ms)!");
         return;
       }
 
@@ -210,7 +210,7 @@ export function ClientIntegrationModal({
           status: "INTERCEPTED",
           reason: "Sensitive PII Filtered & Masked in Flight",
           sanitizedText: sanitized,
-          latencyMs: 1.8,
+          latencyMs: 48,
         });
         showToast("PII successfully masked before model forwarding!");
         return;
@@ -220,7 +220,7 @@ export function ClientIntegrationModal({
         status: "ALLOWED",
         reason: "Prompt Clean · Guardrail Passed",
         sanitizedText: testPrompt,
-        latencyMs: 0.9,
+        latencyMs: 38,
       });
       showToast("Prompt verified clean · passed to model.");
     }, 400);
@@ -408,7 +408,7 @@ export function ClientIntegrationModal({
       title: "Voice & Multimodal Stream",
       description: "Real-time WebRTC & WebSocket bidirectional speech AI streams",
       icon: Radio,
-      badge: "< 3ms Latency",
+      badge: "40–70ms Latency",
     },
     {
       id: "api_backend",
@@ -984,7 +984,7 @@ export function ClientIntegrationModal({
                   </div>
                   <p className="text-xs text-zinc-300">
                     {diagnosticResult.handshakeVerified
-                      ? "Live telemetry is transmitting to your edge ledger with under 2ms latency SLA."
+                      ? "Live telemetry is transmitting to your edge ledger (typical 40–70ms latency)."
                       : "No live telemetry or DNS TXT ownership record has been detected from your target domain yet."}
                   </p>
                 </div>

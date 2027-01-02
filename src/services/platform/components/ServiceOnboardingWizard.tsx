@@ -177,7 +177,7 @@ export function ServiceOnboardingWizard({
           status: "BLOCKED",
           reason: "Adversarial System Jailbreak Attempt Detected",
           sanitizedText: "[DROPPED BY SPARROWX AI SHIELD: Prompt injection violation]",
-          latencyMs: 1.4,
+          latencyMs: 44,
         });
         showToast("Prompt Injection successfully intercepted and blocked!");
         return;
@@ -195,7 +195,7 @@ export function ServiceOnboardingWizard({
           status: "INTERCEPTED",
           reason: "Sensitive PII Filtered & Masked in Flight",
           sanitizedText: sanitized,
-          latencyMs: 1.8,
+          latencyMs: 48,
         });
         showToast("PII successfully masked before model forwarding!");
         return;
@@ -205,7 +205,7 @@ export function ServiceOnboardingWizard({
         status: "ALLOWED",
         reason: "Prompt Clean · Guardrail Passed",
         sanitizedText: testPrompt,
-        latencyMs: 0.9,
+        latencyMs: 38,
       });
       showToast("Prompt verified clean · ready for model inference.");
     }, 450);
@@ -273,7 +273,7 @@ export function ServiceOnboardingWizard({
 
         {/* Step Indicator Breadcrumb */}
         {!existingTenant && (
-          <div className="grid grid-cols-4 gap-2 text-xs font-mono">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
             {[
               { num: 1, label: "Asset Type" },
               { num: 2, label: "Identity" },
@@ -585,7 +585,7 @@ export function ServiceOnboardingWizard({
                     <div>
                       <div className="text-sm font-semibold text-foreground">OWASP Top 10 WAF Inspection</div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Drops SQL Injections, Cross-Site Scripting (XSS), Remote Code Execution, and path traversals in &lt;2ms.
+                        Drops SQL Injections, Cross-Site Scripting (XSS), Remote Code Execution, and path traversals at the edge.
                       </p>
                     </div>
                   </div>

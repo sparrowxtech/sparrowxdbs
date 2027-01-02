@@ -302,12 +302,12 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
       "game hosting, server hosting, hosting india, fivem server hosting, fivem hosting india, minecraft server hosting india, samp server hosting, discord bot hosting 24/7, low ping game hosting, game panel hosting, free game server india, nvme game server hosting, ddos protected game hosting, sparrowx game hosting",
     ogTitle: "SparrowX Game Hosting — Low-Ping FiveM, Minecraft, SA-MP & Bot Servers (₹49/mo)",
     ogDescription:
-      "NVMe Gen4 game server hosting in India & Asia with 12–15ms ping, DDoS protection, 1-click Game Panel SSO, unified billing & tickets, and free Batch #1 slots.",
+      "NVMe Gen4 game server hosting in India & Asia with 40–70ms ping, DDoS protection, 1-click Game Panel SSO, unified billing & tickets, and free Batch #1 slots.",
     ogImage: "https://sparrowx.net/sparrowx-logo.png",
     ogImageAlt: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Discord Bot Servers",
     twitterTitle: "SparrowX Game Hosting — FiveM, Minecraft, SA-MP & Bot Hosting (₹49/mo)",
     twitterDescription:
-      "12ms India & Asia NVMe Gen4 game servers with DDoS protection, 1-click Game Panel SSO, unified billing, and free Batch #1 slots.",
+      "40–70ms India & Asia NVMe Gen4 game servers with DDoS protection, 1-click Game Panel SSO, unified billing, and free Batch #1 slots.",
     iconHref: "/sparrowx-logo.png",
     themeColor: "#FF6B00",
     robots: "index, follow, max-image-preview:large, max-snippet:-1",
@@ -352,7 +352,7 @@ export const SEO_PROFILES: Record<SeoProfileKey, SeoProfile> = {
               name: "What ping and hardware do SparrowX Game Hosting nodes deliver?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "All game nodes run on high-clock enterprise SparrowX Compute processors with NVMe Gen4 SSDs in India data centers, delivering 12–15ms latency across India and sub-second DDoS mitigation.",
+                text: "All game nodes run on high-clock enterprise SparrowX Compute processors with NVMe Gen4 SSDs in India data centers, delivering 40–70ms latency across India and sub-second DDoS mitigation.",
               },
             },
             {

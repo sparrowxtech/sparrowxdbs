@@ -26,7 +26,7 @@ import { SparrowxCoinIcon } from "@/services/billing/components/SparrowxCoinVisu
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardShellSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { getSessionSummary, logout, redeemPromo } from "@/services/game/lib/portal.functions";
 import { clearSessionToken, issueSignedSessionToken } from "@/services/platform/lib/advanced-features";
@@ -136,9 +136,11 @@ export const Route = createFileRoute("/game/dashboard")({
     ],
   }),
   pendingComponent: () => (
-    <div className="theme-dashboard grid min-h-screen place-items-center bg-black">
-      <Loader2 className="size-6 animate-spin text-zinc-400" />
-    </div>
+    <DashboardShellSkeleton
+      kpiCount={3}
+      label="Loading game dashboard…"
+      className="theme-dashboard"
+    />
   ),
   component: GameDashboard,
 });

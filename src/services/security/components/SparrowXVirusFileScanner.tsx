@@ -333,7 +333,7 @@ export function SparrowXVirusFileScanner({
     setScanProgress(76);
 
     // 4. Stage 4: SparrowX Shield Sandbox Behavioral Emulation (75% - 90%)
-    setCurrentStage("Stage 4/5: Running in SparrowX Shield Sub-Millisecond Sandbox...");
+    setCurrentStage("Stage 4/5: Running in SparrowX Shield Isolated Sandbox...");
     await new Promise((r) => setTimeout(r, 500));
     setScanProgress(92);
 

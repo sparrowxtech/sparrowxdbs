@@ -47,7 +47,7 @@ export const SERVICES: Record<ServiceId, Service> = {
     sub: "High-clock enterprise cores, NVMe Gen4 streaming and txAdmin pre-installed — your MLOs, vehicles and EUP load like they were meant to.",
     badge: "txAdmin Ready • OneSync Infinity",
     image: resolveAssetUrl(fivemImg),
-    telemetry: { tick: 99.4, tickLabel: "Tick Stability", latencyMs: 12, uptime: 99.99 },
+    telemetry: { tick: 99.4, tickLabel: "Tick Stability", latencyMs: 46, uptime: 99.99 },
     plans: [
       { id: "fivem-vinewood", name: "Vinewood Dev", ramMb: 4096, vcpu: 1.5, diskGb: 35, slots: 32, priceInr: 399 },
       { id: "fivem-midnight", name: "Midnight RP", ramMb: 8192, vcpu: 2.5, diskGb: 70, slots: 64, priceInr: 749, popular: true },
@@ -62,7 +62,7 @@ export const SERVICES: Record<ServiceId, Service> = {
     sub: "Classic San Andreas multiplayer on modern silicon. Run 0.3.7 or open.mp with plugins, MySQL and instant restarts.",
     badge: "open.mp & 0.3.7",
     image: resolveAssetUrl(sampImg),
-    telemetry: { tick: 98.8, tickLabel: "Tick Stability", latencyMs: 13, uptime: 99.98 },
+    telemetry: { tick: 98.8, tickLabel: "Tick Stability", latencyMs: 48, uptime: 99.98 },
     plans: [
       { id: "samp-street", name: "Street Starter", ramMb: 1024, vcpu: 0.5, diskGb: 10, slots: 50, priceInr: 79 },
       { id: "samp-grove", name: "Grove Gang", ramMb: 2048, vcpu: 1.0, diskGb: 20, slots: 150, priceInr: 149, popular: true },
@@ -77,7 +77,7 @@ export const SERVICES: Record<ServiceId, Service> = {
     sub: "High-clock cores and NVMe Gen4 chunk I/O keep SMPs, networks and heavy modpacks at a flat 20 TPS.",
     badge: "PaperMC • Purpur • Fabric",
     image: resolveAssetUrl(minecraftImg),
-    telemetry: { tick: 100, tickLabel: "TPS Lock (20.0)", latencyMs: 14, uptime: 99.99 },
+    telemetry: { tick: 100, tickLabel: "TPS Lock (20.0)", latencyMs: 52, uptime: 99.99 },
     plans: [
       { id: "mc-coal", name: "Coal SMP", ramMb: 2048, vcpu: 1.0, diskGb: 15, priceInr: 179 },
       { id: "mc-diamond", name: "Diamond Network", ramMb: 4096, vcpu: 2.0, diskGb: 30, priceInr: 349, popular: true },
@@ -88,11 +88,11 @@ export const SERVICES: Record<ServiceId, Service> = {
     id: "discord",
     name: "Discord Bots",
     short: "Bots",
-    headline: "Always-Online Bot Nodes With Sub-10ms Gateway Ping.",
+    headline: "Always-Online Bot Nodes With 40–70ms Gateway Ping.",
     sub: "Host discord.js, discord.py and Lavalink music nodes 24/7 with auto-restart, Git deploys and zero sleep.",
     badge: "Node.js • Python • Lavalink",
     image: resolveAssetUrl(discordImg),
-    telemetry: { tick: 99.9, tickLabel: "Process Uptime", latencyMs: 8, uptime: 99.99 },
+    telemetry: { tick: 99.9, tickLabel: "Process Uptime", latencyMs: 44, uptime: 99.99 },
     plans: [
       { id: "bot-spark", name: "Spark Bot", ramMb: 512, vcpu: 0.25, diskGb: 5, priceInr: 49 },
       { id: "bot-guild", name: "Guild Manager", ramMb: 1024, vcpu: 0.5, diskGb: 10, priceInr: 99, popular: true },

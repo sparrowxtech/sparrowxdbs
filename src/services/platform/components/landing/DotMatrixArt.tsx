@@ -461,7 +461,7 @@ export function IsolationSchematicArt() {
       // Percentage of the track width (where ceilingPct = 74% is 100% quota)
       barPct: isOversoldBurst ? 19 : 18,
       quotaLabel: isOversoldBurst ? "24% load · delayed" : "24% of limit",
-      p99: isOversoldBurst ? "142ms" : "1.8ms",
+      p99: isOversoldBurst ? "185ms" : "44ms",
       iops: isOversoldBurst ? "6.2k" : "18.4k",
       steal: isOversoldBurst ? "34.2%" : "0.0%",
       barColor: isOversoldBurst ? "bg-rose-500/80" : "bg-sky-400/90",
@@ -496,7 +496,7 @@ export function IsolationSchematicArt() {
         : isSparrowX
           ? "100% of limit (capped)"
           : "153% · hogging host",
-      p99: !isBurst ? "2.4ms" : isSparrowX ? "11.4ms" : "48.6ms",
+      p99: !isBurst ? "48ms" : isSparrowX ? "64ms" : "168ms",
       iops: !isBurst ? "22.1k" : isSparrowX ? "64.0k cap" : "118.4k",
       steal: "0.0%",
       barColor: !isBurst
@@ -540,7 +540,7 @@ export function IsolationSchematicArt() {
       tone: isOversoldBurst ? "amber" : "emerald",
       barPct: isOversoldBurst ? 14 : 13,
       quotaLabel: isOversoldBurst ? "18% load · stalled" : "18% of limit",
-      p99: isOversoldBurst ? "198ms" : "4.1ms",
+      p99: isOversoldBurst ? "214ms" : "46ms",
       iops: isOversoldBurst ? "3.9k" : "11.2k",
       steal: isOversoldBurst ? "29.8%" : "0.0%",
       barColor: isOversoldBurst ? "bg-amber-500/80" : "bg-sky-400/90",

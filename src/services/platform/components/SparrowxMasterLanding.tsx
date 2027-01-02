@@ -221,7 +221,7 @@ const WORKLOAD_CONSOLES = [
       "[09:42:01] Cloning github.com/acme-in/storefront@4f8a21c",
       "[09:42:04] SparrowX Auto-Builder detected web app runtime",
       "[09:42:14] Built isolated app bundle in 9.8s (cache hit)",
-      "[09:42:16] Healthcheck /api/health -> 200 OK (6ms)",
+      "[09:42:16] Healthcheck /api/health -> 200 OK (46ms)",
       "[09:42:17] Auto-SSL live -> https://storefront.deploy.sparrowx.net",
       "[09:42:18] SparrowX Filtration System active (0% overhead)",
     ],
@@ -233,8 +233,8 @@ const WORKLOAD_CONSOLES = [
     metrics: "cpu 9%    mem 1.4 GB   iops 18.2k",
     logs: [
       "[09:41:12] SparrowX Connection Pool ready (max 400 conns)",
-      "[09:41:14] Live standby replica synced -> 0.3ms lag",
-      "[09:41:28] Indexed production query -> 1.8ms",
+      "[09:41:14] Live standby replica synced -> 42ms lag",
+      "[09:41:28] Indexed production query -> 48ms",
       "[09:41:45] Encrypted NVMe snapshot uploaded to vault",
       "[09:42:02] Private encrypted database tunnel verified",
       "[09:42:15] Zero slow queries in last 60m window",
@@ -249,7 +249,7 @@ const WORKLOAD_CONSOLES = [
       "[09:40:01] Starting dedicated high-frequency game node",
       "[09:40:03] Loading server world & assets (NVMe Gen4)",
       "[09:40:06] Server ready (2.84s)! Tickrate steady at 20.0 TPS",
-      "[09:40:14] Player connected via Mumbai edge (9ms ping)",
+      "[09:40:14] Player connected via Mumbai edge (48ms ping)",
       "[09:40:31] SparrowX Filtration blocked 42.8k flood packets/sec",
       "[09:41:00] Zero packet loss · auto-backup checkpoint saved",
     ],
@@ -260,21 +260,21 @@ const SECURITY_HOPS = [
   {
     hop: "SparrowX Filtration System",
     endpoint: "filtration.sparrowx.internal",
-    latency: "0.4 ms",
+    latency: "~12 ms",
     checks: ["DDoS floods dropped", "Bad requests blocked", "Clean traffic verified"],
     detail: "Filters out DDoS attacks and malicious traffic at our network edge before it ever reaches your server.",
   },
   {
     hop: "SparrowX Private Mesh",
     endpoint: "mesh://sparrowx-core",
-    latency: "1.1 ms",
+    latency: "~18 ms",
     checks: ["Encrypted tunnel", "Verified session", "Real IP hidden"],
     detail: "Forwards only clean traffic over an encrypted private tunnel so your real server IP stays completely hidden.",
   },
   {
     hop: "SparrowX Isolation Engine",
     endpoint: "sparrowx-node-01",
-    latency: "2.3 ms",
+    latency: "~15 ms",
     checks: ["Dedicated limits", "Locked system files", "Zero cross-access"],
     detail: "Every customer runs in a sealed environment—other accounts can never access your data or slow down your server.",
   },
@@ -484,7 +484,7 @@ export function SparrowxMasterLanding({
   const handleEmitWorkloadEvent = (workloadId: (typeof WORKLOAD_CONSOLES)[number]["id"]) => {
     const ts = new Date().toTimeString().slice(0, 8);
     const eventByTab: Record<(typeof WORKLOAD_CONSOLES)[number]["id"], string> = {
-      paas: `[${ts}] Zero-downtime edge swap complete · 200 OK (5ms)`,
+      paas: `[${ts}] Zero-downtime edge swap complete · 200 OK (45ms)`,
       db: `[${ts}] Automated snapshot verified · 99.8% cache hit`,
       game: `[${ts}] Node healthy (20.0 TPS) · SparrowX Filtration clean`,
     };

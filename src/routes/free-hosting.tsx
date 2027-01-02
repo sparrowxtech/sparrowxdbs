@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { FreeServiceAdSense } from "@/services/platform/lib/adsense";
 import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
@@ -1223,8 +1224,37 @@ function FreeHostingPage() {
           </p>
 
           {loading && !status ? (
-            <div className="flex items-center justify-center rounded-2xl border border-white/[0.08] bg-[#050505] py-16 text-sm text-zinc-400">
-              <Loader2 className="mr-2 size-4 animate-spin text-zinc-400" /> Loading live free slots…
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label="Loading live free slots…"
+              className="grid gap-5 md:grid-cols-3"
+            >
+              <span className="sr-only">Loading live free slots…</span>
+              {[0, 1, 2].map((n) => (
+                <div
+                  key={n}
+                  className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#050505] p-6 space-y-5 min-h-[340px]"
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-2 flex-1">
+                        <Skeleton className="h-5 w-36" />
+                        <Skeleton className="h-3 w-28" />
+                      </div>
+                      <Skeleton className="h-5 w-14 rounded-md" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/[0.07] bg-[#0A0A0A] p-3.5">
+                      <Skeleton className="h-8 w-full" />
+                      <Skeleton className="h-8 w-full" />
+                      <Skeleton className="h-8 w-full" />
+                      <Skeleton className="h-8 w-full" />
+                    </div>
+                    <Skeleton className="h-10 w-full rounded-lg" />
+                  </div>
+                  <Skeleton className="h-11 w-full rounded-xl" />
+                </div>
+              ))}
             </div>
           ) : (
             <div className="grid gap-5 md:grid-cols-3">

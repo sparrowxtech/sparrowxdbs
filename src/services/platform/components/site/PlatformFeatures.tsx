@@ -294,7 +294,7 @@ export function PlatformFeatures() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2 text-sm">
                 {[
-                  { metric: "12 to 15 ms", label: "Typical Mumbai and South Asia latency" },
+                  { metric: "40 to 70 ms", label: "Typical Mumbai and South Asia latency" },
                   { metric: "NVMe Gen4", label: "Fast world saves, chunk loading, and MLO streaming" },
                   { metric: "Under 1 sec", label: "Automated L7 and UDP packet scrubbing response" },
                   { metric: "99.99%", label: "Target node availability with automated backups" },

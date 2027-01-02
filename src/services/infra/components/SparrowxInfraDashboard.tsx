@@ -48,6 +48,7 @@ import {
 import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
 import { OAuthSignInButtons } from "@/services/auth/components/GoogleSignInButton";
 import { DashboardSubscriptionLock } from "@/services/billing/components/DashboardSubscriptionLock";
+import { Skeleton } from "@/components/ui/skeleton";
 import { InfraDiagnosticsPanel } from "@/services/infra/components/InfraDiagnosticsPanel";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -2093,7 +2094,7 @@ export function SparrowxInfraDashboard() {
                   aria-label="Filter compute instances"
                   className="w-full h-8 rounded-lg border border-white/[0.08] bg-[#04060A] px-2.5 text-[11px] font-mono text-white placeholder:text-zinc-500 focus:border-sky-400/60 focus:outline-none"
                 />
-                <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[10px] font-mono">
                   {(
                     [
                       { id: "all", label: "All" },
@@ -2153,8 +2154,29 @@ export function SparrowxInfraDashboard() {
             )}
 
             {filteredServers.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 bg-[#04060A] px-3 py-3 text-xs text-zinc-400">
-                {servers.length === 0 ? "No servers deployed yet" : "No servers match filter"}
+              <div className="rounded-xl border border-dashed border-white/10 bg-[#04060A] px-3 py-4 text-center space-y-2">
+                <p className="text-xs font-medium text-zinc-300">
+                  {servers.length === 0 ? "No servers deployed yet" : "No servers match your filter"}
+                </p>
+                {servers.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setServerSearch("");
+                      setServerFilter("all");
+                    }}
+                    className="inline-flex min-h-[34px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/[0.1] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Reset filter
+                  </button>
+                ) : (
+                  <a
+                    href="/infra#catalog"
+                    className="inline-flex min-h-[34px] items-center justify-center rounded-lg bg-white text-black px-3 py-1 text-[11px] font-semibold hover:bg-zinc-200 transition-colors"
+                  >
+                    Deploy a server
+                  </a>
+                )}
               </div>
             ) : (
               <div
@@ -2325,8 +2347,38 @@ export function SparrowxInfraDashboard() {
           >
           <ServiceConfigGuard required={["proxmox", "upiBridge"]} compact />
           {loading ? (
-            <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-12 text-center text-sm text-zinc-400">
-              Checking your SparrowX Cloud Infrastructure fleet...
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label="Loading cloud infrastructure fleet…"
+              className="space-y-5"
+            >
+              <span className="sr-only">Checking your SparrowX Cloud Infrastructure fleet…</span>
+              <div className="rounded-2xl border border-white/[0.08] bg-[#050505] p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                  <div className="space-y-2.5 flex-1">
+                    <div className="flex items-center gap-2.5">
+                      <Skeleton className="h-6 w-48 max-w-full" />
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-3.5 w-80 max-w-full" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Skeleton className="h-9 w-24 rounded-lg" />
+                    <Skeleton className="h-9 w-24 rounded-lg" />
+                    <Skeleton className="h-9 w-28 rounded-lg" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  {[0, 1, 2, 3].map((n) => (
+                    <div key={n} className="rounded-xl border border-white/[0.07] bg-[#0A0A0A] p-4 space-y-2.5">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-6 w-24" />
+                      <Skeleton className="h-2 w-full rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : !activeServer && section !== "billing" && !(isAdmin && section === "proxmox") ? (
             <DashboardSubscriptionLock

@@ -651,6 +651,8 @@ export function ClientPortalView({
               <img
                 src="/logos/sparrowx-silver.png"
                 alt="SparrowX Logo"
+                width={16}
+                height={16}
                 className="size-4 object-contain inline-block shrink-0"
               />
               <span>SparrowX Client Area</span>
@@ -3847,7 +3849,9 @@ export function AdminPortalView({
                 <img
                   src="/sparrowx-logo.png"
                   alt="SparrowX Logo"
-                  className="size-4 object-contain inline-block"
+                  width={16}
+                  height={16}
+                  className="size-4 object-contain inline-block shrink-0"
                 />
                 SparrowX Master Subscription & Tenant Control
               </div>
@@ -4535,12 +4539,12 @@ export function PortalLoginScreen({
       shortLabel: "Web & Edge WAF",
       title: "Web & API Edge Shield",
       desc: "Drop-in middleware blocking SQL injections, XSS payloads, SSRF probes, and malformed requests before they hit your application code.",
-      badge: "Sub-2ms Edge Inspection",
+      badge: "Edge Inspection",
       icon: Globe2,
       accent: "from-orange-500/20 to-amber-500/10 text-orange-400 border-orange-500/30",
       capabilities: [
         "Automated OWASP Top 10 Threat Mitigation",
-        "Sub-2ms Realtime Packet Inspection",
+        "Realtime Packet Inspection",
         "Autonomous Botnet & Scraper Filtering",
       ],
     },
@@ -4811,7 +4815,7 @@ export function PortalLoginScreen({
                   <span className="font-mono text-xs font-bold text-white">SPARROWX CYBER MESH</span>
                 </div>
                 <span className="font-mono text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded px-1.5 py-0.5">
-                  0.8ms WAF ACTIVE
+                  WAF ACTIVE
                 </span>
               </div>
 
@@ -5061,7 +5065,7 @@ export function PortalLoginScreen({
               {
                 code: "OWASP A03 · SQLi",
                 threat: "SQL Injection & DB Shield",
-                defense: "Drops malicious UNION/SELECT/DROP payloads at the edge in <2ms.",
+                defense: "Drops malicious UNION/SELECT/DROP payloads at the edge.",
               },
               {
                 code: "OWASP LLM01 · AI",

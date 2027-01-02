@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from "react";
 import { PurchasePolicyNotice } from "@/services/billing/components/PurchasePolicyNotice";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { CardListSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { OAuthSignInButtons } from "@/services/auth/components/GoogleSignInButton";
 import { FreeServiceAdSense } from "@/services/platform/lib/adsense";
 import {
@@ -604,16 +606,20 @@ export function SparrowxDropEngine() {
   };
 
   const handleDeleteTargetJob = async (jobId: string) => {
+    const previousJobs = targetJobs;
+    setTargetJobs((prev) => prev.filter((j) => j.id !== jobId));
     try {
       const res = await fetch(`/api/storage/target-jobs/${encodeURIComponent(jobId)}`, {
         method: "DELETE",
         credentials: "include",
       });
-      if (res.ok) {
+      if (!res.ok) {
+        setTargetJobs(previousJobs);
+      } else {
         void fetchTargetJobs();
       }
     } catch {
-      // ignore transient error
+      setTargetJobs(previousJobs);
     }
   };
   const persistentInputRef = useRef<HTMLInputElement | null>(null);
@@ -1417,20 +1423,39 @@ export function SparrowxDropEngine() {
 
   const confirmDeletePersistentFile = async () => {
     if (!deleteFileTarget) return;
-    const { id } = deleteFileTarget;
+    const { id, name } = deleteFileTarget;
+    const previousFiles = persistentFiles;
+    // Optimistic instant UI removal — rollback automatically if server rejects
+    setDeleteFileTarget(null);
     setDeletingFile(true);
-    try {
-      await fetch(`/api/storage/files/${id}`, { method: "DELETE" });
-    } catch {
-      // Ignored
-    }
     setPersistentFiles((prev) => {
       const updated = prev.filter((f) => f.id !== id);
-      localStorage.setItem("sparrowx_persistent_files", JSON.stringify(updated));
+      try {
+        localStorage.setItem("sparrowx_persistent_files", JSON.stringify(updated));
+      } catch {
+        // ignore storage quota errors
+      }
       return updated;
     });
-    setDeletingFile(false);
-    setDeleteFileTarget(null);
+    try {
+      const res = await fetch(`/api/storage/files/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok && res.status !== 404) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+    } catch {
+      setPersistentFiles(previousFiles);
+      try {
+        localStorage.setItem("sparrowx_persistent_files", JSON.stringify(previousFiles));
+      } catch {
+        // ignore storage quota errors
+      }
+      setUploadError(`Could not delete ${name}. Please retry.`);
+    } finally {
+      setDeletingFile(false);
+    }
   };
 
   const copyPersistentLink = (file: PersistentFile) => {
@@ -2135,14 +2160,26 @@ export function SparrowxDropEngine() {
           <div className="space-y-8 max-w-3xl mx-auto">
             {/* 1. Loading State for Persistent File */}
             {incomingPersistentId && persistentLoading && (
-              <div className="rounded-2xl border border-white/[0.09] bg-[#080808] p-12 text-center space-y-4 shadow-2xl">
-                <RefreshCw className="size-8 text-purple-400 animate-spin mx-auto" aria-hidden="true" />
-                <h1 className="text-xl font-semibold text-white tracking-tight">
-                  Loading file...
-                </h1>
-                <p className="text-xs text-zinc-400 font-mono">
-                  ID: <span className="text-purple-300">{incomingPersistentId}</span>
-                </p>
+              <div
+                role="status"
+                aria-live="polite"
+                aria-label="Loading shared file…"
+                className="rounded-2xl border border-white/[0.09] bg-[#080808] p-6 sm:p-8 space-y-6 shadow-2xl"
+              >
+                <span className="sr-only">Loading file {incomingPersistentId}…</span>
+                <div className="flex items-start gap-4">
+                  <Skeleton className="size-12 rounded-xl shrink-0" />
+                  <div className="space-y-2.5 flex-1 min-w-0">
+                    <Skeleton className="h-6 w-56 max-w-full" />
+                    <Skeleton className="h-3.5 w-40 max-w-full" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Skeleton className="h-14 rounded-xl" />
+                  <Skeleton className="h-14 rounded-xl" />
+                  <Skeleton className="h-14 rounded-xl" />
+                </div>
+                <Skeleton className="h-11 w-full rounded-xl" />
               </div>
             )}
 
@@ -2858,7 +2895,7 @@ export function SparrowxDropEngine() {
                         )}
 
                         {/* 3-Column Live Telemetry Grid */}
-                        <div className="grid grid-cols-3 gap-2.5">
+                        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2.5">
                           <div className="rounded-lg border border-white/[0.07] bg-[#000000]/80 px-3 py-2.5 min-w-0">
                             <div className="text-[10px] uppercase tracking-wider text-zinc-500">
                               Transferred
@@ -3202,10 +3239,34 @@ export function SparrowxDropEngine() {
 
                   {/* Mobile Card List (< md) */}
                   <div className="md:hidden divide-y divide-white/[0.06]">
-                    {filteredPersistentFiles.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-zinc-400">
-                        No files yet. Upload one above.
-                      </div>
+                    {loadingFiles && persistentFiles.length === 0 ? (
+                      <CardListSkeleton rows={3} label="Loading vault files…" />
+                    ) : filteredPersistentFiles.length === 0 ? (
+                      persistentFiles.length === 0 ? (
+                        <EmptyState
+                          compact
+                          icon={<FolderOpen className="size-5" />}
+                          title="Your vault is empty"
+                          description="Upload any file above to store it on NVMe and share instant download links."
+                          action={{
+                            label: "Upload first file",
+                            onClick: () => persistentInputRef.current?.click(),
+                            icon: <UploadCloud className="size-3.5" aria-hidden="true" />,
+                          }}
+                        />
+                      ) : (
+                        <EmptyState
+                          compact
+                          icon={<Search className="size-5" />}
+                          title="No matching files"
+                          description={`No files matched "${fileSearchQuery.trim()}".`}
+                          action={{
+                            label: "Clear search",
+                            onClick: () => setFileSearchQuery(""),
+                            variant: "secondary",
+                          }}
+                        />
+                      )
                     ) : (
                       filteredPersistentFiles.map((file) => {
                         const isNew = recentlyUploadedIds.includes(file.id);
@@ -3319,10 +3380,61 @@ export function SparrowxDropEngine() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.06]">
-                        {filteredPersistentFiles.length === 0 ? (
+                        {loadingFiles && persistentFiles.length === 0 ? (
+                          [0, 1, 2, 3].map((row) => (
+                            <tr key={row} aria-hidden="true">
+                              <td className="px-5 py-3.5">
+                                <div className="flex items-center gap-2.5">
+                                  <Skeleton className="size-5 rounded shrink-0" />
+                                  <Skeleton className="h-3.5 w-44" />
+                                </div>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <Skeleton className="h-3.5 w-16" />
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <Skeleton className="h-3.5 w-48" />
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <Skeleton className="h-3.5 w-10" />
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <div className="flex justify-end gap-1.5">
+                                  <Skeleton className="h-7 w-16 rounded-md" />
+                                  <Skeleton className="h-7 w-16 rounded-md" />
+                                  <Skeleton className="h-7 w-7 rounded-md" />
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        ) : filteredPersistentFiles.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="p-10 text-center text-zinc-400">
-                              No files yet. Upload one above.
+                            <td colSpan={5} className="p-2">
+                              {persistentFiles.length === 0 ? (
+                                <EmptyState
+                                  compact
+                                  icon={<FolderOpen className="size-5" />}
+                                  title="Your vault is empty"
+                                  description="Upload any file above to host it on NVMe storage with direct share links."
+                                  action={{
+                                    label: "Upload first file",
+                                    onClick: () => persistentInputRef.current?.click(),
+                                    icon: <UploadCloud className="size-3.5" aria-hidden="true" />,
+                                  }}
+                                />
+                              ) : (
+                                <EmptyState
+                                  compact
+                                  icon={<Search className="size-5" />}
+                                  title="No matching files"
+                                  description={`No files matched "${fileSearchQuery.trim()}".`}
+                                  action={{
+                                    label: "Clear search",
+                                    onClick: () => setFileSearchQuery(""),
+                                    variant: "secondary",
+                                  }}
+                                />
+                              )}
                             </td>
                           </tr>
                         ) : (
@@ -4207,7 +4319,7 @@ export function SparrowxDropEngine() {
           }}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#0B0B0B] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#0B0B0B] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90dvh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -4239,7 +4351,7 @@ export function SparrowxDropEngine() {
             <form onSubmit={(e) => void handleSubmitTargetModal(e)} className="space-y-4">
               <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-zinc-300">Delivery mode</span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {(
                     [
                       { id: "sftp", label: "SFTP" },
@@ -4254,7 +4366,7 @@ export function SparrowxDropEngine() {
                       key={opt.id}
                       type="button"
                       onClick={() => setTargetMode(opt.id)}
-                      className={`h-9 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      className={`min-h-[40px] sm:min-h-[36px] rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                         targetMode === opt.id
                           ? "bg-[#A855F7] border-[#A855F7] text-white font-semibold"
                           : "bg-[#000000] border-white/[0.12] text-zinc-300 hover:text-white"
@@ -4301,8 +4413,8 @@ export function SparrowxDropEngine() {
 
               {targetMode === "sftp" || targetMode === "ftp" ? (
                 <>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="col-span-2 space-y-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="sm:col-span-2 space-y-1.5">
                       <label htmlFor="target-url-input" className="block text-xs font-medium text-zinc-300">
                         Server Host / IP
                       </label>

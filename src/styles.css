@@ -184,6 +184,10 @@
     border-color: var(--color-border);
   }
 
+  html {
+    scrollbar-gutter: stable;
+  }
+
   html,
   body {
     color-scheme: dark;
@@ -243,6 +247,11 @@
     outline-offset: 2px;
   }
 
+  :where(a[href], button:not(:disabled), [role="button"], [role="tab"], summary, input, select, textarea) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   :where(a[href], button:not(:disabled), [role="button"], [role="tab"], summary) {
     cursor: pointer;
   }
@@ -253,11 +262,13 @@
       background-color 160ms ease-out,
       border-color 160ms ease-out,
       box-shadow 160ms ease-out,
-      scale 150ms ease-out;
+      scale 120ms ease-out;
   }
 
-  :where(button):not(:disabled):active {
-    scale: 0.98;
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button):not(:disabled):active {
+      scale: 0.98;
+    }
   }
 
   table,

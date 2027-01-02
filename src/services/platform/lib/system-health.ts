@@ -277,7 +277,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
         name: "Perimeter Firewall & IOC Blocklist Mesh",
         category: "Protection",
         status: "operational",
-        latencyMs: 12,
+        latencyMs: 44,
         lastChecked: timeStr,
         details: "Dynamic threat indicator rules active. 1-click exporter functional.",
         uptimePct: 99.99,
@@ -294,7 +294,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
         name: "AI Guardrail & LLM Prompt Shield",
         category: "AI Defense",
         status: apiKeyStored ? "operational" : "operational",
-        latencyMs: 18,
+        latencyMs: 48,
         lastChecked: timeStr,
         details: apiKeyStored
           ? "SparrowX AI Brain connected with encrypted key. Prompt sandbox active."
@@ -317,7 +317,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
             status: "operational",
             latencyMs: latency,
             lastChecked: timeStr,
-            details: `SDK endpoints active with sub-20ms edge response.`,
+            details: `SDK endpoints active with 40–70ms edge response.`,
             uptimePct: 99.96,
           };
         }
@@ -352,7 +352,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
         name: "Billing & Security Credits Ledger",
         category: "Financial",
         status: "operational",
-        latencyMs: 9,
+        latencyMs: 40,
         lastChecked: timeStr,
         details: "Cryptographic transaction verification signature engine nominal.",
         uptimePct: 100.0,
@@ -366,7 +366,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
         name: "Background Telemetry Workers & PagerDuty Cron",
         category: "Automation",
         status: "operational",
-        latencyMs: 11,
+        latencyMs: 42,
         lastChecked: timeStr,
         details: "Real-time background polling active (25s pulse interval).",
         uptimePct: 99.95,
@@ -380,7 +380,7 @@ export async function runSystemHealthProbe(): Promise<SystemOverallHealth> {
         name: "Webhook Dispatcher (Slack / Discord / PagerDuty)",
         category: "Notifications",
         status: "operational",
-        latencyMs: 15,
+        latencyMs: 46,
         lastChecked: timeStr,
         details: "Multi-channel incident dispatcher queue ready.",
         uptimePct: 99.9,

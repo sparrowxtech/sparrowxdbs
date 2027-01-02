@@ -284,6 +284,8 @@ export function AdminFreeHostingManager() {
           <img
             src="/sparrowx-logo.png"
             alt="SparrowX"
+            width={28}
+            height={28}
             className="size-7 object-contain shrink-0"
           />
           <div className="min-w-0">

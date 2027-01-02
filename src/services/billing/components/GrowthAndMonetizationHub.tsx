@@ -541,7 +541,7 @@ export async function runLivePublicDomainScan(
           : `No active SparrowX WAF signature detected on ${cleanHost}. Application routes are directly exposed to SQLi, XSS, and clickjacking probes.`,
       evidence: `CORS: ${corsPermissive ? "Wildcard (*) Exposed" : "Restricted/Opaque"} | HSTS: ${hstsHeaderPresent ? "Detected" : "Unverified"} | CSP: ${cspHeaderPresent ? "Detected" : "Unverified"} | X-Frame-Options: ${xFrameOptionsPresent ? "Enforced" : "Missing"}`,
       remediation:
-        "Deploy the 5-line SparrowX Next.js, Express, or Cloudflare Worker middleware to enforce CSP, HSTS, and sub-2ms OWASP blocking.",
+        "Deploy the 5-line SparrowX Next.js, Express, or Cloudflare Worker middleware to enforce CSP, HSTS, and low-overhead OWASP blocking.",
     },
     {
       id: "server-exposure-endpoints",
@@ -605,7 +605,7 @@ export async function runLivePublicDomainScan(
         : "Web frontend lacks active edge shield protection. Malicious automated crawlers, content scrapers, and credential brute-force attacks hit origin instances directly.",
       evidence: `Target: ${targetCategory} | Edge WAF: ${hasSparrowxVerification ? "SparrowX Active Shield" : "Unverified"} | Bot Rate Armor: ${hasSparrowxVerification ? "Enforced" : "Missing"}`,
       remediation:
-        "Install the 5-line SparrowX Edge WAF middleware in your Next.js, Express, or Cloudflare Worker stack to block bots and SQLi in <2ms.",
+        "Install the 5-line SparrowX Edge WAF middleware in your Next.js, Express, or Cloudflare Worker stack to block bots and SQLi at the edge.",
     });
   }
 
@@ -1743,7 +1743,7 @@ export function LandingLiveSecurityScanner({
                             <span>What SparrowX Protects &amp; Safes You From</span>
                           </span>
                           <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded font-semibold">
-                            &lt; 2ms Latency SLA Guarantee
+                            40–70ms Target Latency
                           </span>
                         </div>
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -3871,7 +3871,7 @@ export function ClientOnboardingWizard({
                     <Radio className="size-5" />
                   </span>
                   <span className="text-[10px] font-mono font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300">
-                    &lt; 3ms
+                    40–70ms
                   </span>
                 </div>
                 <div className="font-bold text-white text-sm">Voice &amp; Multimodal</div>

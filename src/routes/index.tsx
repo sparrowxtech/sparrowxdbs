@@ -99,10 +99,10 @@ const SparrowxDeployDashboard = lazy(() =>
   import("@/services/deploy/components/SparrowxDeployDashboard").then((m) => ({ default: m.SparrowxDeployDashboard })),
 );
 
+import { DashboardShellSkeleton } from "@/components/ui/skeleton";
+
 const lazyEngineFallback = (
-  <div className="min-h-screen bg-[#05060A] text-zinc-400 flex items-center justify-center font-mono text-xs">
-    Loading SparrowX platform module...
-  </div>
+  <DashboardShellSkeleton label="Loading SparrowX platform module…" />
 );
 import { hasVerifiedPaidSubscription } from "@/services/billing/lib/sparrowx-plans";
 import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/services/auth/lib/user-uid";
@@ -1334,7 +1334,7 @@ function Dashboard() {
       guardrailsActive: true,
       requestsPerMin: 0,
       blockedThreats: 0,
-      avgLatencyMs: 11,
+      avgLatencyMs: 45,
       quotaUsedPct: 1,
     };
     setClientTenants((prev) => [created, ...prev]);
@@ -2347,7 +2347,7 @@ function Dashboard() {
                 guardrailsActive: true,
                 requestsPerMin: 0,
                 blockedThreats: 0,
-                avgLatencyMs: 11,
+                avgLatencyMs: 45,
                 quotaUsedPct: 1,
               };
               setClientTenants((prev) => [createdTenant as ClientTenant, ...prev]);
@@ -2619,7 +2619,7 @@ function Dashboard() {
 
               {/* FLOATING SEARCH PALETTE DROPDOWN */}
               {searchOpen && search.trim().length > 0 && (
-                <div className="absolute top-10 right-0 z-50 w-[420px] rounded-xl border border-border bg-popover/95 p-2 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100 max-h-[460px] overflow-y-auto">
+                <div className="absolute top-10 right-0 z-50 w-[min(420px,calc(100vw-1.5rem))] rounded-xl border border-border bg-popover/95 p-2 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100 max-h-[460px] overflow-y-auto overscroll-contain">
                   <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-mono text-muted-foreground border-b border-border/60 pb-1.5 mb-1.5">
                     <span>WORKSPACE SEARCH RESULTS ({searchResults.length})</span>
                     <span>ESC to close</span>

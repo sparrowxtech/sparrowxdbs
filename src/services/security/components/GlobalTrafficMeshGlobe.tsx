@@ -105,7 +105,7 @@ export const PRESET_ORIGINS: OriginHostConfig[] = [
     status: "Protected & Active",
     wafMode: "Active Shield",
     uptimePct: 99.99,
-    baseLatencyMs: 9,
+    baseLatencyMs: 42,
     dnsVerified: true,
     dnsResolver: "SparrowX Authoritative DNS (139.99.131.135)",
   },

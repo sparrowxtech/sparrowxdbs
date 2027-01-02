@@ -17,7 +17,7 @@ function metricsFor(id: ServiceId): Metric[] {
   return [
     { title: t.title, unit: t.unit, sx: t.sx, budget: t.budget, sxLabel: `${t.sx} ${t.unit}`, budgetLabel: `${t.budget} ${t.unit}`, max: t.max, note: "Higher is better" },
     { title: "DDoS Mitigation Speed", unit: "s", sx: 0.8, budget: 45, sxLabel: "< 1s", budgetLabel: "~45s", max: 45, note: "Lower is better" },
-    { title: "Asia / India Ping", unit: "ms", sx: 13, budget: 62, sxLabel: "12–15ms", budgetLabel: "48–70ms", max: 70, note: "Lower is better" },
+    { title: "Asia / India Ping", unit: "ms", sx: 55, budget: 98, sxLabel: "40–70ms", budgetLabel: "80–120ms", max: 120, note: "Lower is better" },
   ];
 }
 

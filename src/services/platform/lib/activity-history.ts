@@ -175,7 +175,7 @@ function getDefaultActivityHistory(): UserOperationRecord[] {
       affectedResource: "Autonomous Edge Shield",
       status: "successful",
       details: "Sovereign vault connected, real-time background workers active.",
-      latencyMs: 14,
+      latencyMs: 46,
     },
   ];
 }

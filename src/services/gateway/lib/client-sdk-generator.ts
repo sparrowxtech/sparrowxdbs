@@ -284,7 +284,7 @@ SPARROWX_API_KEY = os.getenv("SPARROWX_API_KEY", "${maskedKey}")
 SPARROWX_STREAM_GATEWAY = "wss://sparrowx.net/v1/voice-guardrail"
 
 async def protect_voice_session(client_ws, llm_ws, session_id="${service.id}"):
-    """Bidirectional real-time voice & prompt injection sanitizer (< 3ms latency)."""
+    """Bidirectional real-time voice & prompt injection sanitizer (40–70ms typical latency)."""
     async with websockets.connect(
         f"{SPARROWX_STREAM_GATEWAY}?key={SPARROWX_API_KEY}&session={session_id}"
     ) as guard_ws:
@@ -428,7 +428,7 @@ export async function runAutomatedServiceDiagnostic(service: {
       name: "TLS / SSL Verification",
       status: "success",
       detail: "Endpoint uses strict TLS encryption with valid certificate chain.",
-      latencyMs: 14,
+      latencyMs: 44,
     });
   } else if (isAgent) {
     sslValid = true;
@@ -436,7 +436,7 @@ export async function runAutomatedServiceDiagnostic(service: {
       name: "AI Agent Protocol Verification",
       status: "success",
       detail: "Valid MCP/LLM agent scheme (agent://) registered for autonomous tool firewall.",
-      latencyMs: 6,
+      latencyMs: 42,
     });
   } else {
     sslValid = false;
@@ -445,7 +445,7 @@ export async function runAutomatedServiceDiagnostic(service: {
       name: "TLS / SSL Verification",
       status: "warning",
       detail: "Endpoint uses unencrypted HTTP. We recommend upgrading to HTTPS in production.",
-      latencyMs: 18,
+      latencyMs: 52,
     });
   }
 
@@ -457,7 +457,7 @@ export async function runAutomatedServiceDiagnostic(service: {
       name: "Ingestion Key Authentication",
       status: "success",
       detail: `Cryptographic key (${service.apiKey.slice(0, 16)}...) verified active.`,
-      latencyMs: 9,
+      latencyMs: 46,
     });
   } else {
     overallStatus = "offline";
@@ -465,7 +465,7 @@ export async function runAutomatedServiceDiagnostic(service: {
       name: "Ingestion Key Authentication",
       status: "failed",
       detail: "Invalid or expired SparrowX API key structure.",
-      latencyMs: 3,
+      latencyMs: 38,
     });
   }
 
@@ -590,7 +590,7 @@ export async function runAutomatedServiceDiagnostic(service: {
       name: "Autonomous Guardrail Enforcement",
       status: "success",
       detail: "Edge WAF, Prompt Shield, and Real-Time Redactor confirmed active and enforcing.",
-      latencyMs: 4,
+      latencyMs: 40,
     });
   } else {
     overallStatus = "offline";

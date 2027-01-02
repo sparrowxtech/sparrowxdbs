@@ -153,6 +153,8 @@ export function InvoicePreviewModal({
               <img
                 src="/sparrowx-logo.png"
                 alt="SparrowX"
+                width={36}
+                height={36}
                 className="h-9 w-auto object-contain shrink-0"
               />
               <div className="min-w-0">

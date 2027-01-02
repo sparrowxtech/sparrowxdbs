@@ -30,6 +30,8 @@ export function ServiceDisabledNotice({
           <img
             src={config.logoSrc}
             alt={config.logoAlt}
+            width={36}
+            height={36}
             className="size-9 rounded-lg object-contain bg-black/40 border border-white/10 p-1 shrink-0"
           />
           <div className="min-w-0">

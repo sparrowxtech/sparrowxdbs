@@ -918,7 +918,7 @@ export function buildDeterministicScanAdvisory(params: {
       exploitScenario:
         "Attackers can submit indirect prompt injection payloads to bypass system instructions, leak hidden API keys, and loop automated queries to drain thousands of dollars in LLM inference costs overnight.",
       recommendedAction:
-        "Mount the SparrowX AI Agent Guardrail SDK ahead of your LLM runtime to sanitize inputs, enforce token rate-limits, and firewall tool calls in <2ms.",
+        "Mount the SparrowX AI Agent Guardrail SDK ahead of your LLM runtime to sanitize inputs, enforce token rate-limits, and firewall tool calls at the edge.",
       recommendedPackage: params.score < 60 ? "24h Done-For-You Audit" : "Builder SOC Pack",
       customerConversionPitch:
         "One runaway prompt loop or jailbreak can bankrupt your API credits or leak user data. SparrowX installs in minutes to insulate your models, while our Builder SOC pack gives you 500 security credits and real-time telemetry.",
@@ -933,7 +933,7 @@ export function buildDeterministicScanAdvisory(params: {
           description:
             "Untrusted user inputs or third-party web content can hijack model instructions, override developer guardrails, and execute unauthorized actions.",
           howSparrowxProtects:
-            "SparrowX AI Prompt Firewall sanitizes all prompt payloads in <2ms, dropping adversarial jailbreaks and recursive prompt loops before your LLM processes them.",
+            "SparrowX AI Prompt Firewall sanitizes all prompt payloads at the edge, dropping adversarial jailbreaks and recursive prompt loops before your LLM processes them.",
         },
         {
           id: "AI-VULN-02",
@@ -973,7 +973,7 @@ export function buildDeterministicScanAdvisory(params: {
             "Uncapped bot traffic triggers hundreds of thousands of LLM API requests overnight, maxing out corporate credit cards.",
           howSparrowxSafes:
             "Automatic velocity throttling and session token caps instantly neutralize abusive query loops.",
-          remediationTime: "< 2ms runtime / 5 min setup",
+          remediationTime: "5 min setup (40–70ms edge latency)",
         },
         {
           threat: "System Prompt & Model IP Theft",
@@ -981,7 +981,7 @@ export function buildDeterministicScanAdvisory(params: {
             "Competitors and hackers dump your handcrafted agent personas, proprietary logic, and private business rules.",
           howSparrowxSafes:
             "Deep prompt sanitization strips jailbreak instructions and blocks prompt leakage attempts at the edge.",
-          remediationTime: "< 2ms runtime / 5 min setup",
+          remediationTime: "5 min setup (40–70ms edge latency)",
         },
         {
           threat: "Rogue Agent Database & Shell Execution",
@@ -989,7 +989,7 @@ export function buildDeterministicScanAdvisory(params: {
             "Insecure tool calling lets attackers trick autonomous agents into modifying production databases or running unauthorized APIs.",
           howSparrowxSafes:
             "Tool-call firewall verifies function arguments and blocks destructive commands before execution.",
-          remediationTime: "< 2ms runtime / 5 min setup",
+          remediationTime: "5 min setup (40–70ms edge latency)",
         },
       ],
       fiveMinuteProtectionPlan: {
@@ -1055,7 +1055,7 @@ export function buildDeterministicScanAdvisory(params: {
             "Scanners bypass DNS proxies to attack origin IP directly with port scans and zero-day L7 exploits.",
           howSparrowxSafes:
             "SparrowX Edge Shield masks origin IP and drops all traffic not originating from authenticated edge proxies.",
-          remediationTime: "< 2ms runtime / 5 min setup",
+          remediationTime: "5 min setup (40–70ms edge latency)",
         },
         {
           threat: "Credential Stuffing Account Takeover",
@@ -1063,7 +1063,7 @@ export function buildDeterministicScanAdvisory(params: {
             "Account takeover waves compromise user accounts, triggering support tickets and brand damage.",
           howSparrowxSafes:
             "Autonomous velocity throttling halts brute-force bursts while keeping normal users unhindered.",
-          remediationTime: "< 2ms runtime / 5 min setup",
+          remediationTime: "5 min setup (40–70ms edge latency)",
         },
         {
           threat: "Cloud Metadata (169.254.169.254) Compromise",
@@ -1071,7 +1071,7 @@ export function buildDeterministicScanAdvisory(params: {
             "Attackers trick backend endpoints into exposing AWS/GCP root credentials and cloud databases.",
           howSparrowxSafes:
             "Rigorous SSRF edge filtering blocks all private IP lookups and cloud metadata queries.",
-          remediationTime: "< 2ms runtime / 5 min setup",
+          remediationTime: "5 min setup (40–70ms edge latency)",
         },
       ],
       fiveMinuteProtectionPlan: {
@@ -1105,7 +1105,7 @@ export function buildDeterministicScanAdvisory(params: {
         description:
           "Malicious SQL payloads in search inputs, query parameters, or form fields can dump user tables, hashed passwords, and billing information.",
         howSparrowxProtects:
-          "SparrowX Edge WAF parses query ASTs and drops UNION/SELECT/DROP injection strings in <2ms before they touch your database.",
+          "SparrowX Edge WAF parses query ASTs and drops UNION/SELECT/DROP injection strings before they touch your database.",
       },
       {
         id: "WEB-VULN-02",
@@ -1144,8 +1144,8 @@ export function buildDeterministicScanAdvisory(params: {
         dangerWithoutSparrowx:
           "A single unescaped query parameter exposes customer emails, passwords, and order history to public dumps.",
         howSparrowxSafes:
-          "Edge WAF blocks SQL injection AST signatures in sub-2ms with zero code refactoring.",
-        remediationTime: "< 2ms runtime / 5 min setup",
+          "Edge WAF blocks SQL injection AST signatures with zero code refactoring.",
+        remediationTime: "5 min setup (40–70ms edge latency)",
       },
       {
         threat: "User Session & Cookie Theft (XSS)",
@@ -1153,7 +1153,7 @@ export function buildDeterministicScanAdvisory(params: {
           "Attackers hijack authenticated user sessions and admin dashboards using injected scripts.",
         howSparrowxSafes:
           "Automated injection of strict CSP and secure cookie policies stops malicious script execution.",
-        remediationTime: "< 2ms runtime / 5 min setup",
+        remediationTime: "5 min setup (40–70ms edge latency)",
       },
       {
         threat: "Failed Enterprise Security Questionnaires",
@@ -1161,7 +1161,7 @@ export function buildDeterministicScanAdvisory(params: {
           "B2B prospects walk away from deals because of missing security headers, missing CAA, and no SOC verification.",
         howSparrowxSafes:
           "Instant verified Trust Badge and signed SOC 2 / ISO readiness documentation proves active protection.",
-        remediationTime: "< 2ms runtime / 5 min setup",
+        remediationTime: "5 min setup (40–70ms edge latency)",
       },
     ],
     fiveMinuteProtectionPlan: {
@@ -1230,7 +1230,7 @@ Respond with ONLY a raw JSON object (no markdown code fence) with these exact ke
       "riskRating": "Critical",
       "owaspCategory": "OWASP Category",
       "description": "Specific risk description",
-      "howSparrowxProtects": "How SparrowX edge shield neutralizes this in <2ms"
+      "howSparrowxProtects": "How SparrowX edge shield neutralizes this at the edge"
     }
   ],
   "whatSparrowxSaves": [
@@ -1238,7 +1238,7 @@ Respond with ONLY a raw JSON object (no markdown code fence) with these exact ke
       "threat": "Threat Name",
       "dangerWithoutSparrowx": "The catastrophic consequence without protection",
       "howSparrowxSafes": "How SparrowX protects this asset",
-      "remediationTime": "< 2ms runtime / 5 min setup"
+      "remediationTime": "5 min setup (40–70ms edge latency)"
     }
   ],
   "fiveMinuteProtectionPlan": {

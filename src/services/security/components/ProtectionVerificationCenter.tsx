@@ -1068,7 +1068,7 @@ export function ProtectionVerificationCenter({
                   {activelyMonitoredCount} of {totalRegistered} Streaming
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  Live telemetry packets arriving with fresh heartbeats and &lt; 25ms roundtrip
+                  Live telemetry packets arriving with fresh heartbeats and ~40–70ms roundtrip
                   latency.
                 </p>
               </div>
@@ -1157,7 +1157,7 @@ export function ProtectionVerificationCenter({
               </div>
               <p className="text-[11px] text-muted-foreground">SparrowX Ingress Gateway & WAF</p>
               <span className="mt-2 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30">
-                &lt; 15ms Latency
+                40–70ms Latency
               </span>
             </div>
 

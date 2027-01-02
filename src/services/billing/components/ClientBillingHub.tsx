@@ -9,7 +9,6 @@ import {
   Eye,
   FileText,
   LifeBuoy,
-  Loader2,
   MessageSquare,
   Plus,
   RefreshCw,
@@ -22,6 +21,8 @@ import {
 } from "lucide-react";
 import { downloadPaymenterInvoiceHtml, printPaymenterInvoice } from "@/services/billing/lib/invoice-template";
 import { InvoicePreviewModal } from "@/services/billing/components/InvoicePreviewModal";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { sanitizePublicUiError } from "@/services/platform/lib/sanitize-public-error";
 import { SparrowxCoinIcon } from "@/services/billing/components/SparrowxCoinVisuals";
 import { UpiAutoPayModal, type UpiCheckoutOrder } from "@/services/billing/components/UpiAutoPayModal";
@@ -187,6 +188,29 @@ export function ClientBillingHub({
     window.setTimeout(() => setNotice(null), 5000);
   };
 
+  const BILLING_CACHE_KEY = "sparrowx_billing_dashboard_cache_v1";
+
+  // Instant UI: hydrate cached snapshot immediately on mount while live refresh runs in background
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(BILLING_CACHE_KEY);
+      if (!raw) return;
+      const cached = JSON.parse(raw) as { email?: string; ts?: number; data?: ClientBillingDashboardData };
+      if (!cached?.data || typeof cached.ts !== "number") return;
+      if (Date.now() - cached.ts > 5 * 60_000) return;
+      if (
+        customerEmail &&
+        cached.email &&
+        cached.email.toLowerCase() !== customerEmail.trim().toLowerCase()
+      ) {
+        return;
+      }
+      setData((prev) => prev ?? cached.data ?? null);
+    } catch {
+      // ignore sessionStorage parse/access errors
+    }
+  }, [customerEmail]);
+
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -195,6 +219,11 @@ export function ClientBillingHub({
       if (res.status === 401) {
         setData(null);
         setDegradedBanner(null);
+        try {
+          window.sessionStorage.removeItem(BILLING_CACHE_KEY);
+        } catch {
+          // ignore
+        }
         setError("Sign in to view your services, invoices, credits, and support tickets.");
         return;
       }
@@ -214,6 +243,14 @@ export function ClientBillingHub({
         return;
       }
       setData(json);
+      try {
+        window.sessionStorage.setItem(
+          BILLING_CACHE_KEY,
+          JSON.stringify({ email: json.email || customerEmail || "", ts: Date.now(), data: json }),
+        );
+      } catch {
+        // ignore quota errors
+      }
       setDegradedBanner(
         json.degraded
           ? json.degradedReason ||
@@ -228,7 +265,7 @@ export function ClientBillingHub({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [customerEmail]);
 
   useEffect(() => {
     void loadDashboard();
@@ -334,7 +371,22 @@ export function ClientBillingHub({
   };
 
   const handleToggleAutoRenew = async (svc: PaymenterService) => {
+    const nextAutoRenew = !svc.autoRenew;
+    const isNative = !svc.id.startsWith("paym_svc_");
     setBusyId(svc.id);
+    if (isNative) {
+      // Optimistic instant flip — rolls back automatically on error
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              services: prev.services.map((item) =>
+                item.id === svc.id ? { ...item, autoRenew: nextAutoRenew } : item,
+              ),
+            }
+          : prev,
+      );
+    }
     try {
       const res = await fetch("/api/billing/services", {
         method: "POST",
@@ -343,14 +395,26 @@ export function ClientBillingHub({
         body: JSON.stringify({
           action: "toggle_auto_renew",
           serviceId: svc.id,
-          autoRenew: !svc.autoRenew,
+          autoRenew: nextAutoRenew,
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) throw new Error(json.error || "Could not update auto-renew.");
-      showToast("ok", `Auto-renew ${!svc.autoRenew ? "enabled" : "disabled"} for ${svc.productName}.`);
-      await loadDashboard();
+      showToast("ok", `Auto-renew ${nextAutoRenew ? "enabled" : "disabled"} for ${svc.productName}.`);
+      void loadDashboard();
     } catch (err) {
+      if (isNative) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                services: prev.services.map((item) =>
+                  item.id === svc.id ? { ...item, autoRenew: svc.autoRenew } : item,
+                ),
+              }
+            : prev,
+        );
+      }
       showToast("err", sanitizePublicUiError(err, "Update failed."));
     } finally {
       setBusyId(null);
@@ -623,32 +687,68 @@ export function ClientBillingHub({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 min-h-[104px]">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Active Services</p>
-          <p className="text-2xl font-bold text-white mt-1.5 tabular-nums">{data?.kpis.activeServices ?? 0}</p>
-          {Boolean(data?.kpis.suspendedServices) && (
-            <p className="text-[11px] text-rose-300 mt-1">{data?.kpis.suspendedServices} suspended</p>
+          {loading && !data ? (
+            <>
+              <Skeleton className="h-7 w-14 mt-2" />
+              <Skeleton className="h-3 w-20 mt-2" />
+            </>
+          ) : (
+            <>
+              <p className="text-2xl font-bold text-white mt-1.5 tabular-nums">{data?.kpis.activeServices ?? 0}</p>
+              {Boolean(data?.kpis.suspendedServices) && (
+                <p className="text-[11px] text-rose-300 mt-1">{data?.kpis.suspendedServices} suspended</p>
+              )}
+            </>
           )}
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 min-h-[104px]">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Unpaid Invoices</p>
-          <p className="text-2xl font-bold text-amber-300 mt-1.5 tabular-nums">{data?.kpis.unpaidInvoicesCount ?? 0}</p>
-          <p className="text-[11px] text-zinc-400 mt-1">
-            ₹{(data?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} due
-          </p>
+          {loading && !data ? (
+            <>
+              <Skeleton className="h-7 w-14 mt-2" />
+              <Skeleton className="h-3 w-24 mt-2" />
+            </>
+          ) : (
+            <>
+              <p className="text-2xl font-bold text-amber-300 mt-1.5 tabular-nums">{data?.kpis.unpaidInvoicesCount ?? 0}</p>
+              <p className="text-[11px] text-zinc-400 mt-1 tabular-nums">
+                ₹{(data?.kpis.unpaidInvoicesTotalInr ?? 0).toLocaleString("en-IN")} due
+              </p>
+            </>
+          )}
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 min-h-[104px]">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Open Tickets</p>
-          <p className="text-2xl font-bold text-sky-300 mt-1.5 tabular-nums">{data?.kpis.openTicketsCount ?? 0}</p>
-          <p className="text-[11px] text-zinc-400 mt-1">Staff helpdesk</p>
+          {loading && !data ? (
+            <>
+              <Skeleton className="h-7 w-14 mt-2" />
+              <Skeleton className="h-3 w-24 mt-2" />
+            </>
+          ) : (
+            <>
+              <p className="text-2xl font-bold text-sky-300 mt-1.5 tabular-nums">{data?.kpis.openTicketsCount ?? 0}</p>
+              <p className="text-[11px] text-zinc-400 mt-1">Staff helpdesk</p>
+            </>
+          )}
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5">
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-5 min-h-[104px]">
           <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Account Credits</p>
-          <p className="text-2xl font-bold text-emerald-300 mt-1.5 tabular-nums inline-flex items-center gap-1.5 max-w-full">
-            <SparrowxCoinIcon className="size-5 shrink-0" size={20} lowPriority />
-            <span className="truncate">{(data?.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}</span>
-          </p>
-          <p className="text-[11px] text-zinc-400 mt-1">1 Coin = ₹1 INR</p>
+          {loading && !data ? (
+            <>
+              <Skeleton className="h-7 w-24 mt-2" />
+              <Skeleton className="h-3 w-24 mt-2" />
+            </>
+          ) : (
+            <>
+              <p className="text-2xl font-bold text-emerald-300 mt-1.5 tabular-nums inline-flex items-center gap-1.5 max-w-full">
+                <SparrowxCoinIcon className="size-5 shrink-0" size={20} lowPriority />
+                <span className="truncate">{(data?.kpis.coinsBalance ?? 0).toLocaleString("en-IN")}</span>
+              </p>
+              <p className="text-[11px] text-zinc-400 mt-1">1 Coin = ₹1 INR</p>
+            </>
+          )}
         </div>
       </div>
 
@@ -677,9 +777,35 @@ export function ClientBillingHub({
       </nav>
 
       {loading && !data ? (
-        <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-10 text-center text-sm text-zinc-400 inline-flex w-full items-center justify-center gap-2">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          <span>Loading your billing account…</span>
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Loading your billing account…"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6"
+        >
+          <span className="sr-only">Loading your billing account…</span>
+          {[0, 1].map((panel) => (
+            <div key={panel} className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3.5 w-14" />
+              </div>
+              <div className="space-y-3">
+                {[0, 1, 2].map((row) => (
+                  <div
+                    key={row}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-4 py-3"
+                  >
+                    <div className="space-y-2 flex-1 min-w-0">
+                      <Skeleton className="h-3.5 w-40 max-w-full" />
+                      <Skeleton className="h-3 w-52 max-w-full" />
+                    </div>
+                    <Skeleton className="h-5 w-16 rounded-full shrink-0" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       ) : error && !data ? (
         <div role="alert" className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-6 text-center space-y-3">
@@ -704,7 +830,13 @@ export function ClientBillingHub({
               </button>
             </div>
             {services.length === 0 ? (
-              <p className="text-xs text-zinc-400 py-4">No active services yet. Any paid plan automatically appears here.</p>
+              <EmptyState
+                compact
+                icon={<Server className="size-4" />}
+                title="No active services yet"
+                description="Any subscribed game server, VPS, vault, or database plan automatically appears here."
+                action={{ label: "Browse plans", href: "/#products", variant: "secondary" }}
+              />
             ) : (
               <div className="space-y-3">
                 {services.slice(0, 4).map((svc) => {
@@ -746,7 +878,12 @@ export function ClientBillingHub({
               </button>
             </div>
             {invoices.length === 0 ? (
-              <p className="text-xs text-zinc-400 py-4">No invoices generated yet.</p>
+              <EmptyState
+                compact
+                icon={<FileText className="size-4" />}
+                title="No invoices generated yet"
+                description="Invoices and payment receipts will appear here as soon as you activate or renew a service."
+              />
             ) : (
               <div className="space-y-3">
                 {invoices.slice(0, 4).map((inv) => (
@@ -806,7 +943,26 @@ export function ClientBillingHub({
 
           <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] overflow-hidden">
           {filteredServices.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-400">No services found for this filter.</div>
+            services.length === 0 ? (
+              <EmptyState
+                icon={<Server className="size-5" />}
+                title="No services on this account"
+                description="Launch a SparrowX game server, cloud database, or vault tier to manage renewals here."
+                action={{ label: "Explore services", href: "/#products" }}
+              />
+            ) : (
+              <EmptyState
+                compact
+                icon={<Search className="size-4" />}
+                title="No services match this filter"
+                description="Switch back to All to see every subscription linked to your account."
+                action={{
+                  label: "Show all services",
+                  onClick: () => setServiceStatusFilter("all"),
+                  variant: "secondary",
+                }}
+              />
+            )
           ) : (
             <div tabIndex={0} role="region" aria-label="Active services table" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">
@@ -1071,7 +1227,7 @@ export function ClientBillingHub({
               ))}
             </div>
 
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
               <input
                 type="search"
@@ -1079,16 +1235,35 @@ export function ClientBillingHub({
                 onChange={(e) => setInvoiceSearch(e.target.value)}
                 placeholder="Search invoice # or item…"
                 aria-label="Search invoices"
-                className="h-8 w-52 rounded-lg border border-white/[0.08] bg-[#000000] pl-8 pr-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/25"
+                className="min-h-[44px] sm:min-h-0 sm:h-8 w-full sm:w-56 rounded-lg border border-white/[0.08] bg-[#000000] pl-8 pr-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/25"
               />
             </div>
           </div>
 
           <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] overflow-hidden">
           {filteredInvoices.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-400">
-              {invoices.length === 0 ? "No invoices yet." : "No invoices match your current filter."}
-            </div>
+            invoices.length === 0 ? (
+              <EmptyState
+                icon={<FileText className="size-5" />}
+                title="No invoices yet"
+                description="When you purchase or renew a plan, downloadable invoices and receipts appear here."
+              />
+            ) : (
+              <EmptyState
+                compact
+                icon={<Search className="size-4" />}
+                title="No matching invoices"
+                description="No invoices match your active status filter or search query."
+                action={{
+                  label: "Clear filters",
+                  onClick: () => {
+                    setInvoiceStatusFilter("all");
+                    setInvoiceSearch("");
+                  },
+                  variant: "secondary",
+                }}
+              />
+            )
           ) : (
             <div tabIndex={0} role="region" aria-label="Invoices table" className="spx-responsive-table-wrap">
               <table className="text-left text-xs">

@@ -1149,7 +1149,7 @@ export function SovereignDatabaseStudio({
     "SELECT id, email, full_name, role FROM app_users WHERE status = 'active' LIMIT 5;"
   );
   const [landingRunning, setLandingRunning] = useState<boolean>(false);
-  const [landingLatency, setLandingLatency] = useState<string>("0.8ms");
+  const [landingLatency, setLandingLatency] = useState<string>("42ms");
   const [landingAuthEmail, setLandingAuthEmail] = useState<string>("");
   const [landingAuthPassword, setLandingAuthPassword] = useState<string>("");
   const [landingAuthLoading, setLandingAuthLoading] = useState<boolean>(false);
@@ -3836,14 +3836,14 @@ curl -s "https://api.sparrowx.net/api/gateway/v1?table=items&limit=5" -H "x-spar
                       <span className="text-white font-bold">Match #1 (vec-4891)</span>
                       <span className="text-[#3ECF8E] font-bold">98.4% Match</span>
                     </div>
-                    <p className="text-[11px] text-zinc-500">Cosine Distance: 0.016 • Latency: 1.1ms</p>
+                    <p className="text-[11px] text-zinc-500">Cosine Distance: 0.016 • Latency: 42ms</p>
                   </div>
                   <div className="p-3 rounded bg-[#171717] border border-[#262626] space-y-1">
                     <div className="flex justify-between">
                       <span className="text-white font-bold">Match #2 (vec-2901)</span>
                       <span className="text-[#3ECF8E] font-bold">96.8% Match</span>
                     </div>
-                    <p className="text-[11px] text-zinc-500">Cosine Distance: 0.032 • Latency: 1.3ms</p>
+                    <p className="text-[11px] text-zinc-500">Cosine Distance: 0.032 • Latency: 46ms</p>
                   </div>
                 </div>
               </div>

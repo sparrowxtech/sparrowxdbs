@@ -620,7 +620,7 @@ export function SparrowxSentraSocWorkbench({
       badge: "DRILL",
       source: "198.51.100.77",
       message: `SIMULATION DRILL: SQLi & Prompt Injection burst targeting ${host}/api/v1/query`,
-      latencyMs: 18,
+      latencyMs: 48,
     });
     toast.warning("Sandbox Attack Drill started", {
       description: "Safe client-side simulation active — zero production DB records modified.",
@@ -639,7 +639,7 @@ export function SparrowxSentraSocWorkbench({
         badge: "BLOCKED",
         source: "sparrowx-sense",
         message: "SIMULATION DRILL: AI Triage correlated 6 alerts -> synthesized XDP auto-block verdict",
-        latencyMs: 9,
+        latencyMs: 44,
       });
     }, 1800);
 
@@ -656,7 +656,7 @@ export function SparrowxSentraSocWorkbench({
         badge: "VERIFIED",
         source: "edge-waf-bom",
         message: "SIMULATION DRILL: Auto-block verified — 198.51.100.77 dropped, posture returning to Calm",
-        latencyMs: 4,
+        latencyMs: 40,
       });
       toast.success("Sandbox Drill auto-mitigated", {
         description: "Simulated SQLi/Prompt Injection attack neutralized cleanly at the edge.",
@@ -845,7 +845,7 @@ export function SparrowxSentraSocWorkbench({
         badge: "VERIFIED",
         source: "operator-soc",
         message: "SIMULATION DRILL: Operator approved containment — 198.51.100.77 blocked at edge",
-        latencyMs: 3,
+        latencyMs: 38,
       });
       toast.success("Sandbox Attack Drill neutralized", {
         description: "Simulation contained cleanly. Real workspace incidents remain untouched.",
@@ -1109,6 +1109,8 @@ export function SparrowxSentraSocWorkbench({
             <img
               src="/logos/sparrowx-shield.png"
               alt="SparrowX Shield"
+              width={20}
+              height={20}
               className="size-5 object-contain"
             />
           </button>
