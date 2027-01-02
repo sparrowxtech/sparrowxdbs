@@ -4,8 +4,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gamepad2,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
@@ -191,8 +195,16 @@ interface FreeStatusPayload {
     requireVerifiedEmail: boolean;
     requireDiscordOauth: boolean;
     requireDiscordGuild: boolean;
+    freePanelAccount?: { username: string | null; hasPassword: boolean } | null;
     existingFreeServer: ExistingServerView | null;
   } | null;
+}
+
+interface FreeCredentialsState {
+  panelUrl: string;
+  email: string;
+  username: string;
+  password: string;
 }
 
 function formatCountdown(iso: string): string {
@@ -383,6 +395,10 @@ function FreeHostingPage() {
   const [serverNames, setServerNames] = useState<Record<string, string>>({});
   const [deployingPlan, setDeployingPlan] = useState<string | null>(null);
   const [renewing, setRenewing] = useState(false);
+  const [credsOpen, setCredsOpen] = useState(false);
+  const [credsLoading, setCredsLoading] = useState(false);
+  const [credsData, setCredsData] = useState<FreeCredentialsState | null>(null);
+  const [credsShowPass, setCredsShowPass] = useState(false);
   const [policyAccepted, setPolicyAccepted] = useState(false);
   const [actionAlert, setActionAlert] = useState<FreeHostingAlert | null>(null);
 
@@ -504,8 +520,9 @@ function FreeHostingPage() {
         return;
       }
       setActionAlert(null);
-      toast.success(`${plan.name} server deployed! Opening panel shortly…`);
+      toast.success(`${plan.name} server deployed! Loading your Free Panel login…`);
       await loadStatus();
+      void handleCredentials("reveal", true);
     } catch {
       const alert: FreeHostingAlert = {
         title: "Network Error",
@@ -517,6 +534,60 @@ function FreeHostingPage() {
     } finally {
       setDeployingPlan(null);
     }
+  };
+
+  const handleCredentials = async (action: "reveal" | "reset", silentOpen = false) => {
+    setCredsLoading(true);
+    try {
+      const res = await fetch("/api/free-hosting/credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        panelUrl?: string;
+        email?: string;
+        username?: string;
+        password?: string;
+        resetApplied?: boolean;
+        error?: string;
+        code?: string;
+      };
+      if (!res.ok || !json.ok || !json.password || !json.email || !json.username) {
+        if (!silentOpen) {
+          const alert = classifyFreeHostingError(res.status, json.code, json.error);
+          setActionAlert(alert);
+          toast.error(alert.detail);
+        }
+        return;
+      }
+      setCredsData({
+        panelUrl: json.panelUrl || status?.panelUrl || "https://free.game.sparrowx.net",
+        email: json.email,
+        username: json.username,
+        password: json.password,
+      });
+      setCredsOpen(true);
+      if (action === "reset") {
+        setCredsShowPass(true);
+        toast.success("Free Panel password reset! Use the updated password below to sign in.");
+      }
+    } catch {
+      if (!silentOpen) {
+        toast.error("Unable to fetch Free Panel credentials right now.");
+      }
+    } finally {
+      setCredsLoading(false);
+    }
+  };
+
+  const copyCredField = (label: string, value: string) => {
+    void navigator.clipboard.writeText(value).then(
+      () => toast.success(`${label} copied to clipboard`),
+      () => toast.error(`Could not copy ${label}`),
+    );
   };
 
   const handleRenew = async (server: ExistingServerView) => {
@@ -853,15 +924,118 @@ function FreeHostingPage() {
                 >
                   Open Free Panel <ExternalLink className="size-3.5" />
                 </a>
-                <Link
-                  to="/game/dashboard"
-                  search={{}}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-zinc-200 hover:border-white/25"
+                <Button
+                  type="button"
+                  disabled={credsLoading}
+                  onClick={() => {
+                    if (credsOpen && credsData) {
+                      setCredsOpen(false);
+                    } else {
+                      void handleCredentials("reveal");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[0.06] hover:border-white/25"
                 >
-                  Panel Credentials
-                </Link>
+                  {credsLoading ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <KeyRound className="size-3.5 text-sky-400" />
+                  )}
+                  {credsOpen ? "Hide Panel Login" : "Panel Login Details"}
+                </Button>
               </div>
             </div>
+
+            {credsOpen && credsData && (
+              <div className="rounded-xl border border-sky-500/25 bg-[#0A0A0A] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-white">Free Game Panel Credentials</p>
+                    <p className="text-[11px] text-zinc-400">
+                      Sign in at{" "}
+                      <a
+                        href={credsData.panelUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-sky-400 underline hover:text-sky-300"
+                      >
+                        {credsData.panelUrl}
+                      </a>{" "}
+                      using your email or username and password below.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={credsLoading}
+                    onClick={() => void handleCredentials("reset")}
+                    className="rounded-lg border border-white/15 bg-white/[0.05] text-[11px] font-semibold text-zinc-200 hover:bg-white/10"
+                  >
+                    {credsLoading ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+                    Reset Panel Password
+                  </Button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3 text-xs">
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-wider text-zinc-500">Email</p>
+                      <p className="truncate font-mono text-zinc-200">{credsData.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyCredField("Email", credsData.email)}
+                      className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+                      aria-label="Copy panel email"
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-wider text-zinc-500">Username</p>
+                      <p className="truncate font-mono text-zinc-200">{credsData.username}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyCredField("Username", credsData.username)}
+                      className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+                      aria-label="Copy panel username"
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#050505] px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-wider text-zinc-500">Password</p>
+                      <p className="truncate font-mono text-zinc-200">
+                        {credsShowPass ? credsData.password : "••••••••••••••••"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setCredsShowPass((v) => !v)}
+                        className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+                        aria-label={credsShowPass ? "Hide password" : "Show password"}
+                      >
+                        {credsShowPass ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copyCredField("Password", credsData.password)}
+                        className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+                        aria-label="Copy panel password"
+                      >
+                        <Copy className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-2.5 text-xs text-zinc-300">

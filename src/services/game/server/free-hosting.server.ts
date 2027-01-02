@@ -16,6 +16,7 @@ import {
 import { isEmailVerifiedInDb } from "@/services/auth/server/email-verification.server";
 import * as ptero from "@/services/game/server/ptero.server";
 import * as db from "@/services/database/server/db.server";
+import { decryptText, encryptText, generatePassword, sanitizeUsername } from "@/services/platform/server/crypto.server";
 import type { MasterSsoClaims } from "@/services/auth/server/master-sso.server";
 
 const { Pool } = pg;
@@ -438,6 +439,9 @@ ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS last_user_login_at TIM
 ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS idle_empty_since TIMESTAMPTZ;
 ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS hibernated_at TIMESTAMPTZ;
 ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS hibernate_reason TEXT;
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS free_ptero_user_id INTEGER;
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS free_ptero_username TEXT;
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS free_ptero_password_enc TEXT;
 INSERT INTO public.free_hosting_plans (id, name, enabled, ram_mb, cpu_percent, disk_mb, databases_limit, backups_limit, allocations_limit, io_weight, slot_cap, allowed_egg_ids, startup_env, sort_order)
 VALUES
   ('free-lite', 'Free Lite', TRUE, 512, 75, 3072, 1, 0, 1, 100, 30, '[]'::jsonb, '{}'::jsonb, 1),
@@ -1142,6 +1146,7 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
   let isBanned = false;
   let banReason: string | null = null;
   let bannedAt: string | null = null;
+  let freePanelAccount: { username: string | null; hasPassword: boolean } | null = null;
 
   if (pool) {
     const countsRes = await pool.query<{ free_plan_id: string | null; cnt: string }>(
@@ -1191,6 +1196,33 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
             // Do not expose raw claimedIp in public/user status payload
             existingFreeServer = { ...mapped, claimedIp: null };
           }
+        }
+
+        const credRes = await pool
+          .query<{
+            ptero_username: string | null;
+            ptero_password_enc: string | null;
+            free_ptero_username: string | null;
+            free_ptero_password_enc: string | null;
+          }>(
+            `SELECT ptero_username, ptero_password_enc, free_ptero_username, free_ptero_password_enc
+               FROM public.clients
+              WHERE id = $1
+              LIMIT 1`,
+            [client.id],
+          )
+          .catch(() => null);
+        const credRow = credRes?.rows[0];
+        if (hasDedicatedFreePanel()) {
+          freePanelAccount = {
+            username: credRow?.free_ptero_username ?? null,
+            hasPassword: Boolean(credRow?.free_ptero_password_enc),
+          };
+        } else {
+          freePanelAccount = {
+            username: credRow?.ptero_username ?? client.ptero_username ?? null,
+            hasPassword: Boolean(credRow?.ptero_password_enc ?? client.ptero_password_enc),
+          };
         }
       }
     }
@@ -1253,9 +1285,276 @@ export async function getFreeHostingPublicStatus(claims: MasterSsoClaims | null)
           requireVerifiedEmail: config.requireVerifiedEmail,
           requireDiscordOauth: config.requireDiscordOauth,
           requireDiscordGuild: config.requireDiscordGuild,
+          freePanelAccount,
           existingFreeServer,
         }
       : null,
+  };
+}
+
+async function resolveOrCreateFreeClientRow(
+  pool: pg.Pool,
+  claims: MasterSsoClaims,
+): Promise<{
+  id: string;
+  email: string;
+  ptero_user_id: number | null;
+  ptero_username: string | null;
+  ptero_password_enc: string | null;
+  free_ptero_user_id: number | null;
+  free_ptero_username: string | null;
+  free_ptero_password_enc: string | null;
+} | null> {
+  const { resolveLiveClient } = await import("@/services/game/server/portal.server");
+  const liveClient = await resolveLiveClient(claims).catch(() => null);
+  const cleanEmail = claims.email.trim().toLowerCase();
+  const displayName = (claims.fullName || cleanEmail.split("@")[0] || "player").slice(0, 80);
+
+  if (!liveClient) {
+    const existingRes = await pool.query<{ id: string }>(
+      `SELECT id FROM public.clients WHERE lower(email) = $1 OR discord_id = $2 LIMIT 1`,
+      [cleanEmail, `google:${claims.sub}`],
+    );
+    let clientId = existingRes.rows[0]?.id ?? null;
+    if (!clientId) {
+      clientId = crypto.randomUUID();
+      await pool.query(
+        `INSERT INTO public.clients (id, discord_id, discord_username, email)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (discord_id) DO UPDATE SET email = EXCLUDED.email, discord_username = EXCLUDED.discord_username`,
+        [clientId, `google:${claims.sub}`, displayName, cleanEmail],
+      );
+      const refetch = await pool.query<{ id: string }>(
+        `SELECT id FROM public.clients WHERE lower(email) = $1 OR discord_id = $2 LIMIT 1`,
+        [cleanEmail, `google:${claims.sub}`],
+      );
+      clientId = refetch.rows[0]?.id ?? clientId;
+    }
+    const rowRes = await pool.query<{
+      id: string;
+      email: string | null;
+      ptero_user_id: number | null;
+      ptero_username: string | null;
+      ptero_password_enc: string | null;
+      free_ptero_user_id: number | null;
+      free_ptero_username: string | null;
+      free_ptero_password_enc: string | null;
+    }>(
+      `SELECT id, email, ptero_user_id, ptero_username, ptero_password_enc,
+              free_ptero_user_id, free_ptero_username, free_ptero_password_enc
+         FROM public.clients WHERE id = $1 LIMIT 1`,
+      [clientId],
+    );
+    const r = rowRes.rows[0];
+    if (!r) return null;
+    return {
+      ...r,
+      email: r.email || cleanEmail,
+    };
+  }
+
+  const extraRes = await pool
+    .query<{
+      free_ptero_user_id: number | null;
+      free_ptero_username: string | null;
+      free_ptero_password_enc: string | null;
+    }>(
+      `SELECT free_ptero_user_id, free_ptero_username, free_ptero_password_enc
+         FROM public.clients WHERE id = $1 LIMIT 1`,
+      [liveClient.id],
+    )
+    .catch(() => null);
+  const extra = extraRes?.rows[0];
+  return {
+    id: liveClient.id,
+    email: liveClient.email || cleanEmail,
+    ptero_user_id: liveClient.ptero_user_id,
+    ptero_username: liveClient.ptero_username,
+    ptero_password_enc: liveClient.ptero_password_enc,
+    free_ptero_user_id: extra?.free_ptero_user_id ?? null,
+    free_ptero_username: extra?.free_ptero_username ?? null,
+    free_ptero_password_enc: extra?.free_ptero_password_enc ?? null,
+  };
+}
+
+async function ensureFreePanelUserAccount(
+  pool: pg.Pool,
+  client: NonNullable<Awaited<ReturnType<typeof resolveOrCreateFreeClientRow>>>,
+  claims: MasterSsoClaims,
+): Promise<
+  | {
+      ok: true;
+      userId: number;
+      username: string;
+      email: string;
+      passwordEnc: string | null;
+      dedicated: boolean;
+    }
+  | { ok: false; error: string }
+> {
+  const freeTarget = ptero.getFreePteroTarget();
+  const cleanEmail = (client.email || claims.email).trim().toLowerCase();
+
+  if (!hasDedicatedFreePanel()) {
+    if (!client.ptero_user_id) {
+      return { ok: false, error: "Could not sync your game panel user account. Please sign in again." };
+    }
+    return {
+      ok: true,
+      userId: client.ptero_user_id,
+      username: client.ptero_username || cleanEmail.split("@")[0] || "player",
+      email: cleanEmail,
+      passwordEnc: client.ptero_password_enc,
+      dedicated: false,
+    };
+  }
+
+  try {
+    let liveUser: ptero.PteroUserAttributes | null = null;
+    if (client.free_ptero_user_id) {
+      const byId = await ptero.getUserById(client.free_ptero_user_id, freeTarget).catch(() => null);
+      if (byId && byId.email.trim().toLowerCase() === cleanEmail) {
+        liveUser = byId;
+      }
+    }
+    if (!liveUser) {
+      liveUser = await ptero.findUserByEmail(cleanEmail, freeTarget);
+    }
+
+    let passwordEnc: string | null = client.free_ptero_password_enc ?? null;
+    if (passwordEnc) {
+      try {
+        await decryptText(passwordEnc);
+      } catch {
+        passwordEnc = null;
+      }
+    }
+
+    if (!liveUser) {
+      const freshPassword = generatePassword();
+      const baseName = claims.fullName || cleanEmail.split("@")[0] || "player";
+      const firstName = baseName.replace(/[^a-zA-Z0-9 ._-]/g, "").slice(0, 40) || "Sparrow";
+      liveUser = await ptero.createUser(
+        {
+          email: cleanEmail,
+          username: sanitizeUsername(baseName, claims.sub),
+          firstName,
+          password: freshPassword,
+          rootAdmin: false,
+        },
+        freeTarget,
+      );
+      passwordEnc = await encryptText(freshPassword);
+    }
+
+    if (
+      client.free_ptero_user_id !== liveUser.id ||
+      client.free_ptero_username !== liveUser.username ||
+      (passwordEnc && client.free_ptero_password_enc !== passwordEnc)
+    ) {
+      await pool
+        .query(
+          `UPDATE public.clients
+              SET free_ptero_user_id = $2,
+                  free_ptero_username = $3,
+                  free_ptero_password_enc = COALESCE($4, free_ptero_password_enc)
+            WHERE id = $1`,
+          [client.id, liveUser.id, liveUser.username, passwordEnc],
+        )
+        .catch(() => {});
+    }
+
+    return {
+      ok: true,
+      userId: liveUser.id,
+      username: liveUser.username,
+      email: liveUser.email || cleanEmail,
+      passwordEnc,
+      dedicated: true,
+    };
+  } catch (err) {
+    const { sanitizeSecurityError } = await import("@/services/game/server/ptero-security-auditor.server");
+    return {
+      ok: false,
+      error: sanitizeSecurityError(
+        ptero.formatPteroError(err),
+        "Could not sync your free game panel user account. Please try again shortly.",
+      ),
+    };
+  }
+}
+
+export async function getOrResetFreePanelCredentialsForUser(params: {
+  claims: MasterSsoClaims;
+  reset?: boolean;
+}): Promise<
+  | {
+      ok: true;
+      panelUrl: string;
+      email: string;
+      username: string;
+      password: string;
+      resetApplied: boolean;
+    }
+  | { ok: false; code: string; status: number; error: string }
+> {
+  const pool = await ensureFreeHostingSchema();
+  if (!pool) return { ok: false, code: "DB_UNAVAILABLE", status: 503, error: "Database unavailable." };
+  if (!integrations().freePterodactyl) {
+    return {
+      ok: false,
+      code: "PANEL_UNAVAILABLE",
+      status: 503,
+      error: "Free game panel API is not configured on this server yet.",
+    };
+  }
+
+  const client = await resolveOrCreateFreeClientRow(pool, params.claims);
+  if (!client) {
+    return { ok: false, code: "CLIENT_SYNC_FAILED", status: 502, error: "Could not load your account record." };
+  }
+
+  const ensured = await ensureFreePanelUserAccount(pool, client, params.claims);
+  if (!ensured.ok) {
+    return { ok: false, code: "PANEL_USER_SYNC_FAILED", status: 502, error: ensured.error };
+  }
+
+  const freeTarget = ptero.getFreePteroTarget();
+  let plainPassword: string | null = null;
+  if (!params.reset && ensured.passwordEnc) {
+    plainPassword = await decryptText(ensured.passwordEnc).catch(() => null);
+  }
+
+  let resetApplied = false;
+  if (!plainPassword || params.reset) {
+    const newPassword = generatePassword();
+    await ptero.setUserPassword(ensured.userId, newPassword, freeTarget);
+    const nextEnc = await encryptText(newPassword);
+    if (ensured.dedicated) {
+      await pool.query(
+        `UPDATE public.clients
+            SET free_ptero_user_id = $2,
+                free_ptero_username = $3,
+                free_ptero_password_enc = $4
+          WHERE id = $1`,
+        [client.id, ensured.userId, ensured.username, nextEnc],
+      );
+    } else {
+      await db
+        .updateClient(client.id, { ptero_password_enc: nextEnc })
+        .catch(() => null);
+    }
+    plainPassword = newPassword;
+    resetApplied = true;
+  }
+
+  return {
+    ok: true,
+    panelUrl: freePanelUrl(),
+    email: ensured.email,
+    username: ensured.username,
+    password: plainPassword,
+    resetApplied,
   };
 }
 
@@ -1353,54 +1652,27 @@ export async function provisionFreeServerForUser(params: {
       };
     }
 
-    const { resolveLiveClient } = await import("@/services/game/server/portal.server");
-    const client = await resolveLiveClient(params.claims);
+    const client = await resolveOrCreateFreeClientRow(pool, params.claims);
     if (!client) {
       return {
         ok: false,
         code: "PANEL_USER_SYNC_FAILED",
         status: 502,
-        error: "Could not sync your game panel user account. Please sign in again.",
+        error: "Could not initialize your client account record. Please sign in again.",
       };
     }
 
     const freeTarget = ptero.getFreePteroTarget();
-    let freePteroUserId = client.ptero_user_id;
-    if (hasDedicatedFreePanel()) {
-      const cleanEmail = (client.email || params.claims.email).trim().toLowerCase();
-      let freeUser = await ptero.findUserByEmail(cleanEmail, freeTarget).catch(() => null);
-      if (!freeUser) {
-        const randBytes = crypto.getRandomValues(new Uint8Array(18));
-        const generatedPass =
-          Array.from(randBytes, (b) => b.toString(36)).join("").slice(0, 24) + "A1!";
-        const firstName =
-          (params.claims.name || cleanEmail.split("@")[0] || "Sparrow")
-            .replace(/[^a-zA-Z0-9 ._-]/g, "")
-            .slice(0, 40) || "Sparrow";
-        freeUser = await ptero
-          .createUser(
-            {
-              email: cleanEmail,
-              username: cleanEmail.split("@")[0] || "player",
-              firstName,
-              password: generatedPass,
-              rootAdmin: false,
-            },
-            freeTarget,
-          )
-          .catch(() => null);
-      }
-      freePteroUserId = freeUser?.id ?? null;
-    }
-
-    if (!freePteroUserId) {
+    const freeUserSync = await ensureFreePanelUserAccount(pool, client, params.claims);
+    if (!freeUserSync.ok) {
       return {
         ok: false,
         code: "PANEL_USER_SYNC_FAILED",
         status: 502,
-        error: "Could not sync your free game panel user account. Please sign in again.",
+        error: freeUserSync.error,
       };
     }
+    const freePteroUserId = freeUserSync.userId;
 
     const profile = await getClientFreeTierProfile(client.id);
     if (profile.isBanned) {

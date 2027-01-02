@@ -256,7 +256,7 @@ export async function createUser(
           b.toString(16).padStart(2, "0"),
         ).join("");
         candidateUsername = `${candidateUsername.slice(0, 18).replace(/[^a-z0-9]+$/, "") || "player"}_${randHex}`;
-        continue;
+        if (attempt < 2) continue;
       }
       throw err;
     }
@@ -264,21 +264,25 @@ export async function createUser(
   throw new Error("Unable to provision Pterodactyl user after username retries.");
 }
 
-export async function setUserPassword(userId: number, password: string) {
+export async function setUserPassword(userId: number, password: string, target?: PteroTarget) {
   const validUserId = assertValidPteroIntId(userId, "userId");
-  const u = (await app<PUser>(`/users/${validUserId}`)).attributes;
-  const updated = await app<PUser>(`/users/${validUserId}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      email: u.email,
-      username: u.username,
-      first_name: u.first_name?.trim() || "Sparrow",
-      last_name: u.last_name?.trim() || "Client",
-      language: u.language || "en",
-      root_admin: Boolean(u.root_admin),
-      password,
-    }),
-  });
+  const u = (await app<PUser>(`/users/${validUserId}`, {}, target)).attributes;
+  const updated = await app<PUser>(
+    `/users/${validUserId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        email: u.email,
+        username: u.username,
+        first_name: u.first_name?.trim() || "Sparrow",
+        last_name: u.last_name?.trim() || "Client",
+        language: u.language || "en",
+        root_admin: Boolean(u.root_admin),
+        password,
+      }),
+    },
+    target,
+  );
   return updated?.attributes ?? u;
 }
 

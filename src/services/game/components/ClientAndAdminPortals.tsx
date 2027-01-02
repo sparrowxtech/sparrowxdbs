@@ -177,9 +177,9 @@ export const SPARROWX_ROUTING_SERVICES: SparrowxCatalogService[] = [
     id: "game-hosting",
     name: "SparrowX Game Hosting",
     tagline: "NVMe Gen4 FiveM, SA-MP, Minecraft & Discord Bot servers with 1-click Game Control Panel SSO.",
-    domain: "sparrowx.net/game/dashboard",
-    prodUrl: "https://sparrowx.net/game/dashboard",
-    url: "/game/dashboard",
+    domain: "game.sparrowx.net",
+    prodUrl: "https://game.sparrowx.net",
+    url: "https://game.sparrowx.net",
     badge: "Game Cloud",
   },
   {
@@ -465,7 +465,7 @@ export function ClientPortalView({
         setOverviewDegraded(
           payload.billing?.degraded
             ? payload.billing.degradedReason ||
-                "Billing upstream is temporarily degraded. Your active services remain accessible."
+            "Billing upstream is temporarily degraded. Your active services remain accessible."
             : null,
         );
         if (payload.wallet.connected) {
@@ -632,11 +632,11 @@ export function ClientPortalView({
   if (isClientAreaView) {
     const currentAreaTab =
       activeNav === "Subscriptions & Due Dates" ||
-      activeNav === "Invoices & Billing" ||
-      activeNav === "Support Tickets" ||
-      activeNav === "Billing & Credits" ||
-      activeNav === "Plans & Subscriptions" ||
-      activeNav === "Profile Management"
+        activeNav === "Invoices & Billing" ||
+        activeNav === "Support Tickets" ||
+        activeNav === "Billing & Credits" ||
+        activeNav === "Plans & Subscriptions" ||
+        activeNav === "Profile Management"
         ? activeNav === "Plans & Subscriptions"
           ? "Billing & Credits"
           : activeNav
@@ -740,11 +740,10 @@ export function ClientPortalView({
               (currentAreaTab === "Billing & Credits" && tab.label === "Billing & SparrowX Coins");
             return (
               <button
-                className={`min-h-[44px] sm:min-h-0 flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
+                className={`min-h-[44px] sm:min-h-0 flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${active
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:text-foreground"
-                }`}
+                  }`}
                 key={tab.label}
                 onClick={() => onNavigate(tab.targetNav || tab.label)}
                 type="button"
@@ -800,11 +799,10 @@ export function ClientPortalView({
                           key={svc.id}
                           type="button"
                           onClick={() => setSelectedCatalogServiceId(svc.id)}
-                          className={`rounded-lg border p-3.5 text-left transition-all cursor-pointer ${
-                            isSelected
+                          className={`rounded-lg border p-3.5 text-left transition-all cursor-pointer ${isSelected
                               ? "border-primary bg-primary/10 ring-1 ring-primary/40"
                               : "border-border bg-background/60 hover:border-primary/40"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-foreground">{svc.name}</span>
@@ -1024,9 +1022,8 @@ export function ClientPortalView({
                         Next Renewal
                       </span>
                       <span
-                        className={`mt-1 text-base font-bold tabular-nums block ${
-                          dueSoonServicesCount > 0 ? "text-amber-300" : "text-white"
-                        }`}
+                        className={`mt-1 text-base font-bold tabular-nums block ${dueSoonServicesCount > 0 ? "text-amber-300" : "text-white"
+                          }`}
                       >
                         {nextRenewalLabel}
                       </span>
@@ -1080,11 +1077,10 @@ export function ClientPortalView({
                           type="button"
                           aria-pressed={serviceCategoryFilter === cat.id}
                           onClick={() => setServiceCategoryFilter(cat.id)}
-                          className={`min-h-[40px] sm:min-h-0 shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 sm:py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                            serviceCategoryFilter === cat.id
+                          className={`min-h-[40px] sm:min-h-0 shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 sm:py-1 text-[11px] font-medium transition-colors cursor-pointer ${serviceCategoryFilter === cat.id
                               ? "bg-white text-black font-semibold"
                               : "border border-white/[0.1] bg-[#080808] text-zinc-300 hover:text-white"
-                          }`}
+                            }`}
                         >
                           {cat.label}
                         </button>
@@ -1136,16 +1132,14 @@ export function ClientPortalView({
                         return (
                           <span
                             key={c.key}
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] ${
-                              isConnected
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] ${isConnected
                                 ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
                                 : "border-border bg-background/60 text-muted-foreground"
-                            }`}
+                              }`}
                           >
                             <span
-                              className={`size-1.5 rounded-full ${
-                                isConnected ? "bg-emerald-400" : "bg-zinc-500"
-                              }`}
+                              className={`size-1.5 rounded-full ${isConnected ? "bg-emerald-400" : "bg-zinc-500"
+                                }`}
                             />
                             <span>{c.label}</span>
                             {count > 0 && <strong className="text-foreground">({count})</strong>}
@@ -1226,11 +1220,10 @@ export function ClientPortalView({
                                       {healthLabel(item.healthState)}
                                     </span>
                                     <span
-                                      className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
-                                        isActiveStatus
+                                      className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${isActiveStatus
                                           ? "border-success/30 bg-success/10 text-success"
                                           : "border-destructive/30 bg-destructive/10 text-destructive"
-                                      }`}
+                                        }`}
                                     >
                                       {item.status}
                                     </span>
@@ -1261,11 +1254,10 @@ export function ClientPortalView({
                                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
                                     {isDueSoon && computedDays !== null && (
                                       <span
-                                        className={`rounded border px-1.5 py-0.5 font-semibold ${
-                                          computedDays < 0
+                                        className={`rounded border px-1.5 py-0.5 font-semibold ${computedDays < 0
                                             ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
                                             : "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                                        }`}
+                                          }`}
                                       >
                                         {computedDays < 0
                                           ? `Overdue ${Math.abs(computedDays)}d`
@@ -1276,11 +1268,10 @@ export function ClientPortalView({
                                     )}
                                     {item.invoiceStatus && (
                                       <span
-                                        className={`rounded border px-1.5 py-0.5 uppercase ${
-                                          hasUnpaid
+                                        className={`rounded border px-1.5 py-0.5 uppercase ${hasUnpaid
                                             ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
                                             : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                                        }`}
+                                          }`}
                                       >
                                         {item.invoiceNumber ? `${item.invoiceNumber}: ` : "Invoice: "}
                                         {item.invoiceStatus}
@@ -1394,11 +1385,10 @@ export function ClientPortalView({
                                     {srv.id}
                                   </span>
                                   <span
-                                    className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
-                                      srv.status === "Active"
+                                    className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${srv.status === "Active"
                                         ? "border-success/30 bg-success/10 text-success"
                                         : "border-destructive/30 bg-destructive/10 text-destructive"
-                                    }`}
+                                      }`}
                                   >
                                     {srv.status}
                                   </span>
@@ -2079,11 +2069,10 @@ export function ClientPortalView({
                   ].map((pkg) => (
                     <div
                       key={pkg.id}
-                      className={`relative flex flex-col justify-between rounded-2xl border p-6 transition-colors ${
-                        pkg.popular
+                      className={`relative flex flex-col justify-between rounded-2xl border p-6 transition-colors ${pkg.popular
                           ? "border-white/25 bg-[#0A0A0A] hover:border-white/40"
                           : "border-white/[0.08] bg-[#050505] hover:border-white/20"
-                      }`}
+                        }`}
                     >
                       {pkg.popular && (
                         <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-black">
@@ -2468,11 +2457,10 @@ export async function emitSecurityTelemetry(event: {
                 {activeTenant.planTier} Plan
               </span>
               <span
-                className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
-                  activeTenant.status === "Active"
+                className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${activeTenant.status === "Active"
                     ? "border-success/30 bg-success/10 text-success"
                     : "border-destructive/30 bg-destructive/10 text-destructive"
-                }`}
+                  }`}
               >
                 {activeTenant.status}
               </span>
@@ -2535,11 +2523,10 @@ export async function emitSecurityTelemetry(event: {
               </article>
 
               <article
-                className={`border p-4 ${
-                  activeTenant.sdkVerified
+                className={`border p-4 ${activeTenant.sdkVerified
                     ? "border-success/30 bg-background"
                     : "border-primary bg-primary/5"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={activeTenant.sdkVerified ? "text-success" : "text-primary"}>
@@ -3072,20 +3059,18 @@ export async function emitSecurityTelemetry(event: {
               const isEnabled = activeTenant.enabledModules.includes(mod.id);
               return (
                 <div
-                  className={`flex flex-col justify-between border p-4 ${
-                    isEnabled ? "border-primary bg-primary/5" : "border-border bg-background"
-                  }`}
+                  className={`flex flex-col justify-between border p-4 ${isEnabled ? "border-primary bg-primary/5" : "border-border bg-background"
+                    }`}
                   key={mod.id}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold">{mod.title}</h3>
                       <span
-                        className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold ${
-                          isEnabled
+                        className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold ${isEnabled
                             ? "bg-success/15 text-success"
                             : "bg-secondary text-muted-foreground"
-                        }`}
+                          }`}
                       >
                         {isEnabled ? "Enabled in Sidebar" : "Hidden"}
                       </span>
@@ -3305,7 +3290,7 @@ function AdminMasterAiBrainConsole({
       ``,
       `=== 3. LATEST AI BRAIN EXECUTIVE SYNTHESIS ===`,
       chatHistory.filter((t) => t.role === "assistant").slice(-1)[0]?.content ??
-        "Run an AI Brain query to include live conversational analysis.",
+      "Run an AI Brain query to include live conversational analysis.",
     ].join("\n");
 
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -3420,11 +3405,10 @@ function AdminMasterAiBrainConsole({
             {(focusedTenant ? [focusedTenant] : tenants).map((t) => (
               <div
                 key={t.id}
-                className={`flex flex-col gap-2 rounded-lg border p-3 transition-colors ${
-                  selectedTenantId === t.id
+                className={`flex flex-col gap-2 rounded-lg border p-3 transition-colors ${selectedTenantId === t.id
                     ? "border-primary/60 bg-primary/10"
                     : "border-border/80 bg-background/60 hover:border-primary/40"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -3433,11 +3417,10 @@ function AdminMasterAiBrainConsole({
                         {t.name}
                       </span>
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                          t.sdkVerified
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${t.sdkVerified
                             ? "bg-emerald-500/15 text-emerald-400"
                             : "bg-amber-500/15 text-amber-400"
-                        }`}
+                          }`}
                       >
                         {t.sdkVerified ? "Verified" : "Unverified"}
                       </span>
@@ -3595,11 +3578,10 @@ function AdminMasterAiBrainConsole({
                 latestAssistantTurns.map((turn) => (
                   <div
                     key={turn.id}
-                    className={`rounded-lg border p-3 text-xs leading-relaxed ${
-                      turn.role === "user"
+                    className={`rounded-lg border p-3 text-xs leading-relaxed ${turn.role === "user"
                         ? "ml-6 border-primary/40 bg-primary/10 text-foreground"
                         : "mr-2 border-border bg-background/90 text-foreground"
-                    }`}
+                      }`}
                   >
                     <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
                       <span className="font-semibold uppercase text-primary">
@@ -3789,11 +3771,10 @@ export function AdminPortalView({
               key={nav}
               type="button"
               onClick={() => onSelectAdminNav?.(nav)}
-              className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                isActive
+              className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer ${isActive
                   ? "bg-sky-500 text-black font-semibold"
                   : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-              }`}
+                }`}
             >
               {label}
             </button>
@@ -3942,11 +3923,10 @@ export function AdminPortalView({
                   const active = newModules.includes(m.id);
                   return (
                     <button
-                      className={`rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors ${
-                        active
+                      className={`rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors ${active
                           ? "border-primary bg-primary/15 text-primary"
                           : "border-border bg-background text-muted-foreground"
-                      }`}
+                        }`}
                       key={m.id}
                       onClick={() => toggleNewMod(m.id)}
                       type="button"
@@ -3978,11 +3958,10 @@ export function AdminPortalView({
                           {tenant.planTier}
                         </span>
                         <span
-                          className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
-                            tenant.status === "Active"
+                          className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${tenant.status === "Active"
                               ? "border-success/30 bg-success/10 text-success"
                               : "border-destructive/30 bg-destructive/10 text-destructive"
-                          }`}
+                            }`}
                         >
                           {tenant.status}
                         </span>
@@ -4091,11 +4070,10 @@ export function AdminPortalView({
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="text-base font-semibold">{tenant.name}</h2>
                       <span
-                        className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
-                          tenant.status === "Active"
+                        className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${tenant.status === "Active"
                             ? "border-success/30 bg-success/10 text-success"
                             : "border-destructive/30 bg-destructive/10 text-destructive"
-                        }`}
+                          }`}
                       >
                         {tenant.status}
                       </span>
@@ -4308,13 +4286,12 @@ export function AdminPortalView({
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold ${
-                          log.severity === "Critical"
+                        className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold ${log.severity === "Critical"
                             ? "border-destructive/30 bg-destructive/10 text-destructive"
                             : log.severity === "Warning"
                               ? "border-warning/30 bg-warning/10 text-warning"
                               : "border-info/30 bg-info/10 text-info"
-                        }`}
+                          }`}
                       >
                         {log.severity}
                       </span>
@@ -4494,7 +4471,7 @@ export function PortalLoginScreen({
     if (!result.user) {
       setLoginError(
         result.error ??
-          "Invalid email or password. Please verify your credentials or create a new account.",
+        "Invalid email or password. Please verify your credentials or create a new account.",
       );
       return;
     }
@@ -4668,11 +4645,10 @@ export function PortalLoginScreen({
       <header className="fixed top-0 left-0 right-0 z-50 w-full py-3 transform-gpu will-change-transform">
         <div className="mx-auto max-w-7xl px-3 sm:px-6">
           <div
-            className={`relative flex items-center justify-between gap-3 sm:gap-4 rounded-2xl md:rounded-full border px-4 py-2.5 sm:px-6 backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-300 ${
-              scrolled
+            className={`relative flex items-center justify-between gap-3 sm:gap-4 rounded-2xl md:rounded-full border px-4 py-2.5 sm:px-6 backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-300 ${scrolled
                 ? "border-white/20 bg-black/55 shadow-[0_16px_48px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.22),0_0_24px_rgba(249,115,22,0.12)]"
                 : "border-white/15 bg-black/40 shadow-[0_12px_36px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.18)]"
-            }`}
+              }`}
           >
             {/* Ambient Top Hairline Shimmer */}
             <div className="pointer-events-none absolute -top-px left-8 right-8 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
@@ -4709,11 +4685,10 @@ export function PortalLoginScreen({
                 <a
                   href="#free-scanner"
                   onClick={() => setActiveSection("free-scanner")}
-                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${
-                    activeSection === "free-scanner"
+                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${activeSection === "free-scanner"
                       ? "bg-white/10 text-white font-semibold shadow-xs"
                       : "text-zinc-400 hover:text-white hover:bg-white/5"
-                  }`}
+                    }`}
                 >
                   Free Scanner
                 </a>
@@ -4721,11 +4696,10 @@ export function PortalLoginScreen({
                 <a
                   href="#world-threats"
                   onClick={() => setActiveSection("world-threats")}
-                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${
-                    activeSection === "world-threats"
+                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${activeSection === "world-threats"
                       ? "bg-white/10 text-white font-semibold shadow-xs"
                       : "text-zinc-400 hover:text-white hover:bg-white/5"
-                  }`}
+                    }`}
                 >
                   Threats We Stop
                 </a>
@@ -4733,11 +4707,10 @@ export function PortalLoginScreen({
                 <a
                   href="#defense-grid"
                   onClick={() => setActiveSection("defense-grid")}
-                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${
-                    activeSection === "defense-grid"
+                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${activeSection === "defense-grid"
                       ? "bg-white/10 text-white font-semibold shadow-xs"
                       : "text-zinc-400 hover:text-white hover:bg-white/5"
-                  }`}
+                    }`}
                 >
                   What We Do
                 </a>
@@ -4745,11 +4718,10 @@ export function PortalLoginScreen({
                 <a
                   href="#pricing"
                   onClick={() => setActiveSection("pricing")}
-                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${
-                    activeSection === "pricing"
+                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${activeSection === "pricing"
                       ? "bg-white/10 text-white font-semibold shadow-xs"
                       : "text-zinc-400 hover:text-white hover:bg-white/5"
-                  }`}
+                    }`}
                 >
                   Contact Us
                 </a>
@@ -4757,11 +4729,10 @@ export function PortalLoginScreen({
                 <a
                   href="#how-it-works"
                   onClick={() => setActiveSection("how-it-works")}
-                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${
-                    activeSection === "how-it-works"
+                  className={`inline-flex items-center rounded-full px-3 py-1.5 transition-all whitespace-nowrap ${activeSection === "how-it-works"
                       ? "bg-white/10 text-white font-semibold shadow-xs"
                       : "text-zinc-400 hover:text-white hover:bg-white/5"
-                  }`}
+                    }`}
                 >
                   Onboarding
                 </a>
@@ -4959,340 +4930,340 @@ export function PortalLoginScreen({
 
       {/* EYE-CATCHING ANIMATED CYBER DEFENSE STARTUP LANDING PAGE */}
       <main className="relative z-10 pt-20 sm:pt-24">
-          {/* TOP FIRST: LIVE PUBLIC DOMAIN & API VULNERABILITY SCANNER (FIRST THING VISITORS SEE & USE) */}
-          <section id="free-scanner" className="mx-auto max-w-7xl px-4 sm:px-8 pt-4 pb-2 sm:pt-6 sm:pb-3 scroll-mt-24">
-            <LandingLiveSecurityScanner
-              onClaimAndProtectDomain={(domain, suggestedOrgName) => {
+        {/* TOP FIRST: LIVE PUBLIC DOMAIN & API VULNERABILITY SCANNER (FIRST THING VISITORS SEE & USE) */}
+        <section id="free-scanner" className="mx-auto max-w-7xl px-4 sm:px-8 pt-4 pb-2 sm:pt-6 sm:pb-3 scroll-mt-24">
+          <LandingLiveSecurityScanner
+            onClaimAndProtectDomain={(domain, suggestedOrgName) => {
+              setPrimaryDomain(domain);
+              setOrgName(suggestedOrgName);
+              openAuthGateway("signup");
+            }}
+            onOpenInstantCheckout={(_neededCredits, domain) => {
+              if (domain) {
                 setPrimaryDomain(domain);
-                setOrgName(suggestedOrgName);
-                openAuthGateway("signup");
-              }}
-              onOpenInstantCheckout={(_neededCredits, domain) => {
-                if (domain) {
-                  setPrimaryDomain(domain);
-                }
-                openAuthGateway("signup");
-              }}
-            />
-          </section>
+              }
+              openAuthGateway("signup");
+            }}
+          />
+        </section>
 
-          {/* HERO SECTION */}
-          <section className="mx-auto max-w-7xl px-4 sm:px-8 pt-6 pb-12 lg:pt-10 lg:pb-16">
-            <div className="grid gap-10 lg:grid-cols-12 items-center">
-              {/* Hero Left: Concise Value Proposition */}
-              <div className="lg:col-span-6 space-y-5">
-                <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-white leading-[1.08]">
-                  The threat world never sleeps.{" "}
-                  <span className="bg-gradient-to-r from-primary via-orange-400 to-amber-300 bg-clip-text text-transparent">
-                    Neither does your shield.
-                  </span>
-                </h1>
+        {/* HERO SECTION */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-8 pt-6 pb-12 lg:pt-10 lg:pb-16">
+          <div className="grid gap-10 lg:grid-cols-12 items-center">
+            {/* Hero Left: Concise Value Proposition */}
+            <div className="lg:col-span-6 space-y-5">
+              <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-white leading-[1.08]">
+                The threat world never sleeps.{" "}
+                <span className="bg-gradient-to-r from-primary via-orange-400 to-amber-300 bg-clip-text text-transparent">
+                  Neither does your shield.
+                </span>
+              </h1>
 
-                <p className="text-sm sm:text-base leading-relaxed text-zinc-300 max-w-xl">
-                  Autonomous edge WAF, AI prompt guardrails, and dedicated per-tenant database
-                  isolation—deployed in 60 seconds.
-                </p>
+              <p className="text-sm sm:text-base leading-relaxed text-zinc-300 max-w-xl">
+                Autonomous edge WAF, AI prompt guardrails, and dedicated per-tenant database
+                isolation—deployed in 60 seconds.
+              </p>
 
-                {/* Primary Hero CTAs */}
-                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => openAuthGateway("signup")}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-black transition-colors hover:bg-zinc-200"
-                  >
-                    <Shield className="size-4 shrink-0" />
-                    <span>Protect My App in 60s</span>
-                    <ArrowRight className="size-4 shrink-0" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openAuthGateway("signin")}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#262626] bg-[#0A0A0A] px-5 py-3.5 text-sm font-semibold text-white transition-all hover:border-zinc-600 hover:bg-zinc-900"
-                  >
-                    <LockKeyhole className="size-4 text-primary shrink-0" />
-                    <span>Sign In to SOC Console</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Hero Right: Clean Sovereign Protection Card */}
-              <div id="sovereign-architecture" className="lg:col-span-6">
-                <div className="relative rounded-2xl border border-[#1F1F1F] bg-black p-5 sm:p-6 shadow-[0_0_50px_rgba(0,0,0,0.9)] overflow-hidden space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F1F] pb-3.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="relative flex size-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full size-2.5 bg-emerald-400" />
-                      </span>
-                      <div>
-                        <div className="text-xs font-bold uppercase tracking-wider text-white">
-                          Sovereign Protection Engine
-                        </div>
-                        <div className="text-[10px] font-mono text-zinc-400">
-                          Status: <strong className="text-emerald-400">Isolated & Online</strong>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    Onboard your domain or server in seconds with isolated workspace telemetry and
-                    live edge protection.
-                  </p>
-
-                  {/* Actions Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1F1F1F]">
-                    <a
-                      href="#free-scanner"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-300 hover:text-white"
-                    >
-                      <Search className="size-3.5 text-primary" />
-                      <span>Use Public Domain Scanner</span>
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => openAuthGateway("signup")}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-black hover:opacity-95 cursor-pointer shadow-sm"
-                    >
-                      <span>Connect Your Domain</span>
-                      <ArrowUpRight className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* LIVE 3D SATELLITE HOST CONNECTION GLOBE & THREATS WE STOP */}
-          <section id="world-threats" className="mx-auto max-w-7xl px-4 sm:px-8 py-12 lg:py-16 border-t border-[#1F1F1F] scroll-mt-24">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="max-w-2xl">
-                <div className="text-xs font-mono font-bold uppercase tracking-wider text-primary">
-                  LIVE SATELLITE HOST TELEMETRY
-                </div>
-                <h2 className="mt-1.5 text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-                  Real-time host connections & threat interception.
-                </h2>
-              </div>
-              <a
-                href="#free-scanner"
-                className="inline-flex items-center gap-2 self-start md:self-auto rounded-xl border border-primary/40 bg-primary/10 px-4 py-2.5 text-xs font-bold text-primary hover:bg-primary/20 transition-all"
-              >
-                <Search className="size-3.5" />
-                <span>Scan Your Domain</span>
-              </a>
-            </div>
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  code: "OWASP A03 · SQLi",
-                  threat: "SQL Injection & DB Shield",
-                  defense: "Drops malicious UNION/SELECT/DROP payloads at the edge in <2ms.",
-                },
-                {
-                  code: "OWASP LLM01 · AI",
-                  threat: "AI Prompt Guardrails",
-                  defense: "Sanitizes prompts and blocks rogue MCP tool execution before LLM runs.",
-                },
-                {
-                  code: "MITRE T1110 · BOTNET",
-                  threat: "Botnet & Brute-Force Defense",
-                  defense: "Detects credential-stuffing bursts and exports 1-click firewall rules.",
-                },
-                {
-                  code: "OWASP A10 · SSRF",
-                  threat: "SSRF & Zero-Day Shield",
-                  defense: "Blocks internal metadata probes, dotfile leaks, and unpatched CVE scans.",
-                },
-              ].map((item) => (
-                <div
-                  key={item.threat}
-                  className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex flex-col justify-between hover:border-zinc-700 transition-all"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded">
-                        {item.code}
-                      </span>
-                      <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
-                    </div>
-                    <h3 className="mt-2.5 text-sm font-bold text-white">{item.threat}</h3>
-                    <p className="mt-1 text-xs text-zinc-400 leading-relaxed">{item.defense}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* 4 PILLARS OF AUTONOMOUS DEFENSE GRID */}
-          <section
-            id="defense-grid"
-            className="border-t border-[#1F1F1F] bg-[#050505] py-16 lg:py-20 scroll-mt-24"
-          >
-            <div className="mx-auto max-w-7xl px-4 sm:px-8">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-                    Four defense engines. One pitch-black command center.
-                  </h2>
-                </div>
+              {/* Primary Hero CTAs */}
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => openAuthGateway("signup")}
-                  className="inline-flex items-center gap-2 self-start md:self-auto rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-black transition-all hover:bg-zinc-200"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-black transition-colors hover:bg-zinc-200"
                 >
-                  <span>Select Your Modules & Launch</span>
-                  <ArrowRight className="size-3.5" />
+                  <Shield className="size-4 shrink-0" />
+                  <span>Protect My App in 60s</span>
+                  <ArrowRight className="size-4 shrink-0" />
                 </button>
-              </div>
 
-              <div className="mt-10 grid gap-6 md:grid-cols-2">
-                {modulePillars.map((mod) => {
-                  const IconComp = mod.icon;
-                  return (
-                    <div
-                      key={mod.id}
-                      className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-6 transition-all hover:border-zinc-700 flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-3">
-                          <span
-                            className={`grid size-10 place-items-center rounded-xl border bg-gradient-to-br ${mod.accent}`}
-                          >
-                            <IconComp className="size-5" />
-                          </span>
-                          <span className="rounded-full border border-[#262626] bg-black px-3 py-1 text-[11px] font-mono text-zinc-300">
-                            {mod.badge}
-                          </span>
-                        </div>
-                        <h3 className="mt-4 text-lg font-bold text-white">{mod.title}</h3>
-                        <p className="mt-1.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                          {mod.desc}
-                        </p>
-                      </div>
-
-                      <div className="mt-5 space-y-2 border-t border-[#1C1C1C] pt-4">
-                        {mod.capabilities.map((cap, idx) => (
-                          <div key={idx} className="flex items-center gap-2 text-xs text-zinc-300 font-sans">
-                            <CheckCircle2 className="size-3.5 text-primary shrink-0" />
-                            <span>{cap}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* PUBLIC PRICING, PACKAGES & 24-HOUR DONE-FOR-YOU AUDIT */}
-          <LandingPricingSection
-            onSelectPlanAndSignup={(selectedTier, modules) => {
-              setPlanTier(selectedTier);
-              setSelectedModules(modules);
-              openAuthGateway("signup");
-            }}
-            onOpenDirectPaymentModal={(credits, label) => {
-              setLandingNeededCredits(credits);
-              setLandingPaymentLabel(label);
-              setShowLandingPaymentModal(true);
-            }}
-          />
-
-          {/* VIRAL TRUST BADGE GENERATOR & AGENCY RESELLER PITCH */}
-          <ViralTrustBadgeAndOutreachSection
-            defaultDomain={
-              primaryDomain ? primaryDomain.replace(/^https?:\/\//, "") : "your-startup.io"
-            }
-            tenants={tenants}
-          />
-
-          {/* 3-STEP 60-SECOND ONBOARDING + EMBEDDED WORKSPACE LAUNCHPAD */}
-          <section id="how-it-works" className="mx-auto max-w-7xl px-4 sm:px-8 py-16 lg:py-20 scroll-mt-24">
-            <div className="grid gap-10 lg:grid-cols-12 items-start">
-              {/* Left 5 Cols: 3-Step Onboarding Flow */}
-              <div className="lg:col-span-5 space-y-6">
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                  Go from exposed to verified & protected in 3 steps.
-                </h2>
-                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                  You don&apos;t need to re-architect your stack. Create your workspace right here,
-                  verify ownership of your domain or API, and drop in our lightweight SDK
-                  middleware.
-                </p>
-
-                <div className="space-y-4">
-                  {[
-                    {
-                      num: "1",
-                      title: "Create Your Workspace & Choose Modules",
-                      desc: "Pick Web Security, AI Shield, Cloud Endpoints, or Compliance modules tailored to your stack.",
-                    },
-                    {
-                      num: "2",
-                      title: "Prove Ownership & Connect Telemetry",
-                      desc: "Verify your domain via DNS TXT or HTTP file and paste our 5-line Express, Next.js, Python, or Go middleware.",
-                    },
-                    {
-                      num: "3",
-                      title: "Monitor, Hunt & Block Threats Live",
-                      desc: "Watch real-time telemetry, run end-to-end health probes, and export firewall blocklists from your SOC console.",
-                    },
-                  ].map((step) => (
-                    <div
-                      key={step.num}
-                      className="flex items-start gap-3.5 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4"
-                    >
-                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-xs font-black text-white">
-                        {step.num}
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-bold text-white">{step.title}</h3>
-                        <p className="mt-1 text-xs text-zinc-400 leading-relaxed">{step.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Right 7 Cols: Embedded Auth / Workspace Launchpad */}
-              <div className="lg:col-span-7">{renderAuthCard()}</div>
-            </div>
-          </section>
-
-          {/* FOOTER */}
-          <footer className="border-t border-[#1F1F1F] bg-black py-8 px-4 sm:px-8">
-            <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
-              <div className="flex items-center gap-2.5">
-                <img src="/sparrowx-logo.png" alt="SparrowX Cyber Defense Platform" width={26} height={26} className="size-6.5 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(255,255,255,0.2)]" />
-                <span className="font-semibold text-zinc-300">SparrowX Cyber Defense</span>
-                <span>
-                  · Built to protect builders, startups, and enterprises from modern cyber attacks.
-                </span>
-              </div>
-              <div className="flex items-center gap-4">
                 <button
                   type="button"
                   onClick={() => openAuthGateway("signin")}
-                  className="hover:text-white transition-colors"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#262626] bg-[#0A0A0A] px-5 py-3.5 text-sm font-semibold text-white transition-all hover:border-zinc-600 hover:bg-zinc-900"
                 >
-                  Operator Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAuthGateway("signup")}
-                  className="text-primary font-semibold hover:underline"
-                >
-                  Get Protected →
+                  <LockKeyhole className="size-4 text-primary shrink-0" />
+                  <span>Sign In to SOC Console</span>
                 </button>
               </div>
             </div>
-          </footer>
-        </main>
+
+            {/* Hero Right: Clean Sovereign Protection Card */}
+            <div id="sovereign-architecture" className="lg:col-span-6">
+              <div className="relative rounded-2xl border border-[#1F1F1F] bg-black p-5 sm:p-6 shadow-[0_0_50px_rgba(0,0,0,0.9)] overflow-hidden space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F1F] pb-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="relative flex size-2.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full size-2.5 bg-emerald-400" />
+                    </span>
+                    <div>
+                      <div className="text-xs font-bold uppercase tracking-wider text-white">
+                        Sovereign Protection Engine
+                      </div>
+                      <div className="text-[10px] font-mono text-zinc-400">
+                        Status: <strong className="text-emerald-400">Isolated & Online</strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Onboard your domain or server in seconds with isolated workspace telemetry and
+                  live edge protection.
+                </p>
+
+                {/* Actions Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1F1F1F]">
+                  <a
+                    href="#free-scanner"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-300 hover:text-white"
+                  >
+                    <Search className="size-3.5 text-primary" />
+                    <span>Use Public Domain Scanner</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => openAuthGateway("signup")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-black hover:opacity-95 cursor-pointer shadow-sm"
+                  >
+                    <span>Connect Your Domain</span>
+                    <ArrowUpRight className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* LIVE 3D SATELLITE HOST CONNECTION GLOBE & THREATS WE STOP */}
+        <section id="world-threats" className="mx-auto max-w-7xl px-4 sm:px-8 py-12 lg:py-16 border-t border-[#1F1F1F] scroll-mt-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="text-xs font-mono font-bold uppercase tracking-wider text-primary">
+                LIVE SATELLITE HOST TELEMETRY
+              </div>
+              <h2 className="mt-1.5 text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                Real-time host connections & threat interception.
+              </h2>
+            </div>
+            <a
+              href="#free-scanner"
+              className="inline-flex items-center gap-2 self-start md:self-auto rounded-xl border border-primary/40 bg-primary/10 px-4 py-2.5 text-xs font-bold text-primary hover:bg-primary/20 transition-all"
+            >
+              <Search className="size-3.5" />
+              <span>Scan Your Domain</span>
+            </a>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                code: "OWASP A03 · SQLi",
+                threat: "SQL Injection & DB Shield",
+                defense: "Drops malicious UNION/SELECT/DROP payloads at the edge in <2ms.",
+              },
+              {
+                code: "OWASP LLM01 · AI",
+                threat: "AI Prompt Guardrails",
+                defense: "Sanitizes prompts and blocks rogue MCP tool execution before LLM runs.",
+              },
+              {
+                code: "MITRE T1110 · BOTNET",
+                threat: "Botnet & Brute-Force Defense",
+                defense: "Detects credential-stuffing bursts and exports 1-click firewall rules.",
+              },
+              {
+                code: "OWASP A10 · SSRF",
+                threat: "SSRF & Zero-Day Shield",
+                defense: "Blocks internal metadata probes, dotfile leaks, and unpatched CVE scans.",
+              },
+            ].map((item) => (
+              <div
+                key={item.threat}
+                className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4 flex flex-col justify-between hover:border-zinc-700 transition-all"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded">
+                      {item.code}
+                    </span>
+                    <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
+                  </div>
+                  <h3 className="mt-2.5 text-sm font-bold text-white">{item.threat}</h3>
+                  <p className="mt-1 text-xs text-zinc-400 leading-relaxed">{item.defense}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 4 PILLARS OF AUTONOMOUS DEFENSE GRID */}
+        <section
+          id="defense-grid"
+          className="border-t border-[#1F1F1F] bg-[#050505] py-16 lg:py-20 scroll-mt-24"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div>
+                <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                  Four defense engines. One pitch-black command center.
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => openAuthGateway("signup")}
+                className="inline-flex items-center gap-2 self-start md:self-auto rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-black transition-all hover:bg-zinc-200"
+              >
+                <span>Select Your Modules & Launch</span>
+                <ArrowRight className="size-3.5" />
+              </button>
+            </div>
+
+            <div className="mt-10 grid gap-6 md:grid-cols-2">
+              {modulePillars.map((mod) => {
+                const IconComp = mod.icon;
+                return (
+                  <div
+                    key={mod.id}
+                    className="rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-6 transition-all hover:border-zinc-700 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span
+                          className={`grid size-10 place-items-center rounded-xl border bg-gradient-to-br ${mod.accent}`}
+                        >
+                          <IconComp className="size-5" />
+                        </span>
+                        <span className="rounded-full border border-[#262626] bg-black px-3 py-1 text-[11px] font-mono text-zinc-300">
+                          {mod.badge}
+                        </span>
+                      </div>
+                      <h3 className="mt-4 text-lg font-bold text-white">{mod.title}</h3>
+                      <p className="mt-1.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                        {mod.desc}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 space-y-2 border-t border-[#1C1C1C] pt-4">
+                      {mod.capabilities.map((cap, idx) => (
+                        <div key={idx} className="flex items-center gap-2 text-xs text-zinc-300 font-sans">
+                          <CheckCircle2 className="size-3.5 text-primary shrink-0" />
+                          <span>{cap}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* PUBLIC PRICING, PACKAGES & 24-HOUR DONE-FOR-YOU AUDIT */}
+        <LandingPricingSection
+          onSelectPlanAndSignup={(selectedTier, modules) => {
+            setPlanTier(selectedTier);
+            setSelectedModules(modules);
+            openAuthGateway("signup");
+          }}
+          onOpenDirectPaymentModal={(credits, label) => {
+            setLandingNeededCredits(credits);
+            setLandingPaymentLabel(label);
+            setShowLandingPaymentModal(true);
+          }}
+        />
+
+        {/* VIRAL TRUST BADGE GENERATOR & AGENCY RESELLER PITCH */}
+        <ViralTrustBadgeAndOutreachSection
+          defaultDomain={
+            primaryDomain ? primaryDomain.replace(/^https?:\/\//, "") : "your-startup.io"
+          }
+          tenants={tenants}
+        />
+
+        {/* 3-STEP 60-SECOND ONBOARDING + EMBEDDED WORKSPACE LAUNCHPAD */}
+        <section id="how-it-works" className="mx-auto max-w-7xl px-4 sm:px-8 py-16 lg:py-20 scroll-mt-24">
+          <div className="grid gap-10 lg:grid-cols-12 items-start">
+            {/* Left 5 Cols: 3-Step Onboarding Flow */}
+            <div className="lg:col-span-5 space-y-6">
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                Go from exposed to verified & protected in 3 steps.
+              </h2>
+              <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                You don&apos;t need to re-architect your stack. Create your workspace right here,
+                verify ownership of your domain or API, and drop in our lightweight SDK
+                middleware.
+              </p>
+
+              <div className="space-y-4">
+                {[
+                  {
+                    num: "1",
+                    title: "Create Your Workspace & Choose Modules",
+                    desc: "Pick Web Security, AI Shield, Cloud Endpoints, or Compliance modules tailored to your stack.",
+                  },
+                  {
+                    num: "2",
+                    title: "Prove Ownership & Connect Telemetry",
+                    desc: "Verify your domain via DNS TXT or HTTP file and paste our 5-line Express, Next.js, Python, or Go middleware.",
+                  },
+                  {
+                    num: "3",
+                    title: "Monitor, Hunt & Block Threats Live",
+                    desc: "Watch real-time telemetry, run end-to-end health probes, and export firewall blocklists from your SOC console.",
+                  },
+                ].map((step) => (
+                  <div
+                    key={step.num}
+                    className="flex items-start gap-3.5 rounded-2xl border border-[#1F1F1F] bg-[#0A0A0A] p-4"
+                  >
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-xs font-black text-white">
+                      {step.num}
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-bold text-white">{step.title}</h3>
+                      <p className="mt-1 text-xs text-zinc-400 leading-relaxed">{step.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right 7 Cols: Embedded Auth / Workspace Launchpad */}
+            <div className="lg:col-span-7">{renderAuthCard()}</div>
+          </div>
+        </section>
+
+        {/* FOOTER */}
+        <footer className="border-t border-[#1F1F1F] bg-black py-8 px-4 sm:px-8">
+          <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+            <div className="flex items-center gap-2.5">
+              <img src="/sparrowx-logo.png" alt="SparrowX Cyber Defense Platform" width={26} height={26} className="size-6.5 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(255,255,255,0.2)]" />
+              <span className="font-semibold text-zinc-300">SparrowX Cyber Defense</span>
+              <span>
+                · Built to protect builders, startups, and enterprises from modern cyber attacks.
+              </span>
+            </div>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => openAuthGateway("signin")}
+                className="hover:text-white transition-colors"
+              >
+                Operator Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthGateway("signup")}
+                className="text-primary font-semibold hover:underline"
+              >
+                Get Protected →
+              </button>
+            </div>
+          </div>
+        </footer>
+      </main>
 
       {/* Instant Checkout Payment Modal on Landing Page */}
       {showLandingPaymentModal && (
