@@ -233,7 +233,7 @@ export async function paymenterRemoteFetch<T = unknown>(
       ...init,
       signal: controller.signal,
       headers: {
-        Accept: "application/json",
+        Accept: "application/vnd.api+json",
         "Content-Type": "application/json",
         Authorization: `Bearer ${cfg.apiKey}`,
         ...(init.headers || {}),
@@ -445,7 +445,8 @@ async function fetchRemotePaymenterUserData(email: string): Promise<{
       const prodRelId =
         prodRel && !Array.isArray(prodRel) && prodRel.id !== undefined ? String(prodRel.id) : "";
       const productName = String(
-        attrs.product_name ||
+        attrs.label ||
+          attrs.product_name ||
           (prodRelId ? productMap.get(prodRelId) : "") ||
           attrs.name ||
           `Game Service #${rid}`,

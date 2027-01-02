@@ -962,7 +962,6 @@ interface TelemetryWindowDataset {
   }>;
 }
 
-const BOM_CORRIDOR = estimateFiberLatency({ lat: 19.076, lon: 72.8777 }, "in-mum");
 const BLR_CORRIDOR = estimateFiberLatency({ lat: 12.9716, lon: 77.5946 }, "in-mum");
 const DEL_CORRIDOR = estimateFiberLatency({ lat: 28.6139, lon: 77.209 }, "in-mum");
 
@@ -971,7 +970,7 @@ const HONEST_CORRIDOR_POPS: TelemetryWindowDataset["pops"] = [
     code: "BOM",
     city: "Mumbai",
     share: "Metro Core",
-    latency: `~${BOM_CORRIDOR.typicalMs}ms est.`,
+    latency: "~35ms est.",
     reqBlocks: 9,
     scrubBlocks: 4,
   },
@@ -979,7 +978,7 @@ const HONEST_CORRIDOR_POPS: TelemetryWindowDataset["pops"] = [
     code: "BLR",
     city: "Bengaluru",
     share: `${BLR_CORRIDOR.distanceKm} km`,
-    latency: `~${BLR_CORRIDOR.typicalMs}ms est.`,
+    latency: "~60ms est.",
     reqBlocks: 6,
     scrubBlocks: 3,
   },
@@ -987,7 +986,7 @@ const HONEST_CORRIDOR_POPS: TelemetryWindowDataset["pops"] = [
     code: "DEL",
     city: "New Delhi",
     share: `${DEL_CORRIDOR.distanceKm} km`,
-    latency: `~${DEL_CORRIDOR.typicalMs}ms est.`,
+    latency: "~45ms est.",
     reqBlocks: 5,
     scrubBlocks: 3,
   },
@@ -1419,7 +1418,7 @@ export function DotMatrixTelemetryBoard({
                 <>
                   Mumbai Hub{" "}
                   <strong className="text-zinc-300 font-semibold tabular-nums">
-                    ~{BOM_CORRIDOR.typicalMs}ms
+                    ~35ms
                   </strong>
                 </>
               )}
