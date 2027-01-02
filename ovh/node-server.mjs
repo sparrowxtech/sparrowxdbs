@@ -4488,13 +4488,13 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" || req.method === "HEAD") {
       const qs = (reqUrl.includes("?") ? reqUrl.slice(reqUrl.indexOf("?")) : "").replace(/[\r\n]/g, "");
       const safeRelPath = `/${pathname.replace(/^\/+/, "").replace(/[\r\n]/g, "")}`;
-      if (pathname === "/game" || pathname.startsWith("/game/")) {
-    const html = <!doctype html>
+      if (normRetiredPath === "/game" || normRetiredPath.startsWith("/game/")) {
+        const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="refresh" content="3;url=https://game.sparrowx.net" />
+  <meta http-equiv="refresh" content="3;url=https://game.${SPARROWX_DOMAIN}" />
   <title>Service Moved — SparrowX</title>
   <style>
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #09090b; color: #e4e4e7; font-family: system-ui, sans-serif; }
@@ -4508,47 +4508,41 @@ const server = createServer(async (req, res) => {
   <div class="card">
     <h1>This portal has been disabled</h1>
     <p>SparrowX Game Hosting has moved to our new platform. Redirecting in <span id="t">3</span>s...</p>
-    <a href="https://game.sparrowx.net">Go to game.sparrowx.net →</a>
+    <a href="https://game.${SPARROWX_DOMAIN}">Go to game.${SPARROWX_DOMAIN} →</a>
   </div>
   <script>
     let s = 3;
     const el = document.getElementById("t");
     const timer = setInterval(() => {
       s--;
-      if (s <= 0) { clearInterval(timer); window.location.replace("https://game.sparrowx.net"); }
+      if (s <= 0) { clearInterval(timer); window.location.replace("https://game.${SPARROWX_DOMAIN}"); }
       else { el.textContent = s; }
     }, 1000);
   </script>
 </body>
-</html>;
+</html>`;
 
-    res.writeHead(410, {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      ...SECURITY_HEADERS,
-    });
-    res.end(req.method === "HEAD" ? undefined : html);
-    return;
-  }
+        res.writeHead(410, {
+          "Content-Type": "text/html; charset=utf-8",
+          "X-Robots-Tag": "noindex, nofollow",
+          "Cache-Control": "no-store",
+          ...SECURITY_HEADERS,
+        });
+        res.end(req.method === "HEAD" ? undefined : html);
+        return;
+      }
       if (isGameDashHost) {
         res.writeHead(301, {
-          Location: `https://${SPARROWX_DOMAIN}/game/dashboard${qs}`,
+          Location: `https://game.${SPARROWX_DOMAIN}${qs}`,
           "Cache-Control": "public, max-age=3600",
           ...SECURITY_HEADERS,
         });
         res.end();
         return;
       }
-      if (isGameWebHost) {
-        const gameSub =
-          pathname === "/" || pathname === "/game" || pathname === "/game/"
-            ? ""
-            : pathname.startsWith("/game/")
-              ? pathname.slice(5)
-              : pathname;
-        const safeGameSub = gameSub.replace(/[\r\n]/g, "");
+      if (isGameWebHost && host !== `game.${SPARROWX_DOMAIN}`) {
         res.writeHead(301, {
-          Location: `https://${SPARROWX_DOMAIN}/game${safeGameSub}${qs}`,
+          Location: `https://game.${SPARROWX_DOMAIN}${safeRelPath === "/" ? "" : safeRelPath}${qs}`,
           "Cache-Control": "public, max-age=3600",
           ...SECURITY_HEADERS,
         });
@@ -4629,9 +4623,9 @@ const server = createServer(async (req, res) => {
           cloud: "infra.sparrowx.net",
           vps: "infra.sparrowx.net",
           metal: "infra.sparrowx.net",
-          games: "sparrowx.net/game",
-          gmae: "sparrowx.net/game",
-          play: "sparrowx.net/game",
+          games: "game.sparrowx.net",
+          gmae: "game.sparrowx.net",
+          play: "game.sparrowx.net",
           files: "file.sparrowx.net",
           fiel: "file.sparrowx.net",
           drop: "file.sparrowx.net",
@@ -4652,10 +4646,7 @@ const server = createServer(async (req, res) => {
         }
         if (canonicalSubMap[sub]) {
           const destTarget = canonicalSubMap[sub];
-          const targetUrl =
-            destTarget === "sparrowx.net/game"
-              ? `${proto}://sparrowx.net/game${safeRelPath === "/" ? "" : safeRelPath}${qs}`
-              : `${proto}://${destTarget}${safeRelPath}${qs}`;
+          const targetUrl = `${proto}://${destTarget}${safeRelPath}${qs}`;
           res.writeHead(301, { Location: targetUrl, ...SECURITY_HEADERS });
           res.end();
           return;
