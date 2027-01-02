@@ -14,6 +14,7 @@ export type SubdomainKey =
   | "infra"
   | "game"
   | "game-dash"
+  | "free"
   | "drop"
   | "api"
   | "deploy";
@@ -60,6 +61,13 @@ export const SUBDOMAIN_PROFILES: Record<SubdomainKey, SubdomainProfile> = {
     canonicalHost: "game.dash.sparrowx.net",
     homePath: "/game/dashboard",
     dashboardPath: "/game/dashboard",
+    docsPath: "/docs/game",
+  },
+  free: {
+    key: "free",
+    canonicalHost: "free.sparrowx.net",
+    homePath: "/free-hosting",
+    dashboardPath: "/free-hosting",
     docsPath: "/docs/game",
   },
   drop: {
@@ -196,6 +204,9 @@ const SUBDOMAIN_ALIASES: Record<string, SubdomainKey> = {
   "game.dash": "game-dash",
   "game-dash": "game-dash",
   gamedash: "game-dash",
+  free: "free",
+  freegame: "free",
+  freehosting: "free",
   file: "drop",
   files: "drop",
   fiel: "drop",

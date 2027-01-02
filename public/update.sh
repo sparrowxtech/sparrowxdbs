@@ -3032,6 +3032,7 @@ PGRST_HOST_PORT="${PGRST_HOST_PORT:-3001}"
 PG_HOST_PORT="${PG_HOST_PORT:-5432}"
 DOMAIN_GAME_WEB="${DOMAIN_GAME_WEB:-game.${SPARROWX_DOMAIN}}"
 DOMAIN_GAME_DASH="${DOMAIN_GAME_DASH:-game.dash.${SPARROWX_DOMAIN}}"
+DOMAIN_GAME_FREE="${DOMAIN_GAME_FREE:-free.${SPARROWX_DOMAIN}}"
 DOMAIN_INFRA="${DOMAIN_INFRA:-infra.${SPARROWX_DOMAIN}}"
 DOMAIN_AI="${DOMAIN_AI:-ai.${SPARROWX_DOMAIN}}"
 DOMAIN_DEPLOY="${DOMAIN_DEPLOY:-deploy.${SPARROWX_DOMAIN}}"
@@ -3431,7 +3432,7 @@ if [ ! -s "${SSL_CERT}" ] || [ ! -s "${SSL_KEY}" ] || ! openssl x509 -in "${SSL_
     -keyout "${SSL_KEY}" \
     -out "${SSL_CERT}" \
     -subj "/CN=${SPARROWX_DOMAIN}" \
-    -addext "subjectAltName=DNS:${SPARROWX_DOMAIN},DNS:*.${SPARROWX_DOMAIN},DNS:${DOMAIN_INFRA},DNS:${DOMAIN_AI},DNS:${DOMAIN_DEPLOY},DNS:${DOMAIN_DPDP},DNS:dpd.${SPARROWX_DOMAIN},DNS:${DOMAIN_PHP},DNS:${DOMAIN_GAME_WEB},DNS:${DOMAIN_GAME_DASH},DNS:${DOMAIN_GAMESEC},DNS:${DOMAIN_NETSEC},DNS:${DOMAIN_GAME},DNS:panel.${SPARROWX_DOMAIN}" >/dev/null 2>&1; then
+    -addext "subjectAltName=DNS:${SPARROWX_DOMAIN},DNS:*.${SPARROWX_DOMAIN},DNS:${DOMAIN_INFRA},DNS:${DOMAIN_AI},DNS:${DOMAIN_DEPLOY},DNS:${DOMAIN_DPDP},DNS:dpd.${SPARROWX_DOMAIN},DNS:${DOMAIN_PHP},DNS:${DOMAIN_GAME_WEB},DNS:${DOMAIN_GAME_DASH},DNS:${DOMAIN_GAME_FREE},DNS:${DOMAIN_GAMESEC},DNS:${DOMAIN_NETSEC},DNS:${DOMAIN_GAME},DNS:panel.${SPARROWX_DOMAIN}" >/dev/null 2>&1; then
     openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
       -keyout "${SSL_KEY}" \
       -out "${SSL_CERT}" \
@@ -4114,6 +4115,49 @@ server {
     listen 80;
     listen 443 ssl;
     server_name ${DOMAIN_GAME_DASH};
+    ssl_certificate ${game_dash_ssl_cert};
+    ssl_certificate_key ${game_dash_ssl_key};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 150M;
+    server_tokens off;
+    resolver 127.0.0.11 valid=5s ipv6=off;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        set \$upstream_app http://sparrowx:3000;
+        proxy_pass \$upstream_app;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @sparrowx_host_fallback;
+    }
+
+    location @sparrowx_host_fallback {
+        set \$fallback_app http://${docker_host_ip}:${APP_HOST_PORT:-3000};
+        proxy_pass \$fallback_app;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+
+# 6b. Free Game Hosting Dashboard (${DOMAIN_GAME_FREE})
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name ${DOMAIN_GAME_FREE};
     ssl_certificate ${game_dash_ssl_cert};
     ssl_certificate_key ${game_dash_ssl_key};
     ssl_protocols TLSv1.2 TLSv1.3;
@@ -5098,7 +5142,7 @@ spx_service_enabled deploy  && PLATFORM_DOMAINS_ALL+=("${DOMAIN_DEPLOY}")
 spx_service_enabled db      && PLATFORM_DOMAINS_ALL+=("db.${SPARROWX_DOMAIN}")
 spx_service_enabled drop    && PLATFORM_DOMAINS_ALL+=("file.${SPARROWX_DOMAIN}")
 spx_service_enabled gateway && PLATFORM_DOMAINS_ALL+=("api.${SPARROWX_DOMAIN}")
-spx_service_enabled game    && PLATFORM_DOMAINS_ALL+=("${DOMAIN_GAME_WEB}" "${DOMAIN_GAME_DASH}")
+spx_service_enabled game    && PLATFORM_DOMAINS_ALL+=("${DOMAIN_GAME_WEB}" "${DOMAIN_GAME_DASH}" "${DOMAIN_GAME_FREE}")
 
 FAILED_PLAT_DOMAINS=()
 for _pd in "${PLATFORM_DOMAINS_ALL[@]}"; do

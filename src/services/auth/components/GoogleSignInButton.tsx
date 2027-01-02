@@ -16,7 +16,10 @@ interface OAuthSignInButtonsProps {
   className?: string;
 }
 
-function buildCanonicalOAuthHref(provider: "google" | "github", nextPath?: string): string {
+function buildCanonicalOAuthHref(
+  provider: "google" | "github" | "discord",
+  nextPath?: string,
+): string {
   const endpoint = `/api/auth/${provider}/login`;
   if (typeof window === "undefined") {
     return `${endpoint}?next=${encodeURIComponent(nextPath || "/")}`;
@@ -59,6 +62,15 @@ export function buildGithubLoginHref(nextPath?: string, options?: { scope?: stri
     return `${base}${base.includes("?") ? "&" : "?"}scope=${encodeURIComponent(options.scope)}`;
   }
   return base;
+}
+
+/**
+ * Builds the canonical Discord OAuth start URL.
+ * Always initiates on `https://sparrowx.net/api/auth/discord/login` for `*.sparrowx.net`
+ * so the CSRF state cookie matches the callback origin.
+ */
+export function buildDiscordLoginHref(nextPath?: string): string {
+  return buildCanonicalOAuthHref("discord", nextPath);
 }
 
 export function GoogleBrandIcon({ className = "size-4 shrink-0" }: { className?: string }) {

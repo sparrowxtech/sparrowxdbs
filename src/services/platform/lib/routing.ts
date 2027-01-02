@@ -5,6 +5,7 @@ export type RootRedirectTarget = {
     | "/gateway"
     | "/game"
     | "/game/dashboard"
+    | "/free-hosting"
     | "/infra"
     | "/deploy"
     | "/security";
@@ -19,6 +20,7 @@ export type SubdomainProduct =
   | "game"
   | "game-dash"
   | "game-panel"
+  | "free"
   | "infra"
   | "deploy";
 
@@ -33,6 +35,7 @@ const SUBDOMAIN_RULES: ReadonlyArray<{
 }> = [
   { prefixes: ["game.panel.", "panel."], product: "game-panel", route: null },
   { prefixes: ["game.dash.", "game-dash."], product: "game-dash", route: "/game/dashboard" },
+  { prefixes: ["free."], product: "free", route: "/free-hosting" },
   { prefixes: ["game.", "game-"], product: "game", route: "/game" },
   { prefixes: ["infra.", "metal.", "vps.", "cloud."], product: "infra", route: "/infra" },
   { prefixes: ["deploy."], product: "deploy", route: "/deploy" },
@@ -49,6 +52,7 @@ const ROUTING_FLAG_KEYS = new Set([
   "api",
   "gateway",
   "game",
+  "free",
   "infra",
   "metal",
   "vps",
@@ -124,6 +128,7 @@ export type CanonicalProductKey =
   | "deploy"
   | "game"
   | "game-dash"
+  | "free"
   | "netsec"
   | "gamesec";
 
@@ -138,6 +143,7 @@ const CANONICAL_PRODUCT_TARGETS: Record<
   deploy: { prodBase: "https://deploy.sparrowx.net", localPath: "/deploy" },
   game: { prodBase: "https://sparrowx.net/game", localPath: "/game" },
   "game-dash": { prodBase: "https://sparrowx.net/game/dashboard", localPath: "/game/dashboard" },
+  free: { prodBase: "https://free.sparrowx.net", localPath: "/free-hosting" },
   netsec: { prodBase: "https://netsec.sparrowx.net", localPath: "https://netsec.sparrowx.net" },
   gamesec: { prodBase: "https://netsec.sparrowx.net", localPath: "https://netsec.sparrowx.net" },
 };
@@ -225,6 +231,8 @@ export function resolveRootRedirectTarget(input: {
     destination = "/gateway";
   } else if (search.game === "1") {
     destination = "/game";
+  } else if (search.free === "1") {
+    destination = "/free-hosting";
   } else if (search.infra === "1" || search.metal === "1" || search.vps === "1") {
     destination = "/infra";
   } else if (search.deploy === "1") {

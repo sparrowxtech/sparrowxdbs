@@ -177,6 +177,7 @@ a_hosts = [
     f"game.{domain}",
     f"game.dash.{domain}",
     f"game.panel.{domain}",
+    f"free.{domain}",
     f"panel.{domain}",
     f"php.{domain}",
     f"netsec.{domain}",
