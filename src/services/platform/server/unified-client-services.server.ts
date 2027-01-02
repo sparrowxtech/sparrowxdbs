@@ -613,7 +613,10 @@ export async function getUnifiedClientOverview(
         priceCoins: ps.priceInr,
         expiresAt,
         createdAt: ps.createdAt ?? null,
-        dashboardUrl: meta.url,
+        dashboardUrl:
+          typeof ps.metadata?.remoteUrl === "string" && /^https?:\/\//i.test(ps.metadata.remoteUrl)
+            ? ps.metadata.remoteUrl
+            : meta.url,
         paymenterServiceId: ps.id,
         subscriptionStatus: ps.status,
         billingCycle: ps.billingCycle,

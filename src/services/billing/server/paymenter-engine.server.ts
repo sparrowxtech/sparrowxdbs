@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
 import { deriveFiveDigitUid, normalizeFiveDigitUid } from "@/services/auth/lib/user-uid";
-import { integrations } from "@/services/platform/server/config.server";
+import { env, integrations } from "@/services/platform/server/config.server";
 import type { SparrowxPayOrder } from "@/services/billing/server/sparrowx-pay.server";
 
 const { Pool } = pg;
@@ -186,8 +186,8 @@ export interface PaymenterRemoteStatus {
  * never throws when unset, and seamlessly falls back to the native persistent store.
  */
 export function getPaymenterRemoteConfig(): { url: string; apiKey: string } | null {
-  const rawUrl = (process.env.PAYMENTER_URL || "").trim().replace(/\/+$/, "");
-  const apiKey = (process.env.PAYMENTER_API_KEY || "").trim();
+  const rawUrl = (env("PAYMENTER_URL") || process.env.PAYMENTER_URL || "").trim().replace(/\/+$/, "");
+  const apiKey = (env("PAYMENTER_API_KEY") || process.env.PAYMENTER_API_KEY || "").trim();
   if (!rawUrl || !apiKey) return null;
   if (!/^https?:\/\//i.test(rawUrl)) return null;
   return { url: rawUrl, apiKey };
@@ -254,6 +254,280 @@ export async function getPaymenterRemoteStatus(): Promise<PaymenterRemoteStatus>
     mode: probe.ok ? "remote" : "native",
     ...(probe.ok ? {} : { error: probe.error }),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Live Remote Paymenter v1 JSON:API Sync (e.g. https://game.sparrowx.net/)
+// ---------------------------------------------------------------------------
+
+interface JsonApiResource {
+  id?: string | number;
+  type?: string;
+  attributes?: Record<string, unknown>;
+  relationships?: Record<string, { data?: { id?: string | number; type?: string } | Array<{ id?: string | number; type?: string }> | null }>;
+  [key: string]: unknown;
+}
+
+interface JsonApiPayload {
+  data?: JsonApiResource[] | JsonApiResource | null;
+  included?: JsonApiResource[];
+}
+
+function getJsonApiAttrs(item: JsonApiResource): Record<string, unknown> {
+  if (item && typeof item.attributes === "object" && item.attributes !== null) {
+    return item.attributes;
+  }
+  return item || {};
+}
+
+function mapRemoteServiceStatus(raw: unknown): PaymenterServiceStatus {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "active") return "active";
+  if (v === "suspended") return "suspended";
+  if (v === "cancelled" || v === "canceled") return "cancelled";
+  if (v === "terminated" || v === "expired") return "terminated";
+  return "pending";
+}
+
+function mapRemoteInvoiceStatus(raw: unknown): PaymenterInvoiceStatus {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "paid") return "paid";
+  if (v === "overdue") return "overdue";
+  if (v === "cancelled" || v === "canceled") return "cancelled";
+  if (v === "refunded") return "refunded";
+  return "unpaid";
+}
+
+function mapRemoteTicketStatus(raw: unknown): PaymenterTicketStatus {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "closed") return "closed";
+  if (v === "replied" || v === "answered") return "answered";
+  if (v === "awaiting_reply" || v === "pending") return "awaiting_reply";
+  return "open";
+}
+
+function mapRemoteTicketPriority(raw: unknown): PaymenterTicketPriority {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "urgent") return "urgent";
+  if (v === "high") return "high";
+  if (v === "low") return "low";
+  return "medium";
+}
+
+function mapRemoteTicketDepartment(raw: unknown): PaymenterTicketDepartment {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v.includes("bill") || v.includes("pay")) return "billing";
+  if (v.includes("sale")) return "sales";
+  if (v.includes("abuse")) return "abuse";
+  return "technical";
+}
+
+function mapRemoteBillingCycle(raw: unknown): PaymenterBillingCycle {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v.includes("quarter")) return "quarterly";
+  if (v.includes("semi")) return "semiannual";
+  if (v.includes("annu") || v.includes("year")) return "annual";
+  if (v.includes("one")) return "one_time";
+  return "monthly";
+}
+
+function toSafeNumber(val: unknown): number {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+}
+
+function toSafeIso(val: unknown, fallback: string): string {
+  if (typeof val === "string" && val.trim() && Number.isFinite(Date.parse(val))) {
+    return new Date(val).toISOString();
+  }
+  return fallback;
+}
+
+async function fetchRemotePaymenterUserData(email: string): Promise<{
+  ok: boolean;
+  found: boolean;
+  remoteUrl: string;
+  services: PaymenterService[];
+  invoices: PaymenterInvoice[];
+  tickets: PaymenterTicket[];
+} | null> {
+  const cfg = getPaymenterRemoteConfig();
+  if (!cfg) return null;
+
+  const clean = normalizeEmail(email);
+  if (!clean) return null;
+
+  const userRes = await paymenterRemoteFetch<JsonApiPayload>(
+    `/api/v1/admin/users?filter[email]=${encodeURIComponent(clean)}&per_page=10`,
+    { method: "GET" },
+  );
+  if (!userRes.ok) {
+    return { ok: false, found: false, remoteUrl: cfg.url, services: [], invoices: [], tickets: [] };
+  }
+
+  const rawUsers = Array.isArray(userRes.data?.data)
+    ? userRes.data.data
+    : userRes.data?.data
+      ? [userRes.data.data]
+      : [];
+  const matchedUser = rawUsers.find((u) => {
+    const attrs = getJsonApiAttrs(u);
+    return normalizeEmail(String(attrs.email || "")) === clean;
+  });
+
+  if (!matchedUser || matchedUser.id === undefined || matchedUser.id === null) {
+    return { ok: true, found: false, remoteUrl: cfg.url, services: [], invoices: [], tickets: [] };
+  }
+
+  const remoteUserId = String(matchedUser.id);
+  const uid = deriveFiveDigitUid(clean);
+
+  const [svcRes, invRes, tktRes] = await Promise.all([
+    paymenterRemoteFetch<JsonApiPayload>(
+      `/api/v1/admin/services?filter[user_id]=${encodeURIComponent(remoteUserId)}&include=product&per_page=100`,
+      { method: "GET" },
+    ),
+    paymenterRemoteFetch<JsonApiPayload>(
+      `/api/v1/admin/invoices?filter[user_id]=${encodeURIComponent(remoteUserId)}&per_page=100`,
+      { method: "GET" },
+    ),
+    paymenterRemoteFetch<JsonApiPayload>(
+      `/api/v1/admin/tickets?filter[user_id]=${encodeURIComponent(remoteUserId)}&per_page=50`,
+      { method: "GET" },
+    ),
+  ]);
+
+  const fallbackIso = nowIso();
+  const services: PaymenterService[] = [];
+  if (svcRes.ok && svcRes.data) {
+    const productMap = new Map<string, string>();
+    for (const inc of svcRes.data.included ?? []) {
+      if (inc.id !== undefined && String(inc.type || "").toLowerCase().includes("product")) {
+        const attrs = getJsonApiAttrs(inc);
+        const name = String(attrs.name || "").trim();
+        if (name) productMap.set(String(inc.id), name);
+      }
+    }
+    const rawServices = Array.isArray(svcRes.data.data)
+      ? svcRes.data.data
+      : svcRes.data.data
+        ? [svcRes.data.data]
+        : [];
+    for (const item of rawServices) {
+      if (item.id === undefined || item.id === null) continue;
+      const rid = String(item.id);
+      const attrs = getJsonApiAttrs(item);
+      const prodRel = item.relationships?.product?.data;
+      const prodRelId =
+        prodRel && !Array.isArray(prodRel) && prodRel.id !== undefined ? String(prodRel.id) : "";
+      const productName = String(
+        attrs.product_name ||
+          (prodRelId ? productMap.get(prodRelId) : "") ||
+          attrs.name ||
+          `Game Service #${rid}`,
+      ).trim();
+      const expiresIso = toSafeIso(attrs.expires_at ?? attrs.next_due_date, "") || undefined;
+      const priceVal = attrs.price ?? attrs.amount ?? 0;
+      services.push({
+        id: `paym_svc_${rid}`,
+        userEmail: clean,
+        userUid: uid,
+        serviceKey: "game",
+        productName,
+        planId: String(attrs.plan_id || prodRelId || "game-remote"),
+        billingCycle: mapRemoteBillingCycle(attrs.billing_cycle ?? attrs.period),
+        priceInr: toSafeNumber(priceVal),
+        currency: "INR",
+        status: mapRemoteServiceStatus(attrs.status),
+        nextDueDate: expiresIso,
+        expiresAt: expiresIso,
+        autoRenew: attrs.subscription_id ? true : Boolean(attrs.auto_renew),
+        provisionRef: `paymenter:${rid}`,
+        metadata: {
+          remotePaymenter: true,
+          remoteServiceId: rid,
+          remoteUrl: `${cfg.url}/services/${encodeURIComponent(rid)}`,
+          remoteCurrency: String(attrs.currency_code || attrs.currency || "INR"),
+        },
+        createdAt: toSafeIso(attrs.created_at, fallbackIso),
+        updatedAt: toSafeIso(attrs.updated_at, fallbackIso),
+      });
+    }
+  }
+
+  const invoices: PaymenterInvoice[] = [];
+  if (invRes.ok && invRes.data) {
+    const rawInvoices = Array.isArray(invRes.data.data)
+      ? invRes.data.data
+      : invRes.data.data
+        ? [invRes.data.data]
+        : [];
+    for (const item of rawInvoices) {
+      if (item.id === undefined || item.id === null) continue;
+      const rid = String(item.id);
+      const attrs = getJsonApiAttrs(item);
+      const total = toSafeNumber(attrs.total ?? attrs.amount ?? 0);
+      const dueIso = toSafeIso(attrs.due_at ?? attrs.due_date ?? attrs.created_at, fallbackIso);
+      const paidIso = toSafeIso(attrs.paid_at, "") || undefined;
+      const status = mapRemoteInvoiceStatus(attrs.status);
+      const invNumber = String(attrs.number || attrs.invoice_number || `PAYM-${rid}`);
+      invoices.push({
+        id: `paym_inv_${rid}`,
+        invoiceNumber: invNumber,
+        userEmail: clean,
+        userUid: uid,
+        status,
+        currency: "INR",
+        subtotalInr: total,
+        discountInr: 0,
+        taxInr: 0,
+        totalInr: total,
+        dueDate: dueIso,
+        paidAt: paidIso,
+        paymentGateway: typeof attrs.gateway === "string" ? attrs.gateway : undefined,
+        items: [
+          {
+            id: `paym_itm_${rid}`,
+            invoiceId: `paym_inv_${rid}`,
+            description: `Game Hosting Invoice #${invNumber}`,
+            quantity: 1,
+            unitPriceInr: total,
+            totalInr: total,
+          },
+        ],
+        createdAt: toSafeIso(attrs.created_at, fallbackIso),
+        updatedAt: toSafeIso(attrs.updated_at, fallbackIso),
+      });
+    }
+  }
+
+  const tickets: PaymenterTicket[] = [];
+  if (tktRes.ok && tktRes.data) {
+    const rawTickets = Array.isArray(tktRes.data.data)
+      ? tktRes.data.data
+      : tktRes.data.data
+        ? [tktRes.data.data]
+        : [];
+    for (const item of rawTickets) {
+      if (item.id === undefined || item.id === null) continue;
+      const rid = String(item.id);
+      const attrs = getJsonApiAttrs(item);
+      tickets.push({
+        id: `paym_tkt_${rid}`,
+        userEmail: clean,
+        userUid: uid,
+        subject: String(attrs.subject || `Support Ticket #${rid}`),
+        department: mapRemoteTicketDepartment(attrs.department),
+        priority: mapRemoteTicketPriority(attrs.priority),
+        status: mapRemoteTicketStatus(attrs.status),
+        messages: [],
+        createdAt: toSafeIso(attrs.created_at, fallbackIso),
+        updatedAt: toSafeIso(attrs.updated_at, fallbackIso),
+      });
+    }
+  }
+
+  return { ok: true, found: true, remoteUrl: cfg.url, services, invoices, tickets };
 }
 
 export interface ClientBillingDashboardData {
@@ -981,9 +1255,20 @@ export async function listAdminMembers(
 export async function listServicesForEmail(email: string): Promise<PaymenterService[]> {
   const clean = normalizeEmail(email);
   await reconcileTerminatedInfraPaymenterServices(clean).catch(() => 0);
-  return readDiskStore()
-    .services.filter((s) => normalizeEmail(s.userEmail) === clean)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const native = readDiskStore().services.filter((s) => normalizeEmail(s.userEmail) === clean);
+  const remote = await fetchRemotePaymenterUserData(clean).catch(() => null);
+  const merged = [...native];
+  if (remote?.ok && remote.services.length > 0) {
+    const seen = new Set(merged.map((s) => s.provisionRef || s.id));
+    for (const rsvc of remote.services) {
+      const key = rsvc.provisionRef || rsvc.id;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(rsvc);
+      }
+    }
+  }
+  return merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function listAllServices(filters?: {
@@ -1167,6 +1452,12 @@ export async function toggleServiceAutoRenew(
   email: string,
   autoRenew: boolean,
 ): Promise<PaymenterService> {
+  if (id.startsWith("paym_svc_")) {
+    const cfg = getPaymenterRemoteConfig();
+    const rid = id.slice("paym_svc_".length);
+    const portalLink = cfg ? `${cfg.url}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
+    throw new Error(`This game subscription is managed at ${portalLink}. Open it to update auto-renew.`);
+  }
   const clean = normalizeEmail(email);
   return withStoreLock(async () => {
     const store = readDiskStore();
@@ -1189,6 +1480,12 @@ export async function requestServiceCancellation(
   email: string,
   reason: string,
 ): Promise<PaymenterService> {
+  if (id.startsWith("paym_svc_")) {
+    const cfg = getPaymenterRemoteConfig();
+    const rid = id.slice("paym_svc_".length);
+    const portalLink = cfg ? `${cfg.url}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
+    throw new Error(`This game subscription is managed at ${portalLink}. Open it to request cancellation.`);
+  }
   const clean = normalizeEmail(email);
   const { svcSnapshot, hasOtherActiveSameKey } = await withStoreLock(async () => {
     const store = readDiskStore();
@@ -1336,6 +1633,12 @@ export async function createRenewalInvoiceForService(
   serviceId: string,
   callerEmail?: string,
 ): Promise<PaymenterInvoice> {
+  if (serviceId.startsWith("paym_svc_")) {
+    const cfg = getPaymenterRemoteConfig();
+    const rid = serviceId.slice("paym_svc_".length);
+    const portalLink = cfg ? `${cfg.url}/services/${encodeURIComponent(rid)}` : "https://game.sparrowx.net";
+    throw new Error(`This game subscription is renewed at ${portalLink}. Open it to pay or renew.`);
+  }
   return withStoreLock(async () => {
     const store = readDiskStore();
     const svc = store.services.find((s) => s.id === serviceId);
@@ -2991,7 +3294,7 @@ export async function getClientBillingDashboard(email: string): Promise<ClientBi
     }
   };
 
-  const [profile, services, invoices, tickets, gateways] = await Promise.all([
+  const [profile, nativeServices, nativeInvoices, nativeTickets, gateways, remoteData] = await Promise.all([
     safeRead("profile", () => getMemberProfile(clean), {
       email: clean,
       userUid: deriveFiveDigitUid(clean),
@@ -3000,11 +3303,54 @@ export async function getClientBillingDashboard(email: string): Promise<ClientBi
       createdAt: nowIso(),
       updatedAt: nowIso(),
     }),
-    safeRead("services", () => listServicesForEmail(clean), [] as PaymenterService[]),
+    safeRead("services", () => {
+      return reconcileTerminatedInfraPaymenterServices(clean)
+        .catch(() => 0)
+        .then(() =>
+          readDiskStore()
+            .services.filter((s) => normalizeEmail(s.userEmail) === clean)
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+        );
+    }, [] as PaymenterService[]),
     safeRead("invoices", () => listInvoicesForEmail(clean), [] as PaymenterInvoice[]),
     safeRead("tickets", () => listTicketsForEmail(clean), [] as PaymenterTicket[]),
     safeRead("gateways", () => listPaymentGateways(), [] as PaymenterGatewayConfig[]),
+    safeRead("remote_paymenter", () => fetchRemotePaymenterUserData(clean), null),
   ]);
+
+  // Merge remote Paymenter v1 services/invoices/tickets (https://game.sparrowx.net/) cleanly with native records
+  const services = [...nativeServices];
+  const invoices = [...nativeInvoices];
+  const tickets = [...nativeTickets];
+  let usedRemote = false;
+  if (remoteData?.ok && remoteData.found) {
+    usedRemote = true;
+    const seenSvc = new Set(services.map((s) => s.provisionRef || s.id));
+    for (const rsvc of remoteData.services) {
+      const key = rsvc.provisionRef || rsvc.id;
+      if (!seenSvc.has(key)) {
+        seenSvc.add(key);
+        services.push(rsvc);
+      }
+    }
+    const seenInv = new Set(invoices.map((i) => i.id));
+    for (const rinv of remoteData.invoices) {
+      if (!seenInv.has(rinv.id)) {
+        seenInv.add(rinv.id);
+        invoices.push(rinv);
+      }
+    }
+    const seenTkt = new Set(tickets.map((t) => t.id));
+    for (const rtkt of remoteData.tickets) {
+      if (!seenTkt.has(rtkt.id)) {
+        seenTkt.add(rtkt.id);
+        tickets.push(rtkt);
+      }
+    }
+    services.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    invoices.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    tickets.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
 
   let coinsBalance = 0;
   try {
@@ -3035,7 +3381,7 @@ export async function getClientBillingDashboard(email: string): Promise<ClientBi
     email: clean,
     userUid: profile.userUid || deriveFiveDigitUid(clean),
     memberStatus: profile.status,
-    source: "native",
+    source: usedRemote ? "remote" : "native",
     remoteConfigured,
     ...(profile.suspendedReason ? { suspendedReason: profile.suspendedReason } : {}),
     kpis: {
