@@ -49,6 +49,7 @@ import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
 import { OAuthSignInButtons } from "@/services/auth/components/GoogleSignInButton";
 import { DashboardSubscriptionLock } from "@/services/billing/components/DashboardSubscriptionLock";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 import { InfraDiagnosticsPanel } from "@/services/infra/components/InfraDiagnosticsPanel";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -5333,6 +5334,7 @@ SPARROWX_PAY_WEBHOOK_SECRET="your-webhook-signing-secret"`}
         />
       )}
 
+      <AdminQuickClientInspector isAdmin={isAdmin} />
       <SparrowxFooter service="infra" inPageAnchors={false} />
     </div>
   );

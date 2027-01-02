@@ -36,9 +36,9 @@ const GlobalEmailVerificationHost = lazy(() =>
   })),
 );
 
-const RowieSupportAssistant = lazy(() =>
-  import("@/services/support/components/RowieSupportAssistant").then((m) => ({
-    default: m.RowieSupportAssistant,
+const NeoSupportAssistant = lazy(() =>
+  import("@/services/support/components/NeoSupportAssistant").then((m) => ({
+    default: m.NeoSupportAssistant,
   })),
 );
 
@@ -423,7 +423,7 @@ function RootComponent() {
           <Suspense fallback={null}>
             <CookieConsentBanner />
             <GlobalEmailVerificationHost />
-            <RowieSupportAssistant />
+            <NeoSupportAssistant />
           </Suspense>
         </>
       )}

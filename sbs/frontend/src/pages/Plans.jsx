@@ -58,8 +58,8 @@ export default function Plans() {
             <span>Deploy Protected Infrastructure</span>
             <img
               src="/sparrowx-mascot.png"
-              alt="Rowie Emoji"
-              title="Rowie · 1 SparrowX Coin = ₹1 INR across all tiers"
+              alt="Neo Emoji"
+              title="Neo · 1 SparrowX Coin = ₹1 INR across all tiers"
               style={{
                 width: '48px',
                 height: '48px',

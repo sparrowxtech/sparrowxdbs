@@ -43,6 +43,7 @@ import { SubscriptionManager } from "@/services/game/components/SubscriptionMana
 import { Transactions } from "@/services/game/components/Transactions";
 import { DashboardSubscriptionLock } from "@/services/billing/components/DashboardSubscriptionLock";
 import { ServiceConfigGuard } from "@/components/ui/NotConfiguredNotice";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
 import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
 import {
@@ -1043,6 +1044,7 @@ function GameDashboard() {
       </main>
 
       {data && <TopUpDialog open={topUp} onOpenChange={setTopUp} demo={false} razorpay={data.integrations.razorpay} />}
+      <AdminQuickClientInspector isAdmin={Boolean(data?.isAdmin)} />
       <Toaster theme={dashTheme} position="bottom-right" />
     </div>
   );

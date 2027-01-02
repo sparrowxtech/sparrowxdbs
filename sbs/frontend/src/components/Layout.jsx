@@ -158,8 +158,8 @@ export default function Layout({ user, setToken }) {
           <div className="sidebar-card" style={{ position: 'relative' }}>
             <img
               src="/sparrowx-mascot.png"
-              alt="Rowie Sticker"
-              title="Rowie · SparrowX Engineer"
+              alt="Neo Sticker"
+              title="Neo · SparrowX Mini Helper Robot"
               style={{
                 position: 'absolute',
                 top: '-12px',

@@ -151,9 +151,9 @@ Route: `/db`. APIs: `api/db/{health,lifecycle,provision,query,realtime,summary}.
 
 Routes: `/drop`, `/f`, `/f/$id`.
 
-### `support/` (17) — chat, Rowie, errors
+### `support/` (17) — chat, Neo, errors
 
-`RowieSupportAssistant.tsx`, `RowieMascot3D.tsx`, `human-support-chat.server.ts`, `error-registry.ts`, `error-capture.ts`, `ServiceDisabledNotice.tsx`, `WhatsAppPlansToaster.tsx`.
+`NeoSupportAssistant.tsx`, `NeoMascot3D.tsx`, `human-support-chat.server.ts`, `error-registry.ts`, `error-capture.ts`, `ServiceDisabledNotice.tsx`, `WhatsAppPlansToaster.tsx`.
 
 Route: `/errors`. API: `api/support/live-chat.ts`. Docs page: `routes/docs/errors.tsx`.
 

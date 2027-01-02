@@ -50,6 +50,7 @@ import { SparrowxFooter } from "@/services/platform/components/SparrowxFooter";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { requestGlobalEmailVerification } from "@/services/auth/components/EmailVerificationModal";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 import { SparrowxWalletPill } from "@/services/billing/components/SparrowxWalletPill";
 import { UpiAutoPayModal } from "@/services/billing/components/UpiAutoPayModal";
 import { SparrowxCoinIcon } from "@/services/billing/components/SparrowxCoinVisuals";
@@ -4654,6 +4655,7 @@ export function SparrowxDropEngine() {
           </div>
         </div>
       )}
+      <AdminQuickClientInspector isAdmin={user?.admin === "yes"} />
     </div>
   );
 }

@@ -35,6 +35,11 @@ import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { ServiceDisabledNotice } from "@/services/support/components/ServiceDisabledNotice";
 import { isServiceTemporarilyDisabled } from "@/services/platform/lib/service-availability";
+import {
+  OAuthSignInButtons,
+  buildDiscordLoginHref,
+} from "@/services/auth/components/GoogleSignInButton";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 
 export const Route = createFileRoute("/free-hosting")({
   beforeLoad: () => {
@@ -67,7 +72,7 @@ export const Route = createFileRoute("/free-hosting")({
       },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_US" },
-      { property: "og:url", content: "https://sparrowx.net/free-hosting" },
+      { property: "og:url", content: "https://free.sparrowx.net/" },
       { property: "og:image", content: "https://sparrowx.net/sparrowx-logo.png" },
       { property: "og:image:type", content: "image/png" },
       { property: "og:image:width", content: "512" },
@@ -84,9 +89,9 @@ export const Route = createFileRoute("/free-hosting")({
       { name: "twitter:image:alt", content: "SparrowX Free Game Hosting India (Batch #1)" },
     ],
     links: [
-      { rel: "canonical", href: "https://sparrowx.net/free-hosting" },
-      { rel: "alternate", hrefLang: "en", href: "https://sparrowx.net/free-hosting" },
-      { rel: "alternate", hrefLang: "x-default", href: "https://sparrowx.net/free-hosting" },
+      { rel: "canonical", href: "https://free.sparrowx.net/" },
+      { rel: "alternate", hrefLang: "en", href: "https://free.sparrowx.net/" },
+      { rel: "alternate", hrefLang: "x-default", href: "https://free.sparrowx.net/" },
       { rel: "icon", href: "/sparrowx-logo.png", type: "image/png" },
       { rel: "shortcut icon", href: "/sparrowx-logo.png" },
       { rel: "apple-touch-icon", href: "/sparrowx-logo.png" },
@@ -502,7 +507,10 @@ function FreeHostingPage() {
       const res = await fetch("/api/free-hosting/provision", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(deviceFp ? { "x-sparrowx-device-fp": deviceFp } : {}),
+        },
         body: JSON.stringify({ planId: plan.id, eggId, serverName, ...(deviceFp ? { deviceFp } : {}) }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -1073,16 +1081,32 @@ function FreeHostingPage() {
             </div>
 
             {!u ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4">
-                <p className="text-xs text-zinc-300">
-                  Sign in with your SparrowX account to verify email, link Discord, and claim a free server.
-                </p>
-                <a
-                  href={`/login?next=${encodeURIComponent("/free-hosting")}`}
-                  className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200"
-                >
-                  Sign In to Claim
-                </a>
+              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-white">
+                      Sign in with Google, GitHub, or SparrowX &amp; Link Discord
+                    </p>
+                    <p className="text-[11px] text-zinc-400">
+                      Protected by SparrowX anti-alt verification (device fingerprint, IP/subnet check &amp; 1 free server per person).
+                    </p>
+                  </div>
+                  <a
+                    href={buildMasterHref(`/login?next=${encodeURIComponent(typeof window !== "undefined" && window.location.hostname.startsWith("free.") ? "https://free.sparrowx.net/" : "/free-hosting")}`)}
+                    className="rounded-xl border border-white/15 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/[0.1]"
+                  >
+                    Email Sign In
+                  </a>
+                </div>
+                <OAuthSignInButtons
+                  nextPath={
+                    typeof window !== "undefined" && window.location.hostname.startsWith("free.")
+                      ? "https://free.sparrowx.net/"
+                      : "/free-hosting"
+                  }
+                  layout="row"
+                  compact
+                />
               </div>
             ) : (
               <div className="grid gap-3 md:grid-cols-3">
@@ -1121,7 +1145,11 @@ function FreeHostingPage() {
                     <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
                   ) : (
                     <a
-                      href="/api/auth/discord/login?next=/free-hosting"
+                      href={buildDiscordLoginHref(
+                        typeof window !== "undefined" && window.location.hostname.startsWith("free.")
+                          ? "https://free.sparrowx.net/"
+                          : "/free-hosting",
+                      )}
                       className="rounded-md bg-white px-2.5 py-1 text-[10px] font-semibold text-black hover:bg-zinc-200"
                     >
                       Link
@@ -1504,6 +1532,7 @@ function FreeHostingPage() {
           </div>
         </section>
       </main>
+      <AdminQuickClientInspector autoDetectAdmin />
       <SparrowxFooter service="game" />
     </div>
   );

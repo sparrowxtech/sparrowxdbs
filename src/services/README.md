@@ -19,7 +19,7 @@ Each SparrowX product and platform capability lives in its own isolated folder u
 | `auth/` | 11 | Master SSO, sessions, email verification, anti-alt, login layout & service profiles | `login.tsx`, `api/auth/` |
 | `gateway/` | 6 | API Gateway portal, client SDK generator, webhook dispatcher, developer connection helpers | `gateway.tsx`, `api/gateway/` |
 | `drop/` | 1 | SparrowX Drop file transfer UI | `drop.tsx`, `f.index.tsx`, `f.$id.tsx` |
-| `support/` | 17 | Human support chat, Rowie mascot/assistant, WhatsApp plans, error capture/registry/docs | `errors.tsx`, `api/support/` |
+| `support/` | 17 | Human support chat, Neo mascot/assistant, WhatsApp plans, error capture/registry/docs | `errors.tsx`, `api/support/` |
 | `ai/` | 3 | SparrowX AI Brain Center and AI runtime BullMQ queue | — |
 | `platform/` | 51 | Landing page, navbar/footer, legal/story pages, SEO, routing, shared server config, crypto, SMTP, Redis rate-limit, backups | `index.tsx`, `story.tsx`, `terms.tsx`, `refund.tsx`, `__root.tsx`, `api/admin/`, `api/client/`, `api/health/`, `api/public/`, `api/system/` |
 

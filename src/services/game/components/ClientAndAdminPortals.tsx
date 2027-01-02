@@ -6,6 +6,7 @@ import { AdminPromoManager } from "@/services/billing/components/AdminPromoManag
 import { AdminPteroSecurityAuditor } from "@/services/game/components/AdminPteroSecurityAuditor";
 import { ClientBillingHub } from "@/services/billing/components/ClientBillingHub";
 import { AdminBillingConsole } from "@/services/billing/components/AdminBillingConsole";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 import {
   ServiceBillingDrawer,
   type BillingDrawerMode,
@@ -441,8 +442,110 @@ export function ClientPortalView({
   const [serviceCategoryFilter, setServiceCategoryFilter] = useState<
     "all" | "infra" | "game" | "db" | "deploy" | "shield" | "gateway" | "drop"
   >("all");
+  const [serviceTierFilter, setServiceTierFilter] = useState<"all" | "paid" | "free">("all");
+  const [serviceActionBusyId, setServiceActionBusyId] = useState<string | null>(null);
   const [serviceSearchQuery, setServiceSearchQuery] = useState("");
   const [copiedEndpointKey, setCopiedEndpointKey] = useState<string | null>(null);
+
+  const handleQuickRenewFreeServer = async (item: UnifiedServiceItem) => {
+    if (!item.freeServerId) return;
+    setServiceActionBusyId(item.id);
+    try {
+      const res = await fetch(
+        `/api/free-hosting/renew/${encodeURIComponent(item.freeServerId)}`,
+        { method: "POST", credentials: "include" },
+      );
+      const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Unable to renew free server right now.");
+      }
+      showToast(json.message || `Renewed ${item.name} successfully.`);
+      await loadUnifiedOverview();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Free server renewal failed.");
+    } finally {
+      setServiceActionBusyId(null);
+    }
+  };
+
+  const handleQuickToggleAutoRenew = async (item: UnifiedServiceItem) => {
+    if (!item.paymenterServiceId) return;
+    if (item.paymenterServiceId.startsWith("paym_svc_")) {
+      launchServiceDestination(item.dashboardUrl, item.name);
+      return;
+    }
+    const nextAutoRenew = !item.autoRenew;
+    setServiceActionBusyId(item.id);
+    setUnifiedOverview((prev) =>
+      prev
+        ? {
+            ...prev,
+            services: prev.services.map((s) =>
+              s.id === item.id ? { ...s, autoRenew: nextAutoRenew } : s,
+            ),
+          }
+        : prev,
+    );
+    try {
+      const res = await fetch("/api/billing/services", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_auto_renew",
+          serviceId: item.paymenterServiceId,
+          autoRenew: nextAutoRenew,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not update auto-renew.");
+      showToast(`Auto-renew ${nextAutoRenew ? "enabled" : "disabled"} for ${item.name}.`);
+      void loadUnifiedOverview();
+    } catch (err) {
+      setUnifiedOverview((prev) =>
+        prev
+          ? {
+              ...prev,
+              services: prev.services.map((s) =>
+                s.id === item.id ? { ...s, autoRenew: item.autoRenew } : s,
+              ),
+            }
+          : prev,
+      );
+      showToast(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setServiceActionBusyId(null);
+    }
+  };
+
+  const handleQuickRenewPaidService = async (item: UnifiedServiceItem) => {
+    if (!item.paymenterServiceId) return;
+    if (item.paymenterServiceId.startsWith("paym_svc_")) {
+      launchServiceDestination(item.dashboardUrl, item.name);
+      return;
+    }
+    setServiceActionBusyId(item.id);
+    try {
+      const res = await fetch("/api/billing/services", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "renew_now",
+          serviceId: item.paymenterServiceId,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string; invoice?: { invoiceNumber?: string } };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not create renewal invoice.");
+      showToast(`Renewal invoice ${json.invoice?.invoiceNumber ?? ""} ready.`);
+      setBillingDrawer({ open: true, mode: "client", tab: "invoices" });
+      void loadUnifiedOverview();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Renewal failed.");
+    } finally {
+      setServiceActionBusyId(null);
+    }
+  };
 
   const loadUnifiedOverview = async () => {
     if (typeof window === "undefined" || !currentUser?.email) return;
@@ -882,12 +985,15 @@ export function ClientPortalView({
                 return true;
               };
 
-              const filteredUnified = unifiedServices.filter((item) =>
-                matchesCategoryAndSearch(
+              const filteredUnified = unifiedServices.filter((item) => {
+                const isFreeItem = item.tierKind === "free" || item.priceCoins === 0;
+                if (serviceTierFilter === "free" && !isFreeItem) return false;
+                if (serviceTierFilter === "paid" && isFreeItem) return false;
+                return matchesCategoryAndSearch(
                   item.kind,
                   `${item.name} ${item.planName} ${item.platformLabel} ${item.endpoint} ${item.id} ${item.invoiceNumber ?? ""} ${item.paymenterServiceId ?? ""}`,
-                ),
-              );
+                );
+              });
               const inferTenantKind = (srv: ClientTenant): string => {
                 const hay = `${srv.name} ${srv.primaryDomain} ${srv.enabledModules.join(" ")}`.toLowerCase();
                 if (hay.includes("game") || hay.includes("fivem") || hay.includes("minecraft") || hay.includes("samp")) return "game";
@@ -898,7 +1004,10 @@ export function ClientPortalView({
                 if (hay.includes("infra") || hay.includes("vps") || hay.includes("vds")) return "infra";
                 return "shield";
               };
-              const filteredTenants = tenants.filter((srv) =>
+              const filteredTenants =
+                serviceTierFilter === "free"
+                  ? []
+                  : tenants.filter((srv) =>
                 matchesCategoryAndSearch(
                   inferTenantKind(srv),
                   `${srv.name} ${srv.primaryDomain} ${srv.id} ${srv.planTier} ${resolveServicePlatformLabel(srv)}`,
@@ -1073,6 +1182,28 @@ export function ClientPortalView({
                   {/* Category Filter & Quick Search */}
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 rounded-xl border border-border bg-card/70 p-3 min-w-0">
                     <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5">
+                      {(
+                        [
+                          { id: "all", label: "All Tiers" },
+                          { id: "paid", label: "Paid" },
+                          { id: "free", label: "Free" },
+                        ] as const
+                      ).map((tier) => (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          aria-pressed={serviceTierFilter === tier.id}
+                          onClick={() => setServiceTierFilter(tier.id)}
+                          className={`min-h-[40px] sm:min-h-0 shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            serviceTierFilter === tier.id
+                              ? "bg-primary text-primary-foreground"
+                              : "border border-white/[0.12] bg-[#080808] text-zinc-300 hover:text-white"
+                          }`}
+                        >
+                          {tier.label}
+                        </button>
+                      ))}
+                      <span className="mx-1 h-4 w-px bg-border shrink-0" aria-hidden="true" />
                       {categories.map((cat) => (
                         <button
                           key={cat.id}
@@ -1205,9 +1336,20 @@ export function ClientPortalView({
                             >
                               <div>
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-mono text-[10px] uppercase tracking-wider text-primary truncate">
-                                    {item.platformLabel}
-                                  </span>
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="font-mono text-[10px] uppercase tracking-wider text-primary truncate">
+                                      {item.platformLabel}
+                                    </span>
+                                    <span
+                                      className={`rounded px-1.5 py-0.2 font-mono text-[9px] font-semibold uppercase shrink-0 ${
+                                        item.tierKind === "free" || item.priceCoins === 0
+                                          ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                                          : "bg-purple-500/15 text-purple-300 border border-purple-500/30"
+                                      }`}
+                                    >
+                                      {item.tierKind === "free" || item.priceCoins === 0 ? "Free" : "Paid"}
+                                    </span>
+                                  </div>
                                   <div className="flex items-center gap-1.5 shrink-0">
                                     <span
                                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${healthBadgeClass(
@@ -1307,6 +1449,39 @@ export function ClientPortalView({
                                         {item.secondaryActionLabel} <ArrowUpRight className="ml-1 size-3" />
                                       </a>
                                     </Button>
+                                  )}
+                                  {item.canRenewFree && item.freeServerId && (
+                                    <Button
+                                      className="h-7 px-2.5 text-[11px]"
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={serviceActionBusyId === item.id}
+                                      onClick={() => void handleQuickRenewFreeServer(item)}
+                                    >
+                                      {serviceActionBusyId === item.id ? "Renewing…" : "Renew Free (+5d)"}
+                                    </Button>
+                                  )}
+                                  {item.paymenterServiceId && !item.paymenterServiceId.startsWith("paym_svc_") && (
+                                    <>
+                                      <Button
+                                        className="h-7 px-2 text-[11px]"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={serviceActionBusyId === item.id}
+                                        onClick={() => void handleQuickToggleAutoRenew(item)}
+                                      >
+                                        {item.autoRenew ? "Auto-Renew: On" : "Auto-Renew: Off"}
+                                      </Button>
+                                      <Button
+                                        className="h-7 px-2 text-[11px]"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={serviceActionBusyId === item.id}
+                                        onClick={() => void handleQuickRenewPaidService(item)}
+                                      >
+                                        Renew
+                                      </Button>
+                                    </>
                                   )}
                                   <Button
                                     className="h-7 px-2 text-[11px]"
@@ -2399,6 +2574,8 @@ export function ClientPortalView({
           }}
           customerEmail={currentUser?.email}
         />
+
+        <AdminQuickClientInspector isAdmin={currentUser?.role === "admin"} />
       </div>
     );
   }

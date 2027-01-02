@@ -35,6 +35,10 @@ export interface UnifiedServiceItem {
   secondaryActionLabel?: string;
   secondaryActionUrl?: string;
   // Paymenter subscription, invoice & health linkage (optional for backwards compatibility)
+  tierKind?: "free" | "paid";
+  freeServerId?: string | null;
+  canRenewFree?: boolean;
+  remoteService?: boolean;
   paymenterServiceId?: string | null;
   subscriptionStatus?: string | null;
   billingCycle?: string | null;
@@ -196,7 +200,7 @@ export async function getUnifiedClientOverview(
     panelUrl: panelUrl(),
   };
 
-  const [gameRes, dbRes, deployRes, infraRes, billingRes] = await Promise.allSettled([
+  const [gameRes, freeGameRes, dbRes, deployRes, infraRes, billingRes] = await Promise.allSettled([
     // 1. SparrowX Game Hosting (PostgreSQL clients + subscriptions + live Pterodactyl servers)
     (async () => {
       const client = ints.database ? await db.findClientByEmail(email) : null;
@@ -215,6 +219,12 @@ export async function getUnifiedClientOverview(
         })(),
       ]);
       return { client, subs, txs, pteroServers };
+    })(),
+
+    // 1b. SparrowX Free Game Hosting (dedicated free Pterodactyl pool)
+    (async () => {
+      const { getFreeHostingPublicStatus } = await import("@/services/game/server/free-hosting.server");
+      return getFreeHostingPublicStatus(claims);
     })(),
 
     // 2. SparrowX Cloud DB (Sovereign PostgreSQL databases scoped strictly to this user)
@@ -354,6 +364,7 @@ export async function getUnifiedClientOverview(
       services.push({
         id: `game-sub-${s.id}`,
         kind: "game",
+        tierKind: s.priceCoins <= 0 ? "free" : "paid",
         platformLabel: "SparrowX Game Hosting",
         name: `${s.planName} (${s.serviceType.toUpperCase()})`,
         planName: s.planName,
@@ -366,6 +377,47 @@ export async function getUnifiedClientOverview(
         dashboardUrl: "/game/dashboard",
         secondaryActionLabel: "Panel Auto-Login",
         secondaryActionUrl: "/api/game/panel-sso?next=%2F",
+      });
+    }
+  }
+
+  // Process Free Game Hosting Server (dedicated free tier)
+  if (freeGameRes.status === "fulfilled") {
+    const freeSrv = freeGameRes.value?.user?.existingFreeServer;
+    if (freeSrv && freeSrv.status !== "deleted") {
+      connectors.game = "connected";
+      const statusLabel =
+        freeSrv.status === "active"
+          ? "Active"
+          : freeSrv.status === "suspended"
+            ? "Suspended"
+            : freeSrv.status === "expired"
+              ? "Expired"
+              : freeSrv.status;
+      const freeSpecs: string[] = [];
+      if (freeSrv.ramMb > 0) freeSpecs.push(`${freeSrv.ramMb} MB RAM`);
+      if (freeSrv.cpuPct > 0) freeSpecs.push(`${freeSrv.cpuPct}% vCPU`);
+      if (freeSrv.diskMb > 0) freeSpecs.push(`${Math.round(freeSrv.diskMb / 1024)} GB NVMe`);
+      services.push({
+        id: `free-srv-${freeSrv.id}`,
+        kind: "game",
+        tierKind: "free",
+        freeServerId: freeSrv.id,
+        canRenewFree: true,
+        platformLabel: "SparrowX Free Game",
+        name: freeSrv.serverName,
+        planName: `${freeSrv.planName} · Free Tier`,
+        status: statusLabel,
+        endpoint: freeSrv.address || "free.game.sparrowx.net",
+        specs: freeSpecs,
+        priceCoins: 0,
+        expiresAt: freeSrv.nextRenewAt ?? null,
+        createdAt: freeSrv.createdAt ?? null,
+        dashboardUrl: "/free-hosting",
+        secondaryActionLabel: "Free Panel",
+        secondaryActionUrl: freeSrv.pteroIdentifier
+          ? `https://free.game.sparrowx.net/server/${encodeURIComponent(freeSrv.pteroIdentifier)}`
+          : "https://free.game.sparrowx.net",
       });
     }
   }
@@ -520,6 +572,8 @@ export async function getUnifiedClientOverview(
           matchedPay.status === "active" && days !== null && days >= -3 && days <= 7;
         item.expiresAt = expiresAt;
         item.priceCoins = item.priceCoins ?? matchedPay.priceInr;
+        item.tierKind = item.tierKind ?? ((item.priceCoins ?? matchedPay.priceInr) <= 0 ? "free" : "paid");
+        item.remoteService = matchedPay.id.startsWith("paym_svc_");
         item.paymenterServiceId = matchedPay.id;
         item.subscriptionStatus = matchedPay.status;
         item.billingCycle = matchedPay.billingCycle;
@@ -617,6 +671,8 @@ export async function getUnifiedClientOverview(
           typeof ps.metadata?.remoteUrl === "string" && /^https?:\/\//i.test(ps.metadata.remoteUrl)
             ? ps.metadata.remoteUrl
             : meta.url,
+        tierKind: ps.priceInr <= 0 ? "free" : "paid",
+        remoteService: ps.id.startsWith("paym_svc_"),
         paymenterServiceId: ps.id,
         subscriptionStatus: ps.status,
         billingCycle: ps.billingCycle,

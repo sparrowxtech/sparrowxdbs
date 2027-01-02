@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { sanitizePublicUiError } from "@/services/platform/lib/sanitize-public-error";
 import { DeployAppShell } from "@/services/deploy/components/DeployAppShell";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 import { buildGithubLoginHref } from "@/services/auth/components/GoogleSignInButton";
 import {
   formatRelativeTime,
@@ -769,6 +770,7 @@ export function SparrowxDeployDashboard() {
           )
         )}
       </div>
+      <AdminQuickClientInspector autoDetectAdmin />
     </DeployAppShell>
   );
 }

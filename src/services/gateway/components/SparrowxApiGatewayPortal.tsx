@@ -24,6 +24,7 @@ import {
   Plus,
   ChevronDown,
 } from "lucide-react";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 import {
   authenticateAppUserFromBackend,
   fetchAppUserByEmailFromBackend,
@@ -975,6 +976,7 @@ print(response.json())`;
       </main>
 
       {/* Footer */}
+      <AdminQuickClientInspector isAdmin={user?.admin === "yes"} />
       <SparrowxFooter service="api" />
     </div>
   );

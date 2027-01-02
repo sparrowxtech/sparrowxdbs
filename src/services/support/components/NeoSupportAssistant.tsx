@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
-import { RowieMascot3D } from "@/services/support/components/RowieMascot3D";
+import { NeoMascot3D } from "@/services/support/components/NeoMascot3D";
 import {
   buildWhatsAppSupportUrl,
   DISCORD_SUPPORT_URL,
@@ -9,23 +9,23 @@ import {
 import { DiscordLogo, WhatsAppGlyph } from "@/services/support/components/SupportChannelButtons";
 import { IAAS_ONLY_REVIEW_MODE } from "@/services/security/lib/compliance-mode";
 
-export const OPEN_ROWIE_ASSISTANT_EVENT = "spx:open-rowie-assistant";
+export const OPEN_NEO_ASSISTANT_EVENT = "spx:open-neo-assistant";
 
-export function openRowieSupportAssistant(message?: string) {
+export function openNeoSupportAssistant(message?: string) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent(OPEN_ROWIE_ASSISTANT_EVENT, {
+    new CustomEvent(OPEN_NEO_ASSISTANT_EVENT, {
       detail: { prompt: message },
     }),
   );
 }
 
 /**
- * Lightweight global Rowie launcher.
- * Clicking Rowie anywhere on the site opens a compact WhatsApp & Discord
+ * Lightweight global Neo launcher.
+ * Clicking Neo anywhere on the site opens a compact WhatsApp & Discord
  * direct support contact card—no AI chat, web chat, or ticket drawer.
  */
-export function RowieSupportAssistant() {
+export function NeoSupportAssistant() {
   const [open, setOpen] = useState(false);
   const [contextMessage, setContextMessage] = useState<string | undefined>(undefined);
 
@@ -35,8 +35,8 @@ export function RowieSupportAssistant() {
       setContextMessage(detail?.prompt?.trim() ? detail.prompt.trim() : undefined);
       setOpen(true);
     };
-    window.addEventListener(OPEN_ROWIE_ASSISTANT_EVENT, handleOpen);
-    return () => window.removeEventListener(OPEN_ROWIE_ASSISTANT_EVENT, handleOpen);
+    window.addEventListener(OPEN_NEO_ASSISTANT_EVENT, handleOpen);
+    return () => window.removeEventListener(OPEN_NEO_ASSISTANT_EVENT, handleOpen);
   }, []);
 
   useEffect(() => {
@@ -54,36 +54,36 @@ export function RowieSupportAssistant() {
     <>
       {!open && (
         <div
-          data-rowie-assistant="launcher"
+          data-neo-assistant="launcher"
           className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-40 flex items-center pointer-events-none"
         >
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Contact SparrowX Support"
-            title="Contact Support (WhatsApp & Discord)"
-            className="pointer-events-auto group relative bg-transparent border-0 p-0 transition-transform duration-200 hover:scale-110 hover:-rotate-3 cursor-pointer focus:outline-none"
+            title="Neo · Contact Support (WhatsApp & Discord)"
+            className="pointer-events-auto group relative bg-transparent border-0 p-0 transition-transform duration-200 hover:scale-110 hover:-rotate-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] rounded-full"
           >
-            <RowieMascot3D pose="hero" size="sm" floating interactive={false} />
+            <NeoMascot3D pose="hero" size="sm" floating interactive={false} />
           </button>
         </div>
       )}
 
       {open && (
         <aside
-          data-rowie-assistant="open"
+          data-neo-assistant="open"
           aria-label="SparrowX Support Contact"
           className="fixed inset-x-3 sm:inset-x-auto sm:right-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto sm:mx-0 w-auto sm:w-[340px] max-w-[340px] rounded-2xl border border-white/[0.14] bg-[#080B12]/96 text-[#F4F6FA] shadow-[0_24px_80px_rgba(0,0,0,0.88)] backdrop-blur-2xl overflow-hidden"
         >
           <div className="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="-my-2 shrink-0">
-                <RowieMascot3D pose="greeting" size="sm" floating={false} interactive={false} />
+                <NeoMascot3D pose="greeting" size="sm" floating={false} interactive={false} />
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-white tracking-tight">SparrowX Support</h2>
                 <p className="text-[11px] text-zinc-400 truncate">
-                  Contact our support team directly
+                  Neo connects you with our support team
                 </p>
               </div>
             </div>
@@ -91,7 +91,7 @@ export function RowieSupportAssistant() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close support contact"
-              className="shrink-0 inline-flex size-8 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.1] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              className="shrink-0 inline-flex size-8 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.1] text-zinc-400 hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

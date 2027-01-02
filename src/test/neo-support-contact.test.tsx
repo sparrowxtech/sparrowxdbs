@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import {
-  openRowieSupportAssistant,
-  RowieSupportAssistant,
-} from "@/services/support/components/RowieSupportAssistant";
+  NeoSupportAssistant,
+  openNeoSupportAssistant,
+} from "@/services/support/components/NeoSupportAssistant";
 
-describe("RowieSupportAssistant (contact-only WhatsApp & Discord card)", () => {
-  it("opens direct WhatsApp and Discord buttons with no chat, web chat, or ticket UI", () => {
-    render(<RowieSupportAssistant />);
+describe("NeoSupportAssistant (contact-only WhatsApp & Discord card)", () => {
+  it("renders Neo mascot launcher and opens direct WhatsApp and Discord buttons with no chat or ticket UI", () => {
+    render(<NeoSupportAssistant />);
 
     const launcher = screen.getByRole("button", { name: /Contact SparrowX Support/i });
+    const mascotImg = launcher.querySelector("img");
+    expect(mascotImg?.getAttribute("src")).toBe("/mascot/neo-hero.webp");
+
     fireEvent.click(launcher);
 
     const whatsappLink = screen.getByRole("link", { name: /WhatsApp Support/i });
@@ -18,9 +21,9 @@ describe("RowieSupportAssistant (contact-only WhatsApp & Discord card)", () => {
     expect(whatsappLink.getAttribute("href")).toContain("https://wa.me/919025056678");
     expect(discordLink.getAttribute("href")).toBe("https://discord.gg/JutnArETVD");
 
-    // Ensure removed chat/ticket UI is completely gone
+    // Ensure removed chat/ticket UI and legacy mascot text are completely gone
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByText(/Ask Rowie/i)).toBeNull();
+    expect(screen.queryByText(/Ask Neo/i)).toBeNull();
     expect(screen.queryByText(/Ticket/i)).toBeNull();
     expect(screen.queryByText(/Live Web Chat/i)).toBeNull();
 
@@ -29,11 +32,11 @@ describe("RowieSupportAssistant (contact-only WhatsApp & Discord card)", () => {
     expect(screen.getByRole("button", { name: /Contact SparrowX Support/i })).toBeDefined();
   });
 
-  it("opens via openRowieSupportAssistant event and encodes the message in the WhatsApp link", () => {
-    render(<RowieSupportAssistant />);
+  it("opens via openNeoSupportAssistant event and encodes the message in the WhatsApp link", () => {
+    render(<NeoSupportAssistant />);
 
     act(() => {
-      openRowieSupportAssistant("Need help with server");
+      openNeoSupportAssistant("Need help with server");
     });
 
     const whatsappLink = screen.getByRole("link", { name: /WhatsApp Support/i });

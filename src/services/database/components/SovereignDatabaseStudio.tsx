@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DashboardThemeToggle } from "@/components/ui/DashboardThemeToggle";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { AdminQuickClientInspector } from "@/services/support/components/AdminQuickClientInspector";
 import { useDashboardTheme } from "@/services/platform/lib/dashboard-theme";
 import {
   ServiceDemoGate,
@@ -7920,6 +7921,7 @@ PGUSER="${activeProject.dbUser}"`}
           }
         }}
       />
+      <AdminQuickClientInspector isAdmin={sessionUser?.admin === "yes"} />
     </div>
   );
 }
